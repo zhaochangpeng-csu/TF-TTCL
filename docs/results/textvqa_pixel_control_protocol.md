@@ -45,3 +45,13 @@ paired scores, uncertainty, disagreements, physical/logical token totals and
 budget matching. Any promising result requires previously unused questions,
 different ordering seeds and another model/dataset before drawing a general
 conclusion.
+
+On 2026-11-29 the 20-item smoke completed and passed the label-free audit on
+eight HCUs; services were released before audit. All PNGs matched the local
+decoded JPEG RGB pixels. No nontrivial EXIF orientation was present; four
+images carried ICC profiles. The [smoke audit](textvqa_pixel_control_smoke_audit.json)
+records pixel counts, source identities and physical/logical costs. An
+additional [local processor probe](textvqa_pixel_control_local_processor_smoke.json)
+found equal `pixel_values` and `image_grid_thw` for all 20 JPEG/PNG pairs
+after passing PIL RGB inputs to the local pinned processor. This does not
+inspect or establish equality in the vLLM server's independent decode path.
