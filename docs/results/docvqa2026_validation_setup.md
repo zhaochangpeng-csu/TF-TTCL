@@ -40,3 +40,20 @@ instead of silently dropping pages. Any later page retrieval or resizing is a
 separate, explicitly described method. As a public 80-question validation set,
 this dataset is suitable for debugging and exploratory task analysis, not by
 itself for a statistically persuasive generalization claim.
+
+## Single-page smoke preflight
+
+The fixed label-free smoke selection contains 20 questions, drawn by category
+round-robin with question IDs sorted within category. It covers 2 engineering
+drawing, 6 infographic, 6 map and 6 science poster questions. Input SHA-256 is
+`886abdf980c320e7445576db62760571d449b10168c50e9f3836f9747409b580`;
+the fixed selection manifest SHA-256 is
+`b90e6172a984523d21fac94db139b22d5f1cc2a26b72fa97d10f05750084061e`.
+
+CPU-only processing with the deployed model's local AutoProcessor succeeded
+for all 20 images, with 1,350–16,241 visual tokens. Adding 512 reserved
+generation tokens produces no definite overflow of the 32,768 context limit.
+This lower-bound check excludes the question and chat template, and does not
+prove that the service decodes identically or that requests fit. Processor
+report SHA-256 is
+`b99b2600139ebdaf71f8535f9e4b355f11f589469d460c0e72776cbfd1acbbfb`.
