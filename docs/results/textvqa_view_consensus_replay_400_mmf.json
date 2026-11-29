@@ -1,0 +1,90 @@
+{
+  "protocol": "textvqa_fixed_seven_candidate_replay_v1",
+  "n": 400,
+  "selection_sha256": "c3b1b07b9621c52e492bb3cede65a249fbde8be1aeca2da92de28c8cad5a09fa",
+  "input_sha256": "e2a66a58040d117248024bfa06ebb489b3513261551d53dd9768269649dbcf1e",
+  "labels_sha256": "45ff8b3d3cabebd4126d3d16c09a293665c3d6da47d051250bd15c367328c6b7",
+  "upstream_revision": "2dc099af7ce267561e4c2ae033c27eb36be5b3ea",
+  "upstream_sha256": "e10a99e15c4658f8d0d83a05cc536c835922e701171fce0016718bec021b8c0a",
+  "results": {
+    "means": {
+      "greedy": 0.7515000000000001,
+      "jpeg3_vote": 0.764,
+      "seven_vote": 0.7642500000000001,
+      "cross_view_gate": 0.7400000000000001
+    },
+    "comparisons": {
+      "gate_minus_seven_vote": {
+        "mean_and_95pct_ci": [
+          -0.024249999999999997,
+          -0.05050000000000001,
+          0.0015000000000000002
+        ],
+        "paired_sign_randomization_p": 0.07879212078792121,
+        "improved_items": 13,
+        "worsened_items": 26
+      },
+      "gate_minus_greedy": {
+        "mean_and_95pct_ci": [
+          -0.0115,
+          -0.04874999999999999,
+          0.025250000000000005
+        ],
+        "paired_sign_randomization_p": 0.5491450854914508,
+        "improved_items": 35,
+        "worsened_items": 41
+      },
+      "seven_vote_minus_greedy": {
+        "mean_and_95pct_ci": [
+          0.012750000000000001,
+          -0.01325,
+          0.038500000000000006
+        ],
+        "paired_sign_randomization_p": 0.35156484351564843,
+        "improved_items": 22,
+        "worsened_items": 15
+      },
+      "seven_vote_minus_jpeg3": {
+        "mean_and_95pct_ci": [
+          0.0002500000000000002,
+          -0.018,
+          0.01825
+        ],
+        "paired_sign_randomization_p": 1.0,
+        "improved_items": 10,
+        "worsened_items": 8
+      }
+    },
+    "gate_override_count": 106,
+    "oracle_upper_bound_label_dependent_not_deployable": {
+      "seven_mean": 0.8554999999999998,
+      "nine_mean": 0.8597499999999998,
+      "seven_better_than_greedy": 49,
+      "nine_better_than_greedy": 51
+    }
+  },
+  "logical_candidate_costs": {
+    "greedy": {
+      "prompt_tokens": 447618,
+      "completion_tokens": 14665,
+      "latency_seconds": 284.65396232157946
+    },
+    "jpeg3": {
+      "prompt_tokens": 1342854,
+      "completion_tokens": 44383,
+      "latency_seconds": 748.1456433963031
+    },
+    "seven": {
+      "prompt_tokens": 3133326,
+      "completion_tokens": 103450,
+      "latency_seconds": 1866.5289705675095
+    }
+  },
+  "physical_original_run_cost": {
+    "stored_unique_requests": 3600,
+    "prompt_tokens": 4028562,
+    "completion_tokens": 133109,
+    "latency_seconds": 2426.0401589525864
+  },
+  "interpretation": "Post-hoc exploratory re-selection on already scored development data; seven-vote and cross-view gate use the same seven fixed candidates. Greedy and JPEG3 have smaller generation budgets. Oracle depends on labels and is not deployable. Multiple comparisons and potential fidelity violations preclude confirmation. Pinned Meta MMF; EvalAI parity unverified."
+}

@@ -1,0 +1,27 @@
+{
+  "protocol": "textvqa_greedy_observed_lexical_alignment_v1",
+  "n": 400,
+  "source_group_sha256": "77895fdc877f80a980b9f2a973b88fe9385a4cb5885af753cf43b401cfa78f05",
+  "labels_sha256": "45ff8b3d3cabebd4126d3d16c09a293665c3d6da47d051250bd15c367328c6b7",
+  "upstream_revision": "2dc099af7ce267561e4c2ae033c27eb36be5b3ea",
+  "upstream_sha256": "e10a99e15c4658f8d0d83a05cc536c835922e701171fce0016718bec021b8c0a",
+  "by_group": {
+    "answer_in_observed": {
+      "n": 285,
+      "mmf_mean": 0.7666666666666668
+    },
+    "answer_not_in_observed": {
+      "n": 46,
+      "mmf_mean": 0.4869565217391304
+    },
+    "numeric": {
+      "n": 54,
+      "mmf_mean": 0.8351851851851849
+    },
+    "yes_no": {
+      "n": 15,
+      "mmf_mean": 0.9733333333333333
+    }
+  },
+  "note": "Post-hoc development association; lexical containment is not semantic grounding. No prediction or memory is changed; EvalAI parity is unverified."
+}
