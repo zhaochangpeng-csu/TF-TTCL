@@ -1,0 +1,77 @@
+{
+  "protocol": "textvqa_aligned_cross_view_replay_v2",
+  "n": 400,
+  "groups_sha256": "86827d76f0c08ca868befca87acdfba6b97f6fff0dbd312eac850c3d4a49bafe",
+  "labels_sha256": "45ff8b3d3cabebd4126d3d16c09a293665c3d6da47d051250bd15c367328c6b7",
+  "upstream_revision": "2dc099af7ce267561e4c2ae033c27eb36be5b3ea",
+  "upstream_sha256": "e10a99e15c4658f8d0d83a05cc536c835922e701171fce0016718bec021b8c0a",
+  "metrics": {
+    "greedy": 0.7515000000000001,
+    "aligned_gate": 0.7622500000000001,
+    "conditional_seven_vote": 0.76475
+  },
+  "paired_gate_minus_greedy": {
+    "mean_and_95pct_ci": [
+      0.010750000000000003,
+      -0.0029999999999999983,
+      0.025249999999999998
+    ],
+    "paired_sign_randomization_p": 0.150390625,
+    "improved_items": 8,
+    "worsened_items": 3,
+    "unchanged_items": 389
+  },
+  "paired_seven_minus_greedy": {
+    "mean_and_95pct_ci": [
+      0.013250000000000001,
+      -0.0012499999999999985,
+      0.02875
+    ],
+    "paired_sign_randomization_p": 0.0888671875,
+    "improved_items": 9,
+    "worsened_items": 3,
+    "unchanged_items": 388
+  },
+  "paired_gate_minus_seven": {
+    "mean_and_95pct_ci": [
+      -0.0024999999999999996,
+      -0.013999999999999999,
+      0.009
+    ],
+    "paired_sign_randomization_p": 0.75,
+    "improved_items": 3,
+    "worsened_items": 4,
+    "unchanged_items": 393
+  },
+  "triggered_samples": 46,
+  "logical_cost": {
+    "greedy": {
+      "prompt_tokens": 447618,
+      "completion_tokens": 14665,
+      "latency_seconds": 284.65396232157946
+    },
+    "conditional_gate_or_seven_7_candidate": {
+      "prompt_tokens": 755766,
+      "completion_tokens": 25658,
+      "latency_seconds": 478.1163110267371
+    },
+    "all_samples_7_candidate": {
+      "prompt_tokens": 3133326,
+      "completion_tokens": 103450,
+      "latency_seconds": 1866.5289705675095
+    }
+  },
+  "cross_view_qualified_oracle": {
+    "eligible_items": 15,
+    "greedy_score_sum": 3.0999999999999996,
+    "forced_eligible_best_score_sum": 7.7,
+    "with_greedy_fallback_score_sum": 10.2,
+    "forced_best_improved": 9,
+    "forced_best_worsened": 3,
+    "forced_best_unchanged": 3,
+    "eligible_at_least_partial": 10,
+    "eligible_full_score": 5,
+    "greedy_zero_correctable": 8
+  },
+  "note": "Previously scored development set; post-hoc subgroup and frozen rule. Correlated views and lexical agreement do not establish grounding. Cross-view-qualified oracle uses labels and cannot be deployed; normalized clusters may include different raw answers. The views share the same source image and model; they are not independent visual evidence. MMF/EvalAI parity unverified. Conditional token totals are hypothetical logical replay cost, not observed wall time; the historical experiment generated all view candidates."
+}
