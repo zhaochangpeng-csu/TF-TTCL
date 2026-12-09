@@ -1,0 +1,138 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from core.multimodal.schema import GenerationResponse, MultimodalSample
+from core.multimodal.tf_ttcl_direct_runner import (DirectRunner, boxed_final_answer, raw_final_answer,
+                                                  TEACHER_SYSTEM_OPEN, STUDENT_SYSTEM_OPEN,
+                                                  parse_open_variants)
+from core.multimodal.tf_ttcl_direct_selection import ScoredCandidate
+from scripts.run_mm_direct import reject_labels
+from scripts.audit_mm_smoke import audit
+
+class Backend:
+    model_name = 'fake'
+    def __init__(self, missing=False): self.missing = missing
+    def generate(self, system, user, images, sampling):
+        if 'Query Augmenter' in system:
+            return GenerationResponse(''.join(
+                '<response><text>Variant %s?</text><probability>0.%s</probability></response>' % (i, i)
+                for i in range(1, 5)))
+        if 'Rewrite only the question' in system:
+            return GenerationResponse(json.dumps({'questions': ['Variation %s?' % i for i in range(4)]}))
+        if '<task>' in user:
+            return GenerationResponse('Inspect the image before answering.')
+        return GenerationResponse('Reasoning: Inspect the evidence.\nFinal answer: \\boxed{A}', completion_tokens=2,
+                                  logprobs=[] if self.missing else [-0.1, -0.2])
+
+class Embedder:
+    def encode(self, text, *, query=False): return (1.0, 0.0)
+
+class OnlineTests(unittest.TestCase):
+    def test_open_tutor_xml_ranking_and_original_question_fallback(self):
+        xml = ('<response><text>Third?</text><probability>0.2</probability></response>'
+               '<response><probability>0.9</probability><text>First?</text></response>'
+               '<response><text>Second?</text><probability>0.5</probability></response>'
+               '<response><text>First?</text><probability>0.4</probability></response>')
+        self.assertEqual(parse_open_variants(xml, 'Original?'),
+                         ['First?', 'Second?', 'Third?', 'Original?'])
+        self.assertEqual(parse_open_variants('not parseable', 'Original?'), ['Original?'] * 4)
+    def test_context_limit_is_part_of_resume_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'scienceqa_img', 'Q?', (str(image),), ('x', 'y'))
+            with patch.dict('os.environ', {'MM_TTCL_CONTEXT_LIMIT': '8192'}):
+                first = DirectRunner(Backend(), Embedder(), [sample], root / 'out', 'input', 'model', 'embed')
+            with patch.dict('os.environ', {'MM_TTCL_CONTEXT_LIMIT': '32768'}):
+                second = DirectRunner(Backend(), Embedder(), [sample], root / 'out', 'input', 'model', 'embed')
+            self.assertEqual(first.config['context_limit'], 8192)
+            self.assertEqual(second.config['context_limit'], 32768)
+            self.assertNotEqual(first.config_sha, second.config_sha)
+    def test_open_preserves_selected_full_unboxed_answer(self):
+        class OpenBackend(Backend):
+            def generate(self, system, user, images, sampling):
+                if 'Rewrite only the question' in system or 'Query Augmenter' in system or '<task>' in user:
+                    return super().generate(system, user, images, sampling)
+                return GenerationResponse('The sign reads RED. This is visible on the left.',
+                                          completion_tokens=2, logprobs=[-0.1, -0.2])
+        for prompt in (TEACHER_SYSTEM_OPEN, STUDENT_SYSTEM_OPEN):
+            self.assertNotIn('boxed', prompt)
+            self.assertNotIn('two short sentences', prompt)
+            self.assertIn('Output **ONLY**', prompt)
+            self.assertIn('supplied image', prompt)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'textvqa', 'What does the sign say?', (str(image),))
+            out = root / 'out'
+            DirectRunner(OpenBackend(), Embedder(), [sample], out, 'input', 'model', 'embedding').run()
+            row = json.loads((out / 'predictions.jsonl').read_text())
+            for arm in row['arms'].values():
+                self.assertEqual(arm['final_answer'], 'The sign reads RED. This is visible on the left.')
+                self.assertEqual(arm['answer'], arm['final_answer'])
+            self.assertTrue(audit(out, 1)['raw_candidate_missing_box'])
+            row['arms']['greedy']['final_answer'] = 'RED'
+            (out / 'predictions.jsonl').write_text(json.dumps(row) + '\n')
+            with self.assertRaisesRegex(ValueError, 'full response'):
+                audit(out, 1)
+    def test_open_similarity_uses_full_generated_responses(self):
+        class RecordingEmbedder(Embedder):
+            def __init__(self): self.texts = []
+            def encode(self, text, *, query=False):
+                self.texts.append(text)
+                return super().encode(text, query=query)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'textvqa', 'Q?', (str(image),))
+            embedder = RecordingEmbedder()
+            runner = DirectRunner(Backend(), embedder, [sample], root / 'out', 'input', 'model', 'embed')
+            candidates = [ScoredCandidate.from_response(role, 'x', GenerationResponse(
+                'Complete reasoning %s. Final answer: x' % role, completion_tokens=1, logprobs=[-0.1]))
+                for role in ('teacher', 'student_1', 'student_2', 'student_3', 'student_4')]
+            runner._select(candidates, 'textvqa')
+            self.assertEqual(embedder.texts, [c.response.content for c in candidates])
+    def test_boxed_result_preserves_explicit_model_answer(self):
+        text = 'Reasoning: Read the text.\nFinal answer: LXXXI'
+        self.assertEqual(raw_final_answer(text), 'LXXXI')
+        self.assertEqual(boxed_final_answer(text), '\\boxed{LXXXI}')
+        nested = 'Final answer: \\boxed{\\text{No}}.'
+        self.assertEqual(raw_final_answer(nested), '\\text{No}')
+        self.assertEqual(boxed_final_answer(nested), '\\boxed{\\text{No}}')
+        self.assertEqual(raw_final_answer('Reasoning only'), '')
+        with self.assertRaises(ValueError): boxed_final_answer('Reasoning only')
+    def test_nested_labels_rejected(self):
+        with self.assertRaises(ValueError): reject_labels({'x': [{'answer': 'secret'}]})
+    def test_online_and_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            samples = [MultimodalSample(str(i), 'scienceqa_img', 'Question?', (str(image),), ('x', 'y')) for i in range(2)]
+            out = root / 'out'
+            DirectRunner(Backend(), Embedder(), samples, out, 'input', 'model', 'embedding').run()
+            rows = [json.loads(x) for x in (out / 'predictions.jsonl').read_text().splitlines()]
+            self.assertEqual(rows[0]['retrieved_rules'], {'positive': [], 'negative': []})
+            self.assertTrue(rows[0]['written_rules'])
+            self.assertTrue(all(x['sample_index'] == 0 for x in rows[1]['retrieved_rules']['positive']))
+            self.assertEqual(rows[0]['arms']['tf_ttcl_mm_direct']['answer'], 'a')
+            self.assertEqual(audit(out, 2)['raw_candidate_missing_box'], [])
+            self.assertEqual(rows[0]['arms']['greedy']['final_answer'], '\\boxed{A}')
+            DirectRunner(Backend(), Embedder(), samples, out, 'input', 'model', 'embedding').run()
+            self.assertEqual(len((out / 'predictions.jsonl').read_text().splitlines()), 2)
+            with self.assertRaises(ValueError):
+                DirectRunner(Backend(), Embedder(), samples, out, 'changed', 'model', 'embedding').run()
+            with patch.dict('os.environ', {'MM_TTCL_CONTEXT_LIMIT': '32768'}):
+                if json.loads((out / 'manifest.json').read_text())['context_limit'] != 32768:
+                    with self.assertRaisesRegex(ValueError, 'config_sha256'):
+                        DirectRunner(Backend(), Embedder(), samples, out, 'input', 'model', 'embedding').run()
+    def test_missing_ppl_stops_and_records_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'scienceqa_img', 'Q?', (str(image),), ('x', 'y'))
+            with self.assertRaises(ValueError):
+                DirectRunner(Backend(True), Embedder(), [sample], root / 'out', 'input', 'model', 'embed').run()
+            manifest = json.loads((root / 'out/manifest.json').read_text())
+            self.assertIn('LogprobUnavailable', manifest['status'])
+            self.assertEqual(manifest['processed'], 0)
+            calls = [json.loads(line) for line in (root / 'out/raw_calls.jsonl').read_text().splitlines()]
+            self.assertEqual(calls[0]['response']['logprobs'], [])
+
+if __name__ == '__main__': unittest.main()
