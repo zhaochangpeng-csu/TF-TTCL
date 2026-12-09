@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Audit one complete label-free rule-memory stream without accessing targets."""
+import argparse,json,math,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from core.multimodal.rule_memory import OnlineRuleStore,RuleEntry,image_sha,assert_no_source_question,assert_no_specific_question_literal
+from core.multimodal.tf_ttcl_direct_selection import strict_generation_ppl
+from core.multimodal.schema import GenerationResponse
+from scripts.audit_mm_smoke import ARMS,boxed_spans
+
+def audit(root: Path,count: int):
+    m=json.loads((root/'manifest.json').read_text());rows=[json.loads(s) for s in (root/'predictions.jsonl').read_text().splitlines()]
+    if m['status']!='completed' or m['processed']!=count or len(rows)!=count or m['labels_read'] is not False:
+        raise ValueError('Incomplete or label-contaminated stream')
+    store=OnlineRuleStore(root/'rules.sqlite',m['config_sha256']);rules,events=store.load()
+    if store.verify_against_predictions(root/'predictions.jsonl')!=0 or len(events)!=count:
+        raise ValueError('Rule transaction mismatch')
+    summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
+               'verification_unknown':0,'verification_bypassed':0,'injected':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[]}
+    for i,row in enumerate(rows):
+        if row['sample_index']!=i or row['sample_id']!=m['ordered_ids'][i] or row['labels_read'] is not False: raise ValueError('Incorrect prediction order')
+        if set(row['arms'])!=set(ARMS): raise ValueError('Missing experimental arm')
+        existing=[r for r in rules if r.sample_index<i]
+        if row['memory_size_before']!=len(existing): raise ValueError('Online memory size mismatch')
+        lookup={r.rule_id:r for r in existing};records=row['rule_memory']['records']
+        if {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
+        for kind in ('positive','negative'):
+            sub=[x for x in records if x['kind']==kind]
+            if [x['rank_in_kind'] for x in sub]!=list(range(1,len(sub)+1)): raise ValueError('Invalid rule ranking')
+            if sum(x['top_k'] for x in sub)!=min(30,len(sub)): raise ValueError('Invalid Top-30')
+            if any(sub[j]['similarity']<sub[j+1]['similarity'] for j in range(len(sub)-1)): raise ValueError('Rules not ordered by score')
+        evidence=[]
+        for x in records:
+            rule=lookup[x['rule_id']]
+            if x['sample_index']>=i or x['text']!=rule.text: raise ValueError('Rule provenance mismatch')
+            if x['verification_status']=='bypassed':
+                if m['rule_use_verifier'] or x['verification'] is not None or x['verification_reason']!='verification_ablation': raise ValueError('Invalid verifier ablation record')
+                summaries['verification_bypassed']+=1
+            elif x['verification'] is True: summaries['verification_true']+=1
+            elif x['verification'] is False: summaries['verification_false']+=1
+            elif x['reason'] in ('validation_unknown','context_limit_before_verification'): summaries['verification_unknown']+=1
+            summaries['context_truncated']+=int(x['context_truncated']); summaries['injected']+=int(x['injected'])
+            if x['injected']:
+                if not x['top_k'] or (x['verification'] is not True and not (not m['rule_use_verifier'] and x['verification_status']=='bypassed')) or x['context_truncated']: raise ValueError('Invalid rule injection')
+                if m['rule_use_threshold'] and x['similarity']<m['rule_threshold']: raise ValueError('Rule injected below threshold')
+                if rule.image_path is not None:
+                    if image_sha(rule.image_path)!=rule.image_hash or x.get('image_hash')!=rule.image_hash: raise ValueError('Historical image hash mismatch')
+                    evidence.append(rule.image_hash)
+        if evidence!=row['rule_memory']['injected_evidence_hashes']: raise ValueError('Injected evidence order mismatch')
+        summaries['rule_errors']+=len(row['rule_memory']['errors'])
+        expected_entries=[r.to_dict() for r in rules if r.sample_index==i]
+        if sorted(expected_entries,key=lambda z:z['rule_id'])!=sorted(row['written_rules'],key=lambda z:z['rule_id']): raise ValueError('Persisted rules differ from prediction')
+        for value in row['written_rules']:
+            rule=RuleEntry.from_dict(value)
+            assert_no_source_question(rule.text,row['original_question'])
+            assert_no_specific_question_literal(rule.text,row['original_question'])
+            if rule.trajectory is not None: assert_no_source_question(rule.trajectory,row['original_question'])
+            selected_role=row['arms']['tf_ttcl_mm_direct']['positive_role' if rule.kind=='positive' else 'negative_role']
+            if rule.source_role!=selected_role: raise ValueError('Rule source is not the selected representative')
+            if m['rule_store']=='text' and rule.image_path is not None: raise ValueError('Text rule contains evidence')
+            if m['rule_store']=='evidence':
+                selected=[c for c in row['arms']['tf_ttcl_mm_direct']['calls'] if c.get('role')==rule.source_role]
+                if len(selected)!=1 or selected[0]['image_hashes'][0]!=rule.image_hash or selected[0]['response']['content']!=rule.trajectory:
+                    raise ValueError('Rule evidence differs from selected candidate')
+                if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Stored evidence image changed')
+        for arm in ARMS:
+            part=row['arms'][arm]; final=part.get('final_answer','')
+            if m['dataset']=='textvqa':
+                role='teacher' if arm=='greedy' else part['positive_role']
+                selected=[c['response']['content'] for c in part['calls'] if c.get('role')==role]
+                if len(selected)!=1 or not final.strip() or selected[0]!=final: raise ValueError('Open answer was not preserved')
+            elif (0,len(final)) not in boxed_spans(final): raise ValueError('Closed answer missing box')
+            for call in part['calls']:
+                if 'role' not in call: continue
+                resp=GenerationResponse(**call['response'])
+                if not math.isclose(strict_generation_ppl(resp),call['ppl'],rel_tol=1e-9): raise ValueError('PPL mismatch')
+                expected=list(row['image_hashes']);role=call['role']
+                if m['rewrite_mode']!='baseline' and arm in ('select_no_memory','tf_ttcl_mm_direct') and role.startswith('student_'):
+                    expected=[row['rewrites'][int(role.split('_')[1])-1]['image_hash']]
+                if arm=='tf_ttcl_mm_direct': expected+=evidence
+                if call['image_hashes']!=expected: raise ValueError('Candidate images do not match current input and retrieved evidence')
+                if resp.finish_reason=='length': summaries['truncated_candidate_calls'].append({'index':i,'arm':arm,'role':role})
+    return summaries
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('--count',type=int,required=True);a=p.parse_args()
+    print(json.dumps(audit(a.root,a.count),ensure_ascii=False,indent=2))
+if __name__=='__main__':main()

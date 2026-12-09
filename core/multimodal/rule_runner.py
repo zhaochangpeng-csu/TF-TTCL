@@ -1,0 +1,277 @@
+"""One-pass rule-memory experiment, separate from direct-transfer baseline."""
+from __future__ import annotations
+import hashlib,json,os
+from pathlib import Path
+from typing import Any, Sequence
+
+from .prompts import format_question
+from .rewrite import Rewriter
+from .rule_memory import FrozenThreshold, OnlineRuleStore, RuleEntry, create_rule, retrieve, validate_and_inject
+from .schema import MultimodalSample, SamplingConfig
+from .tf_ttcl_direct_runner import (ARMS, DirectRunner, _digest, boxed_final_answer,
+                                    parse_open_variants, parse_variants, raw_final_answer,
+                                    split_question_clause)
+
+VERIFIER_SYSTEM=('Determine whether the historical rule applies to the current question and image. '
+                 'Treat historical trajectories as fallible examples, not ground truth. '
+                 'Do not answer the current question. Return JSON only.')
+VERIFIER_SCHEMA={'type':'object','properties':{'applicable':{'type':'boolean'},'reason':{'type':'string'}},
+                 'required':['applicable','reason'],'additionalProperties':False}
+RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate reasoning. '
+             'Give a task type or condition and an actionable general rule. Do not repeat the question, '
+             'specific answer, or dataset label. Do not reproduce or paraphrase the original question; '
+             'do not use question marks. Return JSON only.')
+RULE_SCHEMA={'type':'object','properties':{'condition':{'type':'string'},'rule':{'type':'string'}},
+             'required':['condition','rule'],'additionalProperties':False}
+
+CONTENT_SYSTEM=('Decide if the stored material restates the entire specific source question, including '
+                'its specific object and requested answer, in question or statement form. A reusable task type '
+                'or reasoning instruction is not a restatement merely because it shares the question topic, '
+                'terms, answer choices, or tests the same concept. Candidate reasoning answers are not questions. '
+                'If it repeats the specific question, set contains_question true; otherwise false. Return JSON only.')
+CONTENT_SCHEMA={'type':'object','properties':{'contains_question':{'type':'boolean'},'reason':{'type':'string'}},
+                'required':['contains_question','reason'],'additionalProperties':False}
+
+
+class RuleMemoryRunner(DirectRunner):
+    def __init__(self, *args, rule_embedder, rule_store: str, query_mode: str,
+                 phase: str, threshold: FrozenThreshold, threshold_sha256: str,
+                 context_fits, use_threshold: bool = True, use_verifier: bool = True, **kwargs):
+        super().__init__(*args, **kwargs)
+        cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
+        self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
+        if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
+            raise ValueError('Invalid rule store or query mode')
+        if phase not in ('smoke','calibration','evaluation') or threshold.query_mode!=query_mode:
+            raise ValueError('Invalid experimental phase or threshold')
+        sample_ids=[f'{sample.dataset}:{sample.sample_id}' for sample in self.samples]
+        if phase=='evaluation': threshold.require_disjoint(sample_ids)
+        if phase=='calibration' and set(threshold.development_ids)!=set(sample_ids):
+            raise ValueError('Calibration samples differ from recorded development split')
+        if phase=='evaluation' and (not threshold_sha256 or len(threshold_sha256)!=64):
+            raise ValueError('Evaluation requires a frozen threshold artifact')
+        identity={'rule_store':rule_store,'query_mode':query_mode,'dataset':str(self.config['dataset']),
+                  'rule_code_sha256':str(self.code_sha),'context_limit':str(self.config['context_limit']),
+                  'context_margin':str(getattr(context_fits,'margin',None)),
+                  'rewrite_mode':self.rewrite_mode,'open_partition':self.open_partition,
+                  'vlm_revision':str(self.config['model_revision']),
+                  'rule_embedding_revision':str(getattr(rule_embedder,'revision',None)),
+                  'rule_embedding_code_revision':str(getattr(rule_embedder,'code_revision',None)),
+                  'rule_embedding_dtype':str(getattr(rule_embedder,'dtype',None)),
+                  'candidate_embedding_revision':str(self.config['embedding_revision']),
+                  'prompt_sha256':str(self.config['prompt_sha256']),
+                  'query_instruction':str(getattr(rule_embedder,'instruction',None))}
+        if phase=='evaluation' and dict(threshold.identity)!=identity:
+            raise ValueError('Frozen threshold model or protocol identity mismatch')
+        self.rule_identity=identity
+        self.rule_embedder=rule_embedder; self.rule_store_mode=rule_store; self.query_mode=query_mode
+        self.phase=phase; self.threshold=threshold; self.context_fits=context_fits
+        self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
+        self.config.update({'rule_memory_version':'condition-rule-v1','rule_store':rule_store,
+                            'rule_query_mode':query_mode,'rule_phase':phase,
+                            'rule_threshold':threshold.value,'rule_threshold_sha256':threshold_sha256,
+                            'rule_use_threshold':self.use_threshold,'rule_use_verifier':self.use_verifier,
+                            'rule_embedding_revision':getattr(rule_embedder,'revision',None),
+                            'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
+                            'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
+                            'rule_query_instruction':getattr(rule_embedder,'instruction',None),
+                            'context_budget_margin':getattr(context_fits,'margin',None),
+                            'rule_threshold_identity':identity})
+        self.config_sha=_digest(self.config)
+        self.store=OnlineRuleStore(self.output/'rules.sqlite',self.config_sha)
+        self.rules: list[RuleEntry]=[]
+
+    def _resume_rules(self) -> int:
+        if self.manifest.exists():
+            old=json.loads(self.manifest.read_text())
+            for key,value in (('config_sha256',self.config_sha),('code_sha256',self.code_sha),('git_sha',self.git_sha)):
+                if old.get(key)!=value: raise ValueError('Resume '+key+' mismatch')
+        elif self.predictions.exists() or self.store.path.exists():
+            raise ValueError('Predictions or rules without manifest')
+        pending=self.store.verify_against_predictions(self.predictions)
+        if pending:
+            row=json.loads(self.predictions.read_text().splitlines()[-1])
+            self.store.commit(int(row['sample_index']),self.predictions,
+                              [RuleEntry.from_dict(x) for x in row.get('written_rules',[])])
+        self.rules,events=self.store.load()
+        lines=self.predictions.read_text().splitlines() if self.predictions.exists() else []
+        if len(lines)!=len(events) or len(lines)>len(self.samples): raise ValueError('Rule/prediction prefix mismatch')
+        for i,line in enumerate(lines):
+            row=json.loads(line)
+            if row.get('sample_index')!=i or row.get('sample_id')!=self.samples[i].sample_id:
+                raise ValueError('Prediction ordering mismatch')
+        return len(lines)
+
+    @staticmethod
+    def _rule_context(rules: Sequence[RuleEntry]) -> tuple[str,list[str]]:
+        if not rules: return '',[]
+        text=['Historical rules may be helpful; judge relevance. Image 1 is the current question image.']
+        images=[]
+        for rule in rules:
+            fragment=f'[{rule.kind} {rule.rule_id}] {rule.text}'
+            if rule.image_path is not None:
+                from .rule_memory import image_sha
+                if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Historical evidence image changed')
+                images.append(rule.image_path)
+                fragment+=f' Historical example: image {len(images)+1}; candidate trajectory: {rule.trajectory}'
+            text.append(fragment)
+        text.append('Answer using the current question and image 1; historical examples may be wrong.')
+        return '\n'.join(text),images
+
+    def _rules_for_sample(self, sample: MultimodalSample, index: int,
+                          current_inputs: Sequence[tuple[str,str]]) -> tuple[str,list[str],list[dict],list[dict]]:
+        if not self.rules: return '',[],[],[]
+        question=format_question(sample.question,sample.choices,sample.metadata)
+        vector=self.rule_embedder.query(question,self.query_mode,sample.image_paths[0])
+        filter_threshold=self.threshold if self.use_threshold else FrozenThreshold(-1.0,self.query_mode,('ablation',),'0'*64)
+        records=retrieve(self.rules,vector,index,filter_threshold,self.query_mode)
+        verification_calls=[]
+        def verify(rule):
+            if not self.use_verifier: return True,'verification_ablation'
+            text=f'Current question: {question}\nHistorical rule: {rule.text}'
+            images=[sample.image_paths[0]]
+            if rule.image_path is not None:
+                text+='\nImage 1 is the current image; image 2 and this trajectory are historical evidence: '+rule.trajectory
+                images.append(rule.image_path)
+            if not self.context_fits(VERIFIER_SYSTEM,text,images,160):
+                return None,'context_limit_before_verification'
+            call=self._call(VERIFIER_SYSTEM,text,images,SamplingConfig(temperature=0.0,max_tokens=160,
+                            seed=self.seed+100*index+40,output_schema=VERIFIER_SCHEMA))
+            call['rule_id']=rule.rule_id; call['purpose']='rule_applicability'; verification_calls.append(call)
+            try:
+                result=json.loads(call['response']['content'])
+                if type(result.get('applicable')) is not bool or not isinstance(result.get('reason'),str):
+                    return None,'invalid verifier response'
+                return result['applicable'],result['reason']
+            except (ValueError,TypeError,AttributeError): return None,'invalid verifier response'
+        def fits(rules):
+            context,history=self._rule_context(rules)
+            # The selected context must fit every actual teacher/student image variant.
+            return all(self.context_fits(self.teacher_system+'\n'+context,query,[path,*history],256)
+                       and self.context_fits(self.student_system+'\n'+context,query,[path,*history],256)
+                       for path,query in current_inputs)
+        injected,records=validate_and_inject(records,self.rules,verify=verify,fits=fits)
+        text,images=self._rule_context(injected)
+        for record in records:
+            rule=next(r for r in self.rules if r.rule_id==record['rule_id'])
+            record['text']=rule.text
+            if record['injected'] and rule.image_hash is not None: record['image_hash']=rule.image_hash
+        return text,images,records,verification_calls
+
+    def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict]]:
+        if not selection.summarize_positive: return [],[],[]
+        candidates=[('positive',selection.positive)]
+        if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
+        rules=[]; summaries=[]; errors=[]
+        for ordinal,(kind,candidate) in enumerate(candidates):
+            user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                  +'\nRule kind: '+kind+'\nSelected candidate full reasoning: '+candidate.response.content)
+            call=self._call(RULE_SYSTEM,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=160,
+                            seed=self.seed+100*index+20+ordinal,output_schema=RULE_SCHEMA))
+            call['purpose']='rule_summary';call['kind']=kind;summaries.append(call)
+            try:
+                result=json.loads(call['response']['content']); condition=result['condition']; instruction=result['rule']
+                # Embed the exact paragraph that is persisted and matched.
+                from .rule_memory import _paragraph, assert_no_source_question, assert_no_specific_question_literal
+                text=f'适用条件：{_paragraph(condition)}；规则：{_paragraph(instruction)}'
+                assert_no_source_question(text,sample.question)
+                assert_no_specific_question_literal(text,sample.question)
+                sources=[c for c in calls if c.get('role')==candidate.role]
+                if len(sources)!=1: raise ValueError('Cannot identify selected candidate call')
+                material=text
+                if self.rule_store_mode=='evidence':
+                    trajectory=sources[0]['response']['content']
+                    assert_no_source_question(trajectory,sample.question)
+                    material+='\nStored candidate trajectory: '+trajectory
+                _,question_clause=split_question_clause(sample.question)
+                check_input='Source question: '+question_clause+'\nStored material: '+material
+                if not self.context_fits(CONTENT_SYSTEM,check_input,(),160):
+                    raise ValueError('Rule content validation exceeds context limit')
+                check=self._call(CONTENT_SYSTEM,check_input,(),SamplingConfig(temperature=0.0,max_tokens=160,
+                                 seed=self.seed+100*index+60+ordinal,output_schema=CONTENT_SCHEMA))
+                check['purpose']='rule_content_check';check['kind']=kind;summaries.append(check)
+                verdict=json.loads(check['response']['content'])
+                if type(verdict.get('contains_question')) is not bool or not isinstance(verdict.get('reason'),str):
+                    raise ValueError('Invalid rule content validation')
+                if verdict['contains_question']: raise ValueError('Rule content validation detected source question')
+                vector=self.rule_embedder.rule(text)
+                rule=create_rule(rule_id=f'{kind}_{index}',kind=kind,sample_index=index,condition=condition,
+                                 instruction=instruction,vector=vector,source_role=candidate.role,
+                                 candidate_call=sources[0],store=self.rule_store_mode,original_question=sample.question)
+                rules.append(rule)
+            except (KeyError,ValueError,TypeError,IndexError) as exc:
+                errors.append({'kind':kind,'source_role':candidate.role,'error':type(exc).__name__+': '+str(exc)})
+        return rules,summaries,errors
+
+    def _sample(self, sample: MultimodalSample, index: int) -> dict[str, Any]:
+        sample.validate_images()
+        teacher,teacher_call=self._candidate('teacher',sample,sample.question,self.teacher_system,0,index,False)
+        vote=[teacher]; vote_calls=[teacher_call]
+        for number in range(1,5):
+            candidate,call=self._candidate(f'student_{number}',sample,sample.question,self.student_system,number+1,index,True)
+            vote.append(candidate);vote_calls.append(call)
+        vote_selection=self._select(vote,sample.dataset)
+        prefix,clause=split_question_clause(sample.question);rewrites=[]
+        if self.rewrite_mode=='baseline':
+            tutor_input=(clause+'\n\nPlease generate at least 6 different variations of the above question.' if sample.dataset=='textvqa' else clause)
+            tutor=self._call(self.tutor_system,tutor_input,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=self.tutor_max_tokens,seed=self.seed+100*index+1))
+            parser=parse_open_variants if sample.dataset=='textvqa' else parse_variants
+            variants=[prefix+item for item in parser(tutor['response']['content'],clause)]
+            rewrite_calls=[tutor]; student_images=[sample.image_paths[0]]*4
+        else:
+            rw=Rewriter(self._call,self.output/'rewritten_images',self.seed)
+            rewrites=[rw.rewrite(sample.question,sample.image_paths[0],self.rewrite_mode,index,n,sample.choices) for n in range(1,5)]
+            variants=[item['question'] for item in rewrites]; student_images=[item['image_path'] for item in rewrites]
+            rewrite_calls=[]
+            for item in rewrites:
+                for attempt in item['attempts']:
+                    if attempt['tutor']: rewrite_calls.append(attempt['tutor'])
+                    for key in ('text_validation','image_validation'):
+                        if attempt[key] and attempt[key]['call']: rewrite_calls.append(attempt[key]['call'])
+        nomem=[teacher];nomem_calls=[teacher_call,*rewrite_calls]
+        for number,variant in enumerate(variants,1):
+            candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
+            nomem.append(candidate);nomem_calls.append(call)
+        nomem_selection=self._select(nomem,sample.dataset)
+        current_inputs=[(sample.image_paths[0],format_question(sample.question,sample.choices,sample.metadata))]+[(path,format_question(variant,sample.choices,sample.metadata)) for path,variant in zip(student_images,variants)]
+        rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
+        if rule_text:
+            full_teacher,full_teacher_call=self._candidate('teacher',sample,sample.question,self.teacher_system+'\n'+rule_text,0,index,False,[sample.image_paths[0],*history])
+        else: full_teacher,full_teacher_call=teacher,teacher_call
+        full=[full_teacher];full_calls=[full_teacher_call,*rewrite_calls,*verification_calls]
+        for number,variant in enumerate(variants,1):
+            system=self.student_system+('\n'+rule_text if rule_text else '')
+            candidate,call=self._candidate(f'student_{number}',sample,variant,system,number+1,index,True,[student_images[number-1],*history])
+            full.append(candidate);full_calls.append(call)
+        full_selection=self._select(full,sample.dataset)
+        written,summary_calls,errors=self._new_rules(sample,index,full_selection,full_calls);full_calls.extend(summary_calls)
+        greedy_answer='' if teacher.answer.startswith('__unparsed_') else teacher.answer
+        return {'sample_index':index,'sample_id':sample.sample_id,'dataset':sample.dataset,
+                'image_hashes':teacher_call['image_hashes'],'original_question':sample.question,'choices':list(sample.choices),
+                'variants':variants,'rewrites':rewrites,'retrieved_rules':{'positive':[],'negative':[]},
+                'memory_size_before':len(self.rules),'rule_memory':{'store':self.rule_store_mode,'query_mode':self.query_mode,
+                'phase':self.phase,'records':records,'injected_evidence_hashes':[r['image_hash'] for r in records if r['injected'] and 'image_hash' in r],
+                'errors':errors},
+                'arms':{'greedy':{'answer':greedy_answer,'final_answer':(teacher.response.content if sample.dataset=='textvqa' else boxed_final_answer(teacher.response.content) if raw_final_answer(teacher.response.content) else ''),'calls':[teacher_call],'usage':self._usage([teacher_call])},
+                        'vote_no_rewrite':{**self._selection_record(vote_selection,open_task=sample.dataset=='textvqa'),'calls':vote_calls,'usage':self._usage(vote_calls)},
+                        'select_no_memory':{**self._selection_record(nomem_selection,open_task=sample.dataset=='textvqa'),'calls':nomem_calls,'usage':self._usage(nomem_calls)},
+                        'tf_ttcl_mm_direct':{**self._selection_record(full_selection,open_task=sample.dataset=='textvqa'),'calls':full_calls,'usage':self._usage(full_calls)}},
+                'written_rules':[r.to_dict() for r in written],'labels_read':False}
+
+    def run(self) -> None:
+        self.output.mkdir(parents=True,exist_ok=True)
+        start=self._resume_rules();self._write_manifest('running',start)
+        for index in range(start,len(self.samples)):
+            self.current_index=index
+            try: row=self._sample(self.samples[index],index)
+            except Exception as error:
+                self._write_manifest('failed: '+type(error).__name__+': '+str(error),index);raise
+            with self.predictions.open('a',encoding='utf-8') as f:
+                f.write(json.dumps(row,ensure_ascii=False)+'\n');f.flush();os.fsync(f.fileno())
+            new=[RuleEntry.from_dict(value) for value in row['written_rules']]
+            self.store.commit(index,self.predictions,new);self.rules.extend(new)
+            self._write_manifest('running',index+1)
+            print(json.dumps({'index':index,'sample_id':row['sample_id'],'rules_before':row['memory_size_before'],
+                              'injected':sum(x['injected'] for x in row['rule_memory']['records']),
+                              'new_rules':len(new),'rule_errors':len(row['rule_memory']['errors'])}),flush=True)
+        self._write_manifest('completed',len(self.samples))

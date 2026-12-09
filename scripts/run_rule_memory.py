@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Run one independent, label-free, online rule-memory stream."""
+import argparse,hashlib,os,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from scripts.run_mm_direct import load_samples
+from core.multimodal.client import OpenAIVLMClient
+from core.multimodal.context_budget import QwenContextBudget
+from core.multimodal.rule_memory import FrozenThreshold,Qwen3VLRuleEmbedder,load_frozen_threshold
+from core.multimodal.rule_runner import RuleMemoryRunner
+from core.multimodal.tf_ttcl_text_embedding import Qwen3TextEmbedder
+
+def sha(path):
+    h=hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for data in iter(lambda:f.read(1024*1024),b''):h.update(data)
+    return h.hexdigest()
+
+def main():
+    p=argparse.ArgumentParser()
+    for field in ('inference','images','output','embedding','rule-model','official-code','vlm-model'):
+        p.add_argument('--'+field,type=Path,required=True)
+    p.add_argument('--url',required=True);p.add_argument('--dataset',choices=['scienceqa_img','textvqa'],required=True)
+    p.add_argument('--count',type=int,choices=[2,20,50,100,400],required=True)
+    p.add_argument('--store',choices=['text','evidence'],required=True);p.add_argument('--query',choices=['text','image_text'],required=True)
+    p.add_argument('--phase',choices=['smoke','calibration','evaluation'],required=True)
+    p.add_argument('--threshold-file',type=Path);p.add_argument('--embedding-device',choices=['cpu','cuda'],default='cuda')
+    p.add_argument('--rewrite-mode',choices=['baseline','text','image','both'],default='baseline')
+    p.add_argument('--open-partition',choices=['top_half','cosine_0_5'],default='top_half')
+    p.add_argument('--disable-threshold',action='store_true');p.add_argument('--disable-verifier',action='store_true')
+    a=p.parse_args()
+    if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
+    if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
+    samples=load_samples(a.inference,a.images,a.dataset,a.count)
+    source_hash=sha(a.inference);model='Qwen/Qwen2.5-VL-7B-Instruct';backend=OpenAIVLMClient(a.url,model)
+    if model not in [x.id for x in backend.client.models.list().data]: raise ValueError('Expected frozen VLM is not served')
+    import torch
+    sys.path.insert(0,str(a.official_code))
+    from src.models.qwen3_vl_embedding import Qwen3VLEmbedder
+    original=Qwen3VLEmbedder(model_name_or_path=str(a.rule_model),torch_dtype=torch.bfloat16)
+    rule_embedder=Qwen3VLRuleEmbedder(original)
+    rule_embedder.revision=sha(a.rule_model/'model.safetensors')
+    rule_embedder.code_revision=sha(a.official_code/'src/models/qwen3_vl_embedding.py')
+    rule_embedder.dtype=str(next(original.model.parameters()).dtype)
+    candidate=Qwen3TextEmbedder(str(a.embedding),device=a.embedding_device)
+    candidate_revision=sha(a.embedding/'model.safetensors')
+    budget=QwenContextBudget(str(a.vlm_model),int(os.environ.get('MM_TTCL_CONTEXT_LIMIT','32768')),margin=512)
+    ids=tuple(f'{s.dataset}:{s.sample_id}' for s in samples)
+    threshold=load_frozen_threshold(a.threshold_file) if a.threshold_file else FrozenThreshold(-1.0,a.query,ids,'0'*64)
+    threshold_sha=sha(a.threshold_file) if a.threshold_file else ''
+    RuleMemoryRunner(backend,candidate,samples,a.output,source_hash,'cc594898137f460bfe9f0759e9844b3ce807cfb5',candidate_revision,
+                     rewrite_mode=a.rewrite_mode,open_partition=a.open_partition,rule_embedder=rule_embedder,
+                     rule_store=a.store,query_mode=a.query,phase=a.phase,threshold=threshold,
+                     threshold_sha256=threshold_sha,context_fits=budget,
+                     use_threshold=not a.disable_threshold,use_verifier=not a.disable_verifier).run()
+if __name__=='__main__':main()
