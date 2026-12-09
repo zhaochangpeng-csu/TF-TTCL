@@ -109,3 +109,21 @@ def select_open(candidates: Sequence[ScoredCandidate],
                            tuple(c.role for c in negative_group),
                            "teacher_similarity_top_half", True, True,
                            tuple((c.role, float(score)) for c, score in ranking))
+
+
+def select_open_fixed_threshold(candidates: Sequence[ScoredCandidate],
+                                student_similarities: Sequence[float]) -> DirectSelection:
+    """Teacher is positive; raw cosine >= 0.5 makes each Student positive."""
+    _validate(candidates)
+    if len(student_similarities) != 4 or any(not math.isfinite(x) for x in student_similarities):
+        raise ValueError("Four finite Teacher-to-Student semantic similarities required")
+    pairs = list(zip(candidates[1:], student_similarities))
+    positives = [candidates[0], *(candidate for candidate, similarity in pairs if similarity >= 0.5)]
+    negatives = [candidate for candidate, similarity in pairs if similarity < 0.5]
+    ranking = sorted(pairs, key=lambda item: -item[1])
+    return DirectSelection(min(positives, key=lambda c: c.ppl),
+                           min(negatives, key=lambda c: c.ppl) if negatives else None,
+                           tuple(c.role for c in positives),
+                           tuple(c.role for c in negatives),
+                           "teacher_raw_cosine_gte_0_5", True, bool(negatives),
+                           tuple((c.role, float(score)) for c, score in ranking))

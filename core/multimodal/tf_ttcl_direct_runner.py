@@ -21,7 +21,7 @@ from .answers import normalize_answer
 from .image_ops import sha256_file
 from .prompts import format_question
 from .schema import MultimodalSample, SamplingConfig
-from .tf_ttcl_direct_selection import ScoredCandidate, select_closed, select_open
+from .tf_ttcl_direct_selection import ScoredCandidate, select_closed, select_open, select_open_fixed_threshold
 from .tf_ttcl_text_embedding import cosine
 
 
@@ -196,7 +196,8 @@ def _rule_prompt(retrieved: dict[str, list[dict[str, Any]]]) -> str:
 class DirectRunner:
     def __init__(self, backend, embedder, samples: Sequence[MultimodalSample],
                  output: Path, input_sha256: str, model_revision: str,
-                 embedding_revision: str, seed: int = 0, rewrite_mode: str = 'baseline') -> None:
+                 embedding_revision: str, seed: int = 0, rewrite_mode: str = 'baseline',
+                 open_partition: str = 'top_half') -> None:
         if not samples or len({sample.sample_id for sample in samples}) != len(samples):
             raise ValueError("Need nonempty ordered samples with unique IDs")
         if len({sample.dataset for sample in samples}) != 1:
@@ -205,6 +206,9 @@ class DirectRunner:
             raise ValueError('Invalid rewrite mode')
         if rewrite_mode != 'baseline' and any(len(sample.image_paths) != 1 for sample in samples):
             raise ValueError('Rewrite modes require exactly one original image')
+        if open_partition not in ('top_half', 'cosine_0_5'):
+            raise ValueError('Invalid open partition mode')
+        self.open_partition = open_partition
         self.rewrite_mode = rewrite_mode
         if rewrite_mode != 'baseline':
             import PIL
@@ -241,6 +245,12 @@ class DirectRunner:
                        "prompt_sha256": self.prompt_sha, "arms": list(ARMS),
                        "candidate_max_tokens": 256, "tutor_max_tokens": self.tutor_max_tokens,
                        "context_limit": context_limit, "rewrite_mode": rewrite_mode,
+                       "open_partition": open_partition,
+                       "open_similarity_threshold": 0.5 if open_partition == "cosine_0_5" else None,
+                       "embedding_device": getattr(embedder, "device", None),
+                       "embedding_cpu_threads": getattr(embedder, "thread_count", None),
+                       "embedding_dtype": getattr(embedder, "dtype", None),
+                       "embedding_visible_devices": os.environ.get("HIP_VISIBLE_DEVICES"),
                        "pillow_version": pillow_version,
                        "rule_max_tokens": 100, "rule_top_k_each": 30,
                        "teacher_temperature": 0.0, "student_temperature": 0.7,
@@ -335,6 +345,8 @@ class DirectRunner:
             teacher_vector = self.embedder.encode(candidates[0].response.content)
             similarities = [cosine(teacher_vector, self.embedder.encode(candidate.response.content))
                             for candidate in candidates[1:]]
+            if self.open_partition == "cosine_0_5":
+                return select_open_fixed_threshold(candidates, similarities)
             return select_open(candidates, similarities)
         raise ValueError(f"Unsupported direct-transfer dataset: {dataset}")
 

@@ -51,9 +51,11 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--embedding', type=Path, required=True)
     p.add_argument('--dataset', choices=['scienceqa_img', 'textvqa'], required=True)
-    p.add_argument('--count', type=int, choices=[20, 400], required=True)
+    p.add_argument('--count', type=int, choices=[20, 50, 100, 400], required=True)
     p.add_argument('--url', required=True)
+    p.add_argument('--embedding-device', choices=['cpu', 'cuda'], default='cpu')
     p.add_argument('--rewrite-mode', choices=['baseline', 'text', 'image', 'both'], default='baseline')
+    p.add_argument('--open-partition', choices=['top_half', 'cosine_0_5'], default='top_half')
     args = p.parse_args()
     samples = load_samples(args.inference, args.images, args.dataset, args.count)
     source_hash = hashlib.sha256(args.inference.read_bytes()).hexdigest()
@@ -62,10 +64,10 @@ def main():
     if model not in [x.id for x in backend.client.models.list().data]:
         raise ValueError('Expected frozen VLM is not served')
     embedding_sha = hashlib.sha256((args.embedding / 'model.safetensors').read_bytes()).hexdigest()
-    embedder = Qwen3TextEmbedder(str(args.embedding))
+    embedder = Qwen3TextEmbedder(str(args.embedding), device=args.embedding_device)
     DirectRunner(backend, embedder, samples, args.output, source_hash,
                  'cc594898137f460bfe9f0759e9844b3ce807cfb5', embedding_sha,
-                 rewrite_mode=args.rewrite_mode).run()
+                 rewrite_mode=args.rewrite_mode, open_partition=args.open_partition).run()
 
 if __name__ == '__main__':
     main()

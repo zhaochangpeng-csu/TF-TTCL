@@ -3,7 +3,7 @@ import unittest
 
 from core.multimodal.schema import GenerationResponse
 from core.multimodal.tf_ttcl_direct_selection import (
-    LogprobUnavailable, ScoredCandidate, select_closed, select_open,
+    LogprobUnavailable, ScoredCandidate, select_closed, select_open, select_open_fixed_threshold,
     strict_generation_ppl,
 )
 
@@ -65,6 +65,28 @@ class DirectSelectionTests(unittest.TestCase):
         self.assertEqual(selection.negative.role, "student_4")
         with self.assertRaises(ValueError):
             select_open(candidates(["x"] * 5, [1] * 5), [.1, .2])
+
+    def test_threshold_uses_raw_cosine_boundary_and_min_ppl(self):
+        cs = candidates(["teacher", "a", "b", "c", "d"], [4, 3, 2, 1, .5])
+        result = select_open_fixed_threshold(cs, [0.5, 0.49999, -0.5, 0.9])
+        self.assertEqual(result.positive_roles, ("teacher", "student_1", "student_4"))
+        self.assertEqual(result.negative_roles, ("student_2", "student_3"))
+        self.assertEqual(result.positive.role, "student_4")
+        self.assertEqual(result.negative.role, "student_3")
+        self.assertTrue(result.summarize_positive and result.summarize_negative)
+
+    def test_threshold_empty_negative_and_teacher_always_positive(self):
+        cs = candidates(["teacher", "a", "b", "c", "d"], [0.1, 2, 3, 4, 5])
+        positive_only = select_open_fixed_threshold(cs, [0.5, 0.7, 1.0, 0.5])
+        self.assertEqual(positive_only.positive.role, "teacher")
+        self.assertIsNone(positive_only.negative)
+        self.assertTrue(positive_only.summarize_positive)
+        self.assertFalse(positive_only.summarize_negative)
+        negative = select_open_fixed_threshold(cs, [-1, 0.1, 0.49, 0.0])
+        self.assertEqual(negative.positive_roles, ("teacher",))
+        self.assertEqual(len(negative.negative_roles), 4)
+        for sims in ([0.5], [0.5, 0.2, float('nan'), 0.1]):
+            with self.assertRaises(ValueError): select_open_fixed_threshold(cs, sims)
 
 
 if __name__ == "__main__":

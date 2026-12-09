@@ -91,6 +91,33 @@ class OnlineTests(unittest.TestCase):
                 for role in ('teacher', 'student_1', 'student_2', 'student_3', 'student_4')]
             runner._select(candidates, 'textvqa')
             self.assertEqual(embedder.texts, [c.response.content for c in candidates])
+    def test_threshold_is_frozen_in_manifest_and_only_positive_rule_when_no_negatives(self):
+        class OpenBackend(Backend):
+            def generate(self, system, user, images, sampling):
+                if 'Query Augmenter' in system or '<task>' in user:
+                    return super().generate(system, user, images, sampling)
+                return GenerationResponse('The sign says red.', completion_tokens=1, logprobs=[-0.1])
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); image=root/'image.png'; image.write_bytes(b'img')
+            sample=MultimodalSample('1','textvqa','Question?',(str(image),))
+            out=root/'out'
+            runner=DirectRunner(OpenBackend(), Embedder(), [sample], out, 'input', 'model', 'embed', open_partition='cosine_0_5')
+            runner.run()
+            row=json.loads((out/'predictions.jsonl').read_text())
+            manifest=json.loads((out/'manifest.json').read_text())
+            self.assertEqual(manifest['open_partition'],'cosine_0_5')
+            self.assertEqual(manifest['open_similarity_threshold'],0.5)
+            self.assertEqual([x['kind'] for x in row['written_rules']],['positive'])
+            self.assertEqual(row['arms']['tf_ttcl_mm_direct']['negative_roles'],[])
+            self.assertIsNone(row['arms']['tf_ttcl_mm_direct']['negative_role'])
+            with self.assertRaisesRegex(ValueError, 'config_sha256'):
+                DirectRunner(OpenBackend(), Embedder(), [sample], out, 'input', 'model', 'embed').run()
+
+    def test_embedding_device_must_be_explicitly_supported(self):
+        from core.multimodal.tf_ttcl_text_embedding import Qwen3TextEmbedder
+        with self.assertRaisesRegex(ValueError, 'device'):
+            Qwen3TextEmbedder('/unused', device='unknown')
+
     def test_boxed_result_preserves_explicit_model_answer(self):
         text = 'Reasoning: Read the text.\nFinal answer: LXXXI'
         self.assertEqual(raw_final_answer(text), 'LXXXI')
