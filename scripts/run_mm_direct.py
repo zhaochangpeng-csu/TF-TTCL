@@ -33,12 +33,19 @@ def load_samples(path, image_root, dataset, count):
     root = image_root.resolve()
     samples = []
     for row in rows[:count]:
-        image = (root / Path(row['image']).name).resolve()
-        if image.parent != root or not image.is_file():
-            raise ValueError('Missing or invalid image: ' + str(image))
+        if 'image' in row and 'images' in row:
+            raise ValueError('Conflicting image fields')
+        names = row.get('images') if 'images' in row else [row.get('image')]
+        if not isinstance(names, list) or not names or any(not isinstance(x, str) or not x for x in names):
+            raise ValueError('Expected one or more image names')
+        if len(names) != 1 and dataset != 'docvqa':
+            raise ValueError('Multiple pages currently supported only for DocVQA')
+        images = [(root / Path(name).name).resolve() for name in names]
+        if any(image.parent != root or not image.is_file() for image in images):
+            raise ValueError('Missing or invalid image')
         metadata = {'question_type': row.get('question_type', '')}
         samples.append(MultimodalSample(str(row['id']), dataset, row['question'],
-                                         (str(image),), tuple(row.get('choices', [])), metadata))
+                                         tuple(map(str, images)), tuple(row.get('choices', [])), metadata))
     if len({s.sample_id for s in samples}) != count:
         raise ValueError('Duplicate sample ID')
     return samples
