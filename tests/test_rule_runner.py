@@ -1,5 +1,6 @@
 import json,sqlite3,tempfile,unittest
 from pathlib import Path
+from unittest.mock import patch
 from core.multimodal.rule_memory import FrozenThreshold
 from core.multimodal.rule_runner import RuleMemoryRunner,RULE_SCHEMA,VERIFIER_SCHEMA,CONTENT_SCHEMA
 from core.multimodal.schema import GenerationResponse,MultimodalSample
@@ -18,7 +19,7 @@ class Backend:
             return GenerationResponse(json.dumps({'applicable':True,'reason':'same task'}))
         if 'Rewrite only the question' in system:
             return GenerationResponse(json.dumps({'questions':['Variant one?','Variant two?','Variant three?','Variant four?']}))
-        return GenerationResponse('Reasoning: inspect the image.\nFinal answer: \\boxed{A}',completion_tokens=1,logprobs=[-.1])
+        return GenerationResponse('Reasoning: inspect the image.\nFinal answer: \\boxed{A}',completion_tokens=1,logprobs=[-.1],finish_reason='stop')
 
 class CandidateEmbedding:
     def encode(self,text,*,query=False): return (1.,0.)
@@ -75,6 +76,22 @@ class OnlineRuleRunnerTests(unittest.TestCase):
                 runner.run(); row=json.loads((root/'out'/'predictions.jsonl').read_text())
                 self.assertEqual(row['written_rules'],[])
                 self.assertTrue(row['rule_memory']['errors'])
+
+    def test_frozen_threshold_rejects_changed_candidate_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);image=root/'im.png';image.write_bytes(b'x')
+            sample=MultimodalSample('1','scienceqa_img','Question 1?',(str(image),),('a','b'))
+            def build(output,phase,threshold,sha):
+                return RuleMemoryRunner(Backend(),CandidateEmbedding(),[sample],output,'in','model','emb',
+                    rule_embedder=RuleEmbedding(),rule_store='text',query_mode='text',phase=phase,
+                    threshold=threshold,threshold_sha256=sha,context_fits=lambda *args:True)
+            with patch.dict('os.environ',{'MM_TTCL_CANDIDATE_MAX_TOKENS':'1024'}):
+                smoke=build(root/'smoke','smoke',FrozenThreshold(-1,'text',('smoke',),'0'*64),'')
+                frozen=FrozenThreshold(.5,'text',('scienceqa_img:dev',),'a'*64,tuple(sorted(smoke.rule_identity.items())))
+                build(root/'valid','evaluation',frozen,'b'*64)
+            with patch.dict('os.environ',{'MM_TTCL_CANDIDATE_MAX_TOKENS':'256'}):
+                with self.assertRaisesRegex(ValueError,'protocol identity mismatch'):
+                    build(root/'invalid','evaluation',frozen,'b'*64)
 
     def test_context_rejected_rule_is_not_injected(self):
         with tempfile.TemporaryDirectory() as tmp:

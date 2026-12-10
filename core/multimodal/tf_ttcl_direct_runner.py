@@ -220,6 +220,9 @@ class DirectRunner:
         self.predictions = output / "predictions.jsonl"
         self.manifest = output / "manifest.json"
         self.seed = seed
+        self.candidate_max_tokens = int(os.environ.get('MM_TTCL_CANDIDATE_MAX_TOKENS', '256'))
+        if not 1 <= self.candidate_max_tokens <= 8192:
+            raise ValueError('MM_TTCL_CANDIDATE_MAX_TOKENS must be between 1 and 8192')
         self.rules: list[TextRule] = []
         self.git_sha = os.environ.get("MM_TTCL_SOURCE_ID") or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True).strip()
@@ -243,7 +246,7 @@ class DirectRunner:
                        "model": backend.model_name, "model_revision": model_revision,
                        "embedding_revision": embedding_revision, "seed": seed,
                        "prompt_sha256": self.prompt_sha, "arms": list(ARMS),
-                       "candidate_max_tokens": 256, "tutor_max_tokens": self.tutor_max_tokens,
+                       "candidate_max_tokens": self.candidate_max_tokens, "require_complete_candidates": True, "tutor_max_tokens": self.tutor_max_tokens,
                        "context_limit": context_limit, "rewrite_mode": rewrite_mode,
                        "open_partition": open_partition,
                        "open_similarity_threshold": 0.5 if open_partition == "cosine_0_5" else None,
@@ -318,11 +321,16 @@ class DirectRunner:
         user = format_question(question, sample.choices, sample.metadata)
         sampling = SamplingConfig(temperature=0.7 if sampled else 0.0,
                                   top_p=0.9 if sampled else None,
-                                  max_tokens=256, seed=self.seed + 100 * index + offset,
+                                  max_tokens=self.candidate_max_tokens, seed=self.seed + 100 * index + offset,
                                   request_logprobs=True)
         call = self._call(system, user, sample.image_paths if image_paths is None else image_paths, sampling)
         from .schema import GenerationResponse
         response = GenerationResponse(**call["response"])
+        if response.finish_reason != 'stop':
+            raise ValueError(f'Candidate {role} sample {index} did not finish normally: '
+                             f'finish_reason={response.finish_reason!r}, '
+                             f'completion_tokens={response.completion_tokens}, '
+                             f'limit={self.candidate_max_tokens}')
         raw_answer = raw_final_answer(response.content)
         plain_answer = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", raw_answer)
         answer = (response.content if response.content.strip() else "") if sample.dataset == "textvqa" else (

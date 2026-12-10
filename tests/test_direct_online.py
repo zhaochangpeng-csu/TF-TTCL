@@ -24,7 +24,7 @@ class Backend:
         if '<task>' in user:
             return GenerationResponse('Inspect the image before answering.')
         return GenerationResponse('Reasoning: Inspect the evidence.\nFinal answer: \\boxed{A}', completion_tokens=2,
-                                  logprobs=[] if self.missing else [-0.1, -0.2])
+                                  logprobs=[] if self.missing else [-0.1, -0.2], finish_reason='stop')
 
 class Embedder:
     def encode(self, text, *, query=False): return (1.0, 0.0)
@@ -55,7 +55,7 @@ class OnlineTests(unittest.TestCase):
                 if 'Rewrite only the question' in system or 'Query Augmenter' in system or '<task>' in user:
                     return super().generate(system, user, images, sampling)
                 return GenerationResponse('The sign reads RED. This is visible on the left.',
-                                          completion_tokens=2, logprobs=[-0.1, -0.2])
+                                          completion_tokens=2, logprobs=[-0.1, -0.2], finish_reason='stop')
         for prompt in (TEACHER_SYSTEM_OPEN, STUDENT_SYSTEM_OPEN):
             self.assertNotIn('boxed', prompt)
             self.assertNotIn('two short sentences', prompt)
@@ -87,7 +87,7 @@ class OnlineTests(unittest.TestCase):
             embedder = RecordingEmbedder()
             runner = DirectRunner(Backend(), embedder, [sample], root / 'out', 'input', 'model', 'embed')
             candidates = [ScoredCandidate.from_response(role, 'x', GenerationResponse(
-                'Complete reasoning %s. Final answer: x' % role, completion_tokens=1, logprobs=[-0.1]))
+                'Complete reasoning %s. Final answer: x' % role, completion_tokens=1, logprobs=[-0.1], finish_reason='stop'))
                 for role in ('teacher', 'student_1', 'student_2', 'student_3', 'student_4')]
             runner._select(candidates, 'textvqa')
             self.assertEqual(embedder.texts, [c.response.content for c in candidates])
@@ -96,7 +96,7 @@ class OnlineTests(unittest.TestCase):
             def generate(self, system, user, images, sampling):
                 if 'Query Augmenter' in system or '<task>' in user:
                     return super().generate(system, user, images, sampling)
-                return GenerationResponse('The sign says red.', completion_tokens=1, logprobs=[-0.1])
+                return GenerationResponse('The sign says red.', completion_tokens=1, logprobs=[-0.1], finish_reason='stop')
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); image=root/'image.png'; image.write_bytes(b'img')
             sample=MultimodalSample('1','textvqa','Question?',(str(image),))
@@ -150,6 +150,41 @@ class OnlineTests(unittest.TestCase):
                 if json.loads((out / 'manifest.json').read_text())['context_limit'] != 32768:
                     with self.assertRaisesRegex(ValueError, 'config_sha256'):
                         DirectRunner(Backend(), Embedder(), samples, out, 'input', 'model', 'embedding').run()
+    def test_incomplete_candidate_stops_and_logs_real_response(self):
+        class TruncatedBackend(Backend):
+            def __init__(self, reason): super().__init__(); self.reason=reason; self.token_limit=None
+            def generate(self,system,user,images,sampling):
+                result=super().generate(system,user,images,sampling)
+                if sampling.request_logprobs:
+                    self.token_limit=sampling.max_tokens; result.finish_reason=self.reason
+                return result
+        for reason in ('length',None):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as d:
+                root=Path(d); image=root/'image.png'; image.write_bytes(b'img')
+                sample=MultimodalSample('1','scienceqa_img','Q?',(str(image),),('x','y')); backend=TruncatedBackend(reason)
+                with patch.dict('os.environ',{'MM_TTCL_CANDIDATE_MAX_TOKENS':'1024'}):
+                    runner=DirectRunner(backend,Embedder(),[sample],root/'out','input','model','embed')
+                    with self.assertRaisesRegex(ValueError,'did not finish normally'): runner.run()
+                self.assertEqual(backend.token_limit,1024)
+                manifest=json.loads((root/'out/manifest.json').read_text())
+                self.assertEqual(manifest['candidate_max_tokens'],1024)
+                self.assertTrue(manifest['require_complete_candidates'])
+                self.assertEqual(manifest['processed'],0);self.assertIn('finish_reason=',manifest['status'])
+                call=json.loads((root/'out/raw_calls.jsonl').read_text().splitlines()[0])
+                self.assertEqual(call['response']['finish_reason'],reason)
+                self.assertEqual(call['response']['logprobs'],[-0.1,-0.2])
+                self.assertFalse((root/'out/predictions.jsonl').exists())
+
+    def test_candidate_limit_is_in_resume_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);image=root/'image.png';image.write_bytes(b'img')
+            sample=MultimodalSample('1','scienceqa_img','Q?',(str(image),),('x','y'))
+            with patch.dict('os.environ',{'MM_TTCL_CANDIDATE_MAX_TOKENS':'256'}):
+                one=DirectRunner(Backend(),Embedder(),[sample],root/'out','in','model','embed')
+            with patch.dict('os.environ',{'MM_TTCL_CANDIDATE_MAX_TOKENS':'1024'}):
+                two=DirectRunner(Backend(),Embedder(),[sample],root/'out','in','model','embed')
+            self.assertNotEqual(one.config_sha,two.config_sha)
+
     def test_missing_ppl_stops_and_records_failure(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')

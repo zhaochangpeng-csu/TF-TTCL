@@ -13,7 +13,7 @@ from scripts.score_dev400 import load_mmf,sha,MMF_SHA256
 NAMES=('textvqa_text_text','textvqa_text_image_text','textvqa_evidence_text','textvqa_evidence_image_text',
        'textvqa_ablate_threshold','textvqa_ablate_verifier','textvqa_baseline')
 FIELDS=('dataset','input_sha256','model','model_revision','embedding_revision','prompt_sha256','context_limit','seed',
-        'candidate_max_tokens','tutor_max_tokens','rule_max_tokens','rule_top_k_each','teacher_temperature',
+        'candidate_max_tokens','require_complete_candidates','tutor_max_tokens','rule_max_tokens','rule_top_k_each','teacher_temperature',
         'student_temperature','student_top_p','rewrite_mode','open_partition','embedding_device','embedding_dtype')
 
 def gate(root: Path, splits: Path):

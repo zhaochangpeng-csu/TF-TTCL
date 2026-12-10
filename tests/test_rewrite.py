@@ -110,7 +110,7 @@ class RewriteTests(unittest.TestCase):
                     content='Inspect the relevant visual evidence.'
                 else:
                     content='Final answer: \\boxed{A}'
-                return GenerationResponse(content, prompt_tokens=3, completion_tokens=2, logprobs=[-.1,-.2])
+                return GenerationResponse(content, prompt_tokens=3, completion_tokens=2, logprobs=[-.1,-.2], finish_reason='stop')
         class Embedder:
             def encode(self,text,*,query=False): return (1.,0.)
         sample=MultimodalSample('1','scienceqa_img','Which item?',(str(self.image),),('first','second'))

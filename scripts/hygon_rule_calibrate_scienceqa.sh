@@ -8,7 +8,7 @@ splits=/data/cp-experiments/mm-ttcl-rule-scienceqa-splits-20261210
 smoke="${MM_TTCL_RULE_SMOKE_ROOT:?}"
 rewrite_smoke="${MM_TTCL_RULE_REWRITE_SMOKE_ROOT:?}"
 mkdir -p "$out";cd "$project"
-export MM_TTCL_SOURCE_ID=base-4e9465b-rule-memory MM_TTCL_CONTEXT_LIMIT=32768
+export MM_TTCL_SOURCE_ID=base-4e9465b-rule-memory MM_TTCL_CONTEXT_LIMIT=32768 MM_TTCL_CANDIDATE_MAX_TOKENS=1024
 export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
 export PYTHONPATH="$assets/Qwen3-VL-Embedding-repo:$assets/qwen-vl-utils-client:$project"
 [[ "$(cat "$smoke/exit-code")" == 0 && "$(cat "$rewrite_smoke/exit-code")" == 0 ]]

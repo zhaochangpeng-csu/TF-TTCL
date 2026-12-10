@@ -54,6 +54,8 @@ class RuleMemoryRunner(DirectRunner):
                   'rule_code_sha256':str(self.code_sha),'context_limit':str(self.config['context_limit']),
                   'context_margin':str(getattr(context_fits,'margin',None)),
                   'rewrite_mode':self.rewrite_mode,'open_partition':self.open_partition,
+                  'candidate_max_tokens':str(self.config['candidate_max_tokens']),
+                  'require_complete_candidates':str(self.config['require_complete_candidates']),
                   'vlm_revision':str(self.config['model_revision']),
                   'rule_embedding_revision':str(getattr(rule_embedder,'revision',None)),
                   'rule_embedding_code_revision':str(getattr(rule_embedder,'code_revision',None)),
@@ -147,8 +149,8 @@ class RuleMemoryRunner(DirectRunner):
         def fits(rules):
             context,history=self._rule_context(rules)
             # The selected context must fit every actual teacher/student image variant.
-            return all(self.context_fits(self.teacher_system+'\n'+context,query,[path,*history],256)
-                       and self.context_fits(self.student_system+'\n'+context,query,[path,*history],256)
+            return all(self.context_fits(self.teacher_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
+                       and self.context_fits(self.student_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
                        for path,query in current_inputs)
         injected,records=validate_and_inject(records,self.rules,verify=verify,fits=fits)
         text,images=self._rule_context(injected)

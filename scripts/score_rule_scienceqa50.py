@@ -13,7 +13,7 @@ from scripts.score_dev400 import sha
 NAMES=('scienceqa_img_text_text','scienceqa_img_text_image_text','scienceqa_img_evidence_text','scienceqa_img_evidence_image_text',
        'scienceqa_img_ablate_threshold','scienceqa_img_ablate_verifier','scienceqa_img_baseline')
 FIELDS=('dataset','input_sha256','model','model_revision','embedding_revision','prompt_sha256','context_limit','seed',
-        'candidate_max_tokens','tutor_max_tokens','rule_max_tokens','rule_top_k_each','teacher_temperature',
+        'candidate_max_tokens','require_complete_candidates','tutor_max_tokens','rule_max_tokens','rule_top_k_each','teacher_temperature',
         'student_temperature','student_top_p','rewrite_mode','open_partition','embedding_device','embedding_dtype')
 
 def gate(root: Path, splits: Path):

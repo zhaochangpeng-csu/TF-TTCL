@@ -6,7 +6,7 @@ runroot="${MM_TTCL_RUN_ROOT:?}";project="$runroot/project";out="$runroot/results
 old=/data/cp-experiments/tf-ttcl-hygon-20261124
 assets=/data/cp-experiments/mm-ttcl-assets-20261210
 mkdir -p "$out";cd "$project"
-export MM_TTCL_SOURCE_ID=base-4e9465b-rule-memory MM_TTCL_CONTEXT_LIMIT=32768
+export MM_TTCL_SOURCE_ID=base-4e9465b-rule-memory MM_TTCL_CONTEXT_LIMIT=32768 MM_TTCL_CANDIDATE_MAX_TOKENS=1024
 export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
 export PYTHONPATH="$assets/Qwen3-VL-Embedding-repo:$assets/qwen-vl-utils-client:$project"
 python -m unittest discover -s tests -q > "$out/unit-tests.log" 2>&1
@@ -43,7 +43,7 @@ worker() (
  if [[ "$dataset" == scienceqa_img ]];then
   data="$old/project/data/multimodal/scienceqa_modelscope_train";inference="$data/dev400_tf_ttcl_mm_direct.inference.jsonl"
  else
-  data="$old/project/data/multimodal/textvqa_train_tf_ttcl_mm_direct";inference="$data/inference.jsonl"
+  data="${MM_TTCL_SMOKE_TEXTVQA_DATA:-$old/project/data/multimodal/textvqa_train_tf_ttcl_mm_direct}";inference="$data/inference.jsonl"
  fi
  env HIP_VISIBLE_DEVICES="$((device+4))" python scripts/run_rule_memory.py \
   --inference "$inference" --images "$data/images" --output "$dir/run" --dataset "$dataset" \

@@ -73,6 +73,7 @@ def audit(root: Path,count: int):
             for call in part['calls']:
                 if 'role' not in call: continue
                 resp=GenerationResponse(**call['response'])
+                if m.get('require_complete_candidates') and resp.finish_reason!='stop': raise ValueError('Incomplete candidate generation')
                 if not math.isclose(strict_generation_ppl(resp),call['ppl'],rel_tol=1e-9): raise ValueError('PPL mismatch')
                 expected=list(row['image_hashes']);role=call['role']
                 if m['rewrite_mode']!='baseline' and arm in ('select_no_memory','tf_ttcl_mm_direct') and role.startswith('student_'):

@@ -56,6 +56,8 @@ def audit(directory: Path, count: int = 20):
                 usage['completion_tokens'] += response['completion_tokens']
                 usage['call_latency_seconds'] += response['latency_seconds']
                 if 'role' not in call: continue
+                if manifest.get('require_complete_candidates') and response.get('finish_reason')!='stop':
+                    raise ValueError('Incomplete candidate generation')
                 values = response['logprobs']; n = response['completion_tokens']
                 if n <= 0 or len(values) != n or any(not math.isfinite(v) or v > 0 for v in values):
                     raise ValueError('Missing or invalid generated-token logprob')
