@@ -53,6 +53,17 @@ class RuleMemoryTests(unittest.TestCase):
         assert_no_specific_question_literal('For visual text questions, inspect the requested region', question)
         assert_no_specific_question_literal('Compare the climate and weather patterns', 'Does this describe weather or climate?')
 
+    def test_empty_box_abstention_requires_the_actual_selected_response(self):
+        from scripts.audit_rule_memory import explicit_empty_box_abstention
+        call={'role':'teacher','response':{'content':'Unable to tell.\nFinal answer: \\boxed{}','finish_reason':'stop'}}
+        part={'final_answer':'','answer':'','positive_role':'teacher','calls':[call]}
+        self.assertEqual(explicit_empty_box_abstention(part,'tf_ttcl_mm_direct'),'teacher')
+        for content,finish in [('No answer','stop'),('Final answer: \\boxed{A}','stop'),('Final answer: \\boxed{}','length')]:
+            bad={**part,'calls':[{'role':'teacher','response':{'content':content,'finish_reason':finish}}]}
+            self.assertIsNone(explicit_empty_box_abstention(bad,'tf_ttcl_mm_direct'))
+        self.assertIsNone(explicit_empty_box_abstention({**part,'answer':'a'},'tf_ttcl_mm_direct'))
+        self.assertIsNone(explicit_empty_box_abstention({**part,'calls':[call,call]},'tf_ttcl_mm_direct'))
+
     def test_top30_separately_with_threshold_and_strict_online_order(self):
         threshold=FrozenThreshold(.5,'text',('heldout:1',),'a'*64)
         threshold.require_disjoint(['evaluation:1'])

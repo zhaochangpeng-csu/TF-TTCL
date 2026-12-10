@@ -1,0 +1,281 @@
+{
+  "status": "exploratory_with_documented_empty_box_abstention",
+  "n": 50,
+  "mean_score": {
+    "scienceqa_img_text_text": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.78
+    },
+    "scienceqa_img_text_image_text": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.8
+    },
+    "scienceqa_img_evidence_text": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.82
+    },
+    "scienceqa_img_evidence_image_text": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.82
+    },
+    "scienceqa_img_ablate_threshold": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.82
+    },
+    "scienceqa_img_ablate_verifier": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.84
+    },
+    "scienceqa_img_baseline": {
+      "greedy": 0.9,
+      "vote_no_rewrite": 0.88,
+      "select_no_memory": 0.84,
+      "tf_ttcl_mm_direct": 0.88
+    }
+  },
+  "paired_full_vs_direct_baseline": {
+    "scienceqa_img_text_text": {
+      "mean_delta": -0.1,
+      "improved": 0,
+      "worsened": 5,
+      "unchanged": 45
+    },
+    "scienceqa_img_text_image_text": {
+      "mean_delta": -0.08,
+      "improved": 0,
+      "worsened": 4,
+      "unchanged": 46
+    },
+    "scienceqa_img_evidence_text": {
+      "mean_delta": -0.06,
+      "improved": 0,
+      "worsened": 3,
+      "unchanged": 47
+    },
+    "scienceqa_img_evidence_image_text": {
+      "mean_delta": -0.06,
+      "improved": 0,
+      "worsened": 3,
+      "unchanged": 47
+    },
+    "scienceqa_img_ablate_threshold": {
+      "mean_delta": -0.06,
+      "improved": 0,
+      "worsened": 3,
+      "unchanged": 47
+    },
+    "scienceqa_img_ablate_verifier": {
+      "mean_delta": -0.04,
+      "improved": 0,
+      "worsened": 2,
+      "unchanged": 48
+    }
+  },
+  "paired_ablation_vs_text_image_text": {
+    "scienceqa_img_ablate_threshold": {
+      "mean_delta": 0.02,
+      "improved": 1,
+      "worsened": 0,
+      "unchanged": 49
+    },
+    "scienceqa_img_ablate_verifier": {
+      "mean_delta": 0.04,
+      "improved": 3,
+      "worsened": 1,
+      "unchanged": 46
+    }
+  },
+  "resource_statistics": {
+    "scienceqa_img_text_text": {
+      "actual_calls": 1038,
+      "failed_calls": 0,
+      "input_tokens": 379561,
+      "output_tokens": 57394,
+      "call_latency_seconds": 901.3028392894194
+    },
+    "scienceqa_img_text_image_text": {
+      "actual_calls": 1114,
+      "failed_calls": 0,
+      "input_tokens": 400303,
+      "output_tokens": 61421,
+      "call_latency_seconds": 961.670568542555
+    },
+    "scienceqa_img_evidence_text": {
+      "actual_calls": 881,
+      "failed_calls": 0,
+      "input_tokens": 310833,
+      "output_tokens": 50314,
+      "call_latency_seconds": 779.6298094084486
+    },
+    "scienceqa_img_evidence_image_text": {
+      "actual_calls": 884,
+      "failed_calls": 0,
+      "input_tokens": 302376,
+      "output_tokens": 50367,
+      "call_latency_seconds": 781.6904427446425
+    },
+    "scienceqa_img_ablate_threshold": {
+      "actual_calls": 2107,
+      "failed_calls": 0,
+      "input_tokens": 799457,
+      "output_tokens": 107631,
+      "call_latency_seconds": 1727.7078208737075
+    },
+    "scienceqa_img_ablate_verifier": {
+      "actual_calls": 862,
+      "failed_calls": 0,
+      "input_tokens": 335565,
+      "output_tokens": 50466,
+      "call_latency_seconds": 783.9779252372682
+    },
+    "scienceqa_img_baseline": {
+      "actual_calls": 806,
+      "failed_calls": 0,
+      "input_tokens": 390450,
+      "output_tokens": 45900,
+      "call_latency_seconds": 708.2404197780415
+    }
+  },
+  "audits": {
+    "scienceqa_img_text_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 50,
+      "verification_true": 71,
+      "verification_false": 117,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 71,
+      "context_truncated": 0,
+      "rule_errors": 13,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": []
+    },
+    "scienceqa_img_text_image_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 48,
+      "verification_true": 72,
+      "verification_false": 192,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 72,
+      "context_truncated": 0,
+      "rule_errors": 13,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": []
+    },
+    "scienceqa_img_evidence_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 58,
+      "verification_true": 7,
+      "verification_false": 39,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 7,
+      "context_truncated": 0,
+      "rule_errors": 8,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": []
+    },
+    "scienceqa_img_evidence_image_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 58,
+      "verification_true": 3,
+      "verification_false": 47,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 3,
+      "context_truncated": 0,
+      "rule_errors": 8,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": []
+    },
+    "scienceqa_img_ablate_threshold": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 52,
+      "verification_true": 107,
+      "verification_false": 1147,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 107,
+      "context_truncated": 0,
+      "rule_errors": 9,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": []
+    },
+    "scienceqa_img_ablate_verifier": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 51,
+      "verification_true": 0,
+      "verification_false": 0,
+      "verification_unknown": 0,
+      "verification_bypassed": 251,
+      "injected": 251,
+      "context_truncated": 0,
+      "rule_errors": 10,
+      "truncated_candidate_calls": [],
+      "explicit_empty_box_abstentions": [
+        {
+          "index": 6,
+          "sample_id": "7774",
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        }
+      ],
+      "scoring_treatment": "Explicit empty boxed answer is counted as incorrect; original audit exit remains 1."
+    },
+    "scienceqa_img_baseline": {
+      "samples": 50,
+      "labels_read": false,
+      "raw_candidate_missing_box": [
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        }
+      ],
+      "truncated_candidate_calls": [],
+      "usage_per_arm_includes_shared_calls": {
+        "greedy": {
+          "prompt_tokens": 18165,
+          "completion_tokens": 3044,
+          "call_latency_seconds": 51.09376505203545
+        },
+        "vote_no_rewrite": {
+          "prompt_tokens": 90825,
+          "completion_tokens": 14490,
+          "call_latency_seconds": 225.92438222188503
+        },
+        "select_no_memory": {
+          "prompt_tokens": 95274,
+          "completion_tokens": 17908,
+          "call_latency_seconds": 273.51615589670837
+        },
+        "tf_ttcl_mm_direct": {
+          "prompt_tokens": 227019,
+          "completion_tokens": 19640,
+          "call_latency_seconds": 304.47359636984766
+        }
+      }
+    }
+  },
+  "source_sha256": "875c0708847ec70ab280a07dbda763c827154335758d8daef856935861668495",
+  "metric": "Exact ScienceQA option-letter accuracy after boxed-answer extraction"
+}

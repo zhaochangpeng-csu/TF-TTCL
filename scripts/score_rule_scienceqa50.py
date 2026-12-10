@@ -16,8 +16,11 @@ FIELDS=('dataset','input_sha256','model','model_revision','embedding_revision','
         'candidate_max_tokens','require_complete_candidates','tutor_max_tokens','rule_max_tokens','rule_top_k_each','teacher_temperature',
         'student_temperature','student_top_p','rewrite_mode','open_partition','embedding_device','embedding_dtype')
 
-def gate(root: Path, splits: Path):
-    if (root/'exit-code').read_text().strip()!='0':raise ValueError('Not all evaluation streams completed')
+def gate(root: Path, splits: Path, *, allow_recorded_empty_box: bool = False):
+    overall=(root/'exit-code').read_text().strip()
+    if overall!='0' and not (allow_recorded_empty_box and overall=='1'):
+        raise ValueError('Not all evaluation streams completed')
+    if allow_recorded_empty_box and overall!='1': raise ValueError('Expected the documented original audit failure')
     manifest=json.loads((splits/'manifest.json').read_text());dev=manifest['splits']['calibration'];ev=manifest['splits']['evaluation']
     if manifest.get('answer_values_extracted') is not False or dev['count']!=50 or ev['count']!=50:raise ValueError('Invalid split manifest')
     for field in ('ids','image_sha256'):
@@ -25,9 +28,20 @@ def gate(root: Path, splits: Path):
     results={};audits={};runs={}
     for name in NAMES:
         p=root/name
-        if (p/'exit-code').read_text().strip()!='0':raise ValueError('Unsuccessful stream: '+name)
+        code=(p/'exit-code').read_text().strip()
+        recorded_failure=allow_recorded_empty_box and name=='scienceqa_img_ablate_verifier' and code=='1'
+        if allow_recorded_empty_box and name=='scienceqa_img_ablate_verifier' and not recorded_failure:
+            raise ValueError('Documented abstention failure is not present')
+        if code!='0' and not recorded_failure:raise ValueError('Unsuccessful stream: '+name)
+        if recorded_failure and 'ValueError: Closed answer missing box' not in (p/'worker.log').read_text():
+            raise ValueError('Failure does not match the documented audit condition')
         run=p/'run';m=json.loads((run/'manifest.json').read_text());rows=[json.loads(s) for s in (run/'predictions.jsonl').read_text().splitlines()]
-        audits[name]=audit_direct(run,50) if name=='scienceqa_img_baseline' else audit_rules(run,50)
+        audits[name]=(audit_direct(run,50) if name=='scienceqa_img_baseline' else
+                      audit_rules(run,50,allow_empty_box_abstention=recorded_failure))
+        if recorded_failure:
+            abstentions=audits[name]['explicit_empty_box_abstentions']
+            if len(abstentions)!=1 or abstentions[0]['arm']!='tf_ttcl_mm_direct':
+                raise ValueError('Unexpected number or type of empty-box abstentions')
         if m['labels_read'] is not False or m['ordered_ids']!=ev['ids'] or [x[0] for x in m['image_hashes']]!=ev['image_sha256']:
             raise ValueError('Evaluation data changed: '+name)
         if m['input_sha256']!=ev['inference_sha256']:raise ValueError('Evaluation input hash differs')
@@ -57,7 +71,10 @@ def gate(root: Path, splits: Path):
     return manifest,results,audits
 
 def evaluate(a):
-    manifest,rows,audits=gate(a.root,a.splits)  # No gold targets opened before this line completes.
+    allow=getattr(a,'allow_recorded_empty_box',False)
+    manifest,rows,audits=gate(a.root,a.splits,allow_recorded_empty_box=allow)  # No targets opened before the gate.
+    if allow:
+        audits['scienceqa_img_ablate_verifier']['scoring_treatment']='Explicit empty boxed answer is counted as incorrect; original audit exit remains 1.'
     source_sha=sha(a.source)
     if source_sha!=manifest['source_sha256']:raise ValueError('Pinned ScienceQA source hash differs')
     import pyarrow as pa
@@ -97,13 +114,14 @@ def evaluate(a):
                 'worsened':sum(d< -1e-12 for d in diffs),'unchanged':sum(abs(d)<=1e-12 for d in diffs)}
     paired={name:contrast(values[name]['tf_ttcl_mm_direct'],reference) for name in NAMES if name!='scienceqa_img_baseline'}
     ablation={name:contrast(values[name]['tf_ttcl_mm_direct'],ref_ablation) for name in ('scienceqa_img_ablate_threshold','scienceqa_img_ablate_verifier')}
-    return {'status':'exploratory_after_all_predictions','n':50,'mean_score':means,'paired_full_vs_direct_baseline':paired,
+    return {'status':('exploratory_with_documented_empty_box_abstention' if allow else 'exploratory_after_all_predictions'),'n':50,'mean_score':means,'paired_full_vs_direct_baseline':paired,
             'paired_ablation_vs_text_image_text':ablation,'resource_statistics':stats,'audits':audits,
             'source_sha256':source_sha,'metric':'Exact ScienceQA option-letter accuracy after boxed-answer extraction'}
 
 def main():
     p=argparse.ArgumentParser()
     for name in ('root','splits','source','output'):p.add_argument('--'+name,type=Path,required=True)
+    p.add_argument('--allow-recorded-empty-box',action='store_true',help='Accept the documented model abstention as incorrect without altering predictions')
     a=p.parse_args()
     if a.output.exists():raise FileExistsError(a.output)
     result=evaluate(a)

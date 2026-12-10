@@ -1,14 +1,26 @@
 #!/usr/bin/env python3
 """Audit one complete label-free rule-memory stream without accessing targets."""
-import argparse,json,math,sys
+import argparse,json,math,re,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from core.multimodal.rule_memory import OnlineRuleStore,RuleEntry,image_sha,assert_no_source_question,assert_no_specific_question_literal
 from core.multimodal.tf_ttcl_direct_selection import strict_generation_ppl
+from core.multimodal.tf_ttcl_direct_runner import raw_final_answer
 from core.multimodal.schema import GenerationResponse
 from scripts.audit_mm_smoke import ARMS,boxed_spans
 
-def audit(root: Path,count: int):
+def explicit_empty_box_abstention(part: dict, arm: str) -> str | None:
+    """Recognize an actual empty boxed answer without inventing an option."""
+    if part.get('final_answer') != '' or part.get('answer') != '': return None
+    role='teacher' if arm=='greedy' else part.get('positive_role')
+    selected=[c for c in part.get('calls',[]) if c.get('role')==role]
+    if len(selected)!=1: return None
+    response=selected[0].get('response',{});content=response.get('content','')
+    if response.get('finish_reason')!='stop' or not isinstance(content,str): return None
+    if not re.search(r'\\boxed\{\s*\}\s*$',content) or boxed_spans(content) or raw_final_answer(content): return None
+    return role
+
+def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     m=json.loads((root/'manifest.json').read_text());rows=[json.loads(s) for s in (root/'predictions.jsonl').read_text().splitlines()]
     if m['status']!='completed' or m['processed']!=count or len(rows)!=count or m['labels_read'] is not False:
         raise ValueError('Incomplete or label-contaminated stream')
@@ -16,7 +28,7 @@ def audit(root: Path,count: int):
     if store.verify_against_predictions(root/'predictions.jsonl')!=0 or len(events)!=count:
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
-               'verification_unknown':0,'verification_bypassed':0,'injected':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[]}
+               'verification_unknown':0,'verification_bypassed':0,'injected':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
     for i,row in enumerate(rows):
         if row['sample_index']!=i or row['sample_id']!=m['ordered_ids'][i] or row['labels_read'] is not False: raise ValueError('Incorrect prediction order')
         if set(row['arms'])!=set(ARMS): raise ValueError('Missing experimental arm')
@@ -69,7 +81,10 @@ def audit(root: Path,count: int):
                 role='teacher' if arm=='greedy' else part['positive_role']
                 selected=[c['response']['content'] for c in part['calls'] if c.get('role')==role]
                 if len(selected)!=1 or not final.strip() or selected[0]!=final: raise ValueError('Open answer was not preserved')
-            elif (0,len(final)) not in boxed_spans(final): raise ValueError('Closed answer missing box')
+            elif (0,len(final)) not in boxed_spans(final):
+                role=explicit_empty_box_abstention(part,arm) if allow_empty_box_abstention else None
+                if role is None: raise ValueError('Closed answer missing box')
+                summaries['explicit_empty_box_abstentions'].append({'index':i,'sample_id':row['sample_id'],'arm':arm,'role':role})
             for call in part['calls']:
                 if 'role' not in call: continue
                 resp=GenerationResponse(**call['response'])
