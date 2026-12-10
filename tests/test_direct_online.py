@@ -94,6 +94,17 @@ class OnlineTests(unittest.TestCase):
             self.assertTrue(all(c['image_paths']==[str(image)] for r in rows for a in r['arms'].values() for c in a['calls'] if c.get('role')))
             self.assertEqual(audit(out,2)['samples'],2)
 
+    def test_mathvista_mc_uses_closed_clustering_and_boxed_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);image=root/'image.png';image.write_bytes(b'img')
+            sample=MultimodalSample('1','mathvista_mc','Question?',(str(image),),('one','two','three'),{'question_type':'multi_choice'})
+            out=root/'out';runner=DirectRunner(Backend(),Embedder(),[sample],out,'input','model','embed');runner.run()
+            row=json.loads((out/'predictions.jsonl').read_text())
+            self.assertEqual(runner.version,'tf_ttcl_mm_direct_mathvista_mc_v1')
+            self.assertEqual(row['arms']['tf_ttcl_mm_direct']['answer'],'a')
+            self.assertEqual(row['arms']['tf_ttcl_mm_direct']['final_answer'],'\\boxed{A}')
+            self.assertEqual(audit(out,1)['samples'],1)
+
     def test_mathvista_freeform_uses_original_open_flow(self):
         class OpenBackend(Backend):
             def generate(self,system,user,images,sampling):

@@ -29,6 +29,8 @@ VERSION = "tf_ttcl_mm_direct_v2"
 OPEN_VERSION = "tf_ttcl_mm_direct_textvqa_open_v3_agriculture_prompt_adapted"
 DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
 MATHVISTA_OPEN_VERSION = "tf_ttcl_mm_direct_mathvista_freeform_open_v1"
+MATHVISTA_CLOSED_VERSION = "tf_ttcl_mm_direct_mathvista_mc_v1"
+CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc"))
 OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
 TEACHER_SYSTEM = ("You are a careful visual question answering teacher. First write two short "
@@ -237,6 +239,7 @@ class DirectRunner:
         self.negative_template = NEGATIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else NEGATIVE_TEMPLATE
         self.version = (DOCVQA_OPEN_VERSION if samples[0].dataset == "docvqa" else
                         MATHVISTA_OPEN_VERSION if samples[0].dataset == "mathvista_freeform" else
+                        MATHVISTA_CLOSED_VERSION if samples[0].dataset == "mathvista_mc" else
                         OPEN_VERSION if samples[0].dataset in OPEN_DATASETS else VERSION)
         context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "8192"))
         if context_limit <= 0:
@@ -341,7 +344,7 @@ class DirectRunner:
         answer = (response.content if response.content.strip() else "") if sample.dataset in OPEN_DATASETS else (
             normalize_answer(plain_answer, sample.dataset,
                              {**sample.metadata, "choices": sample.choices}) if raw_answer else "")
-        if sample.dataset == "scienceqa_img" and answer not in {
+        if sample.dataset in CLOSED_DATASETS and answer not in {
                 chr(97 + i) for i in range(len(sample.choices))}:
             answer = f"__unparsed_{role}__"
         if not answer:
@@ -352,7 +355,7 @@ class DirectRunner:
         return scored, call
 
     def _select(self, candidates: list[ScoredCandidate], dataset: str):
-        if dataset == "scienceqa_img":
+        if dataset in CLOSED_DATASETS:
             return select_closed(candidates)
         if dataset in OPEN_DATASETS:
             teacher_vector = self.embedder.encode(candidates[0].response.content)

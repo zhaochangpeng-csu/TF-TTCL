@@ -92,7 +92,7 @@ def normalize_answer(
         answer = re.sub(r"[^\w\s.-]", "", answer)
         answer = re.sub(r"\b(a|an|the)\b", " ", answer)
         answer = re.sub(r"\s+", " ", answer).strip()
-    elif dataset.lower() in {"scienceqa", "scienceqa_img"}:
+    elif dataset.lower() in {"scienceqa", "scienceqa_img", "mathvista_mc"}:
         match = re.match(
             r"^(?:option\s*)?\(?([a-e])\)?(?:\s*[).:\-]\s*|\s+).+$",
             answer,
