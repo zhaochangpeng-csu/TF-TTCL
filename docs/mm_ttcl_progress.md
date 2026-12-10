@@ -235,4 +235,4 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 - 无标签 smoke 已完成 20/20，严格审计通过，无候选生成截断，服务退出后 HCU 0 和 1 的显存占用均为 0%。原文开放题使用完整回答；样本此前经过 smoke，因此仅作探索。
 - 同题启动前后各 50% 与原始余弦阈值 0.5 两条独立在线流，预检复审 smoke 与代码一致性，预检单测 71 项通过。两流全部完成及审计通过后才能读取标签。
 - MathVista 原始官方评分源码固定至 `lupantech/MathVista` commit `6d11ee18e98ee92e83763df7d6b1aad2e54c4de7`，校验 SHA-256 `21762f6dbec098557a48dd70cbcb85d596a465726bebc9970c2f1049d55324f1`；只调用其中整数归一化与精确比较函数。使用本项目离线确定性提取，未使用官方 GPT 答案抽取器，所得分数不得称为官方榜单成绩；不成功提取计错并逐题记录。
-- 配对结果目录 `/data/cp-experiments/mm-ttcl-mathvista-partition20-20261210/results`，当前尚无配对成绩。
+- 配对结果目录 `/data/cp-experiments/mm-ttcl-mathvista-partition20-20261210/results`。两流已完成并评分：完整流程均为 11/20，每流各有 4 条未解析并计错，仅供探索。首版评分在两流审计完成后读入了 testmini 全部答案列但只使用本批 20 题；已改为按 ID 过滤，独立重评与首版逐题一致。详见 `docs/results/mm_ttcl_mathvista_partition20.md`。

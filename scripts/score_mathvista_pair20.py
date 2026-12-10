@@ -27,9 +27,10 @@ def evaluate(root,data,source,evaluator_path):
     if input_manifest['source_sha256']!=SOURCE_SHA or sha(source)!=SOURCE_SHA:raise ValueError('Source hash mismatch')
     normalize,equal=load_official_integer_functions(evaluator_path)
     import pyarrow.parquet as pq
-    labels=pq.read_table(source,columns=['pid','answer']).to_pylist()
+    requested_ids=input_manifest['ordered_ids']
+    labels=pq.read_table(source,columns=['pid','answer'],filters=[('pid','in',requested_ids)]).to_pylist()
     targets={str(row['pid']):row['answer'] for row in labels}
-    if len(targets)!=len(labels):raise ValueError('Duplicate target IDs')
+    if len(targets)!=len(labels) or set(targets)!=set(requested_ids):raise ValueError('Target IDs do not match requested subset')
     results={};values={};statistics={}
     for name in ('top_half','cosine_0_5'):
         folder=root/name/'run';rows=[json.loads(line) for line in (folder/'predictions.jsonl').read_text().splitlines() if line.strip()]
