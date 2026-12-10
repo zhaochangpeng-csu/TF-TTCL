@@ -6,11 +6,12 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from scripts.prepare_mathvista_freeform_smoke import COLUMNS,SOURCE_SHA,sha
 from scripts.run_mm_direct import reject_labels
 SUBSET='20 multiple-choice questions with 2-5 options disjoint from previous open inputs'
+DEV_SUBSET='50 multiple-choice questions with 2-5 options disjoint from previous inputs'
 def prepare(source,exclusions,output,count=20,expected_sha=SOURCE_SHA):
     import pyarrow.parquet as pq
     from PIL import Image
     if output.exists():raise FileExistsError(output)
-    if not 1<=count<=20:raise ValueError('Only a 20-item smoke is allowed')
+    if not 1<=count<=50:raise ValueError('Maximum 50 samples')
     if sha(source)!=expected_sha:raise ValueError('Source checksum mismatch')
     prior_ids=set();prior_images=set();prior_manifests=[]
     for folder in exclusions:
@@ -40,7 +41,7 @@ def prepare(source,exclusions,output,count=20,expected_sha=SOURCE_SHA):
         name=digest+'.'+ext;(output/'images'/name).write_bytes(blob)
         row={'id':pid,'image':name,'question':question,'choices':choices,'question_type':'multi_choice'};reject_labels(row);rows.append(row)
     payload=''.join(json.dumps(row,ensure_ascii=False)+'\n' for row in rows).encode();(output/'inference.jsonl').write_bytes(payload)
-    m={'dataset':'evalscope/MathVista','split':'testmini','subset':SUBSET,'source_sha256':expected_sha,'source_columns_read':list(COLUMNS),
+    m={'dataset':'evalscope/MathVista','split':'testmini','subset':DEV_SUBSET if count==50 else SUBSET,'source_sha256':expected_sha,'source_columns_read':list(COLUMNS),
        'selection':'source order, multi_choice with 2-5 unique nonempty options; exclude earlier IDs and image hashes',
        'exclusion_manifest_sha256':prior_manifests,'count':count,'ordered_ids':[x['id'] for x in rows],
        'image_sha256':[x[4] for x in selected],'inference_sha256':hashlib.sha256(payload).hexdigest(),'labels_read':False,
@@ -48,6 +49,6 @@ def prepare(source,exclusions,output,count=20,expected_sha=SOURCE_SHA):
     (output/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n');return m
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--exclude',type=Path,action='append',required=True);p.add_argument('--output',type=Path,required=True)
-    a=p.parse_args();m=prepare(a.source,a.exclude,a.output);print(json.dumps({'count':m['count'],'labels_read':False,'inference_sha256':m['inference_sha256']}))
+    p=argparse.ArgumentParser();p.add_argument('--source',type=Path,required=True);p.add_argument('--exclude',type=Path,action='append',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--count',type=int,choices=(20,50),default=20)
+    a=p.parse_args();m=prepare(a.source,a.exclude,a.output,count=a.count);print(json.dumps({'count':m['count'],'labels_read':False,'inference_sha256':m['inference_sha256']}))
 if __name__=='__main__':main()

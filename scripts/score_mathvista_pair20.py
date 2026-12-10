@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline MathVista integer scoring after both paired streams pass their audits."""
-import argparse,ast,collections,hashlib,json,sys
+import argparse,ast,collections,hashlib,json,re,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from core.multimodal.answers import extract_final_answer
@@ -17,7 +17,7 @@ def load_official_integer_functions(path):
     tree=ast.parse(raw,filename=str(path));wanted={'normalize_extracted_answer','safe_equal'}
     funcs=[node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name in wanted]
     if {f.name for f in funcs}!=wanted or len(funcs)!=2:raise ValueError('Unexpected official scoring source')
-    module=ast.Module(body=funcs,type_ignores=[]);namespace={};exec(compile(module,str(path),'exec'),namespace)
+    module=ast.Module(body=funcs,type_ignores=[]);namespace={'re':re};exec(compile(module,str(path),'exec'),namespace)
     return namespace['normalize_extracted_answer'],namespace['safe_equal']
 
 def evaluate(root,data,source,evaluator_path):
