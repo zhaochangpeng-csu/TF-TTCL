@@ -75,6 +75,25 @@ class OnlineTests(unittest.TestCase):
             (out / 'predictions.jsonl').write_text(json.dumps(row) + '\n')
             with self.assertRaisesRegex(ValueError, 'full response'):
                 audit(out, 1)
+    def test_docvqa_uses_open_prompt_full_answers_and_online_order(self):
+        class OpenBackend(Backend):
+            def generate(self,system,user,images,sampling):
+                if 'Rewrite only the question' in system or 'Query Augmenter' in system or '<task>' in user:
+                    return super().generate(system,user,images,sampling)
+                return GenerationResponse('The document says RED.',completion_tokens=2,logprobs=[-.1,-.2],finish_reason='stop')
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);image=root/'image.png';image.write_bytes(b'img')
+            samples=[MultimodalSample(str(i),'docvqa',f'Question {i}?',(str(image),)) for i in range(2)]
+            out=root/'out';runner=DirectRunner(OpenBackend(),Embedder(),samples,out,'input','model','embed');runner.run()
+            rows=[json.loads(x) for x in (out/'predictions.jsonl').read_text().splitlines()]
+            self.assertEqual(runner.teacher_system,TEACHER_SYSTEM_OPEN)
+            self.assertEqual(runner.student_system,STUDENT_SYSTEM_OPEN)
+            self.assertEqual(runner.version,'tf_ttcl_mm_direct_docvqa_open_v1')
+            self.assertEqual(rows[0]['arms']['tf_ttcl_mm_direct']['final_answer'],'The document says RED.')
+            self.assertTrue(all(x['sample_index']==0 for x in rows[1]['retrieved_rules']['positive']))
+            self.assertTrue(all(c['image_paths']==[str(image)] for r in rows for a in r['arms'].values() for c in a['calls'] if c.get('role')))
+            self.assertEqual(audit(out,2)['samples'],2)
+
     def test_open_similarity_uses_full_generated_responses(self):
         class RecordingEmbedder(Embedder):
             def __init__(self): self.texts = []

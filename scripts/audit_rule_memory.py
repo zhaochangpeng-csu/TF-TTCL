@@ -77,7 +77,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Stored evidence image changed')
         for arm in ARMS:
             part=row['arms'][arm]; final=part.get('final_answer','')
-            if m['dataset']=='textvqa':
+            if m['dataset'] in ('textvqa','docvqa'):
                 role='teacher' if arm=='greedy' else part['positive_role']
                 selected=[c['response']['content'] for c in part['calls'] if c.get('role')==role]
                 if len(selected)!=1 or not final.strip() or selected[0]!=final: raise ValueError('Open answer was not preserved')

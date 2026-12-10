@@ -93,6 +93,20 @@ class OnlineRuleRunnerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'protocol identity mismatch'):
                     build(root/'invalid','evaluation',frozen,'b'*64)
 
+    def test_docvqa_rule_runner_preserves_open_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);image=root/'im.png';image.write_bytes(b'x')
+            samples=[MultimodalSample(str(i),'docvqa',f'Question {i}?',(str(image),)) for i in range(2)]
+            output=root/'out';runner=RuleMemoryRunner(Backend(),CandidateEmbedding(),samples,output,'in','model','emb',
+                rule_embedder=RuleEmbedding(),rule_store='text',query_mode='text',phase='smoke',
+                threshold=FrozenThreshold(-1,'text',('smoke',),'0'*64),threshold_sha256='',context_fits=lambda *args:True)
+            runner.run();rows=[json.loads(x) for x in (output/'predictions.jsonl').read_text().splitlines()]
+            self.assertEqual(rows[0]['memory_size_before'],0);self.assertGreater(len(rows[0]['written_rules']),0)
+            self.assertEqual(rows[1]['memory_size_before'],len(rows[0]['written_rules']))
+            self.assertEqual(rows[0]['arms']['tf_ttcl_mm_direct']['final_answer'],
+                             'Reasoning: inspect the image.\nFinal answer: \\boxed{A}')
+            self.assertEqual(audit(output,2)['samples'],2)
+
     def test_context_rejected_rule_is_not_injected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); image=root/'im.png';image.write_bytes(b'x')

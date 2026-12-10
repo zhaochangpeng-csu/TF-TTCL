@@ -41,7 +41,7 @@ def audit(directory: Path, count: int = 20):
             raise ValueError('Incorrect rule source')
         for arm in ARMS:
             final = row['arms'][arm].get('final_answer', '')
-            if manifest['dataset'] == 'textvqa':
+            if manifest['dataset'] in ('textvqa','docvqa'):
                 role = 'teacher' if arm == 'greedy' else row['arms'][arm]['positive_role']
                 selected = [call['response']['content'] for call in row['arms'][arm]['calls']
                             if call.get('role') == role]

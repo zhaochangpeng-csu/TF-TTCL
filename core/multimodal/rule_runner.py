@@ -8,7 +8,7 @@ from .prompts import format_question
 from .rewrite import Rewriter
 from .rule_memory import FrozenThreshold, OnlineRuleStore, RuleEntry, create_rule, retrieve, validate_and_inject
 from .schema import MultimodalSample, SamplingConfig
-from .tf_ttcl_direct_runner import (ARMS, DirectRunner, _digest, boxed_final_answer,
+from .tf_ttcl_direct_runner import (ARMS, OPEN_DATASETS, DirectRunner, _digest, boxed_final_answer,
                                     parse_open_variants, parse_variants, raw_final_answer,
                                     split_question_clause)
 
@@ -215,9 +215,9 @@ class RuleMemoryRunner(DirectRunner):
         vote_selection=self._select(vote,sample.dataset)
         prefix,clause=split_question_clause(sample.question);rewrites=[]
         if self.rewrite_mode=='baseline':
-            tutor_input=(clause+'\n\nPlease generate at least 6 different variations of the above question.' if sample.dataset=='textvqa' else clause)
+            tutor_input=(clause+'\n\nPlease generate at least 6 different variations of the above question.' if sample.dataset in OPEN_DATASETS else clause)
             tutor=self._call(self.tutor_system,tutor_input,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=self.tutor_max_tokens,seed=self.seed+100*index+1))
-            parser=parse_open_variants if sample.dataset=='textvqa' else parse_variants
+            parser=parse_open_variants if sample.dataset in OPEN_DATASETS else parse_variants
             variants=[prefix+item for item in parser(tutor['response']['content'],clause)]
             rewrite_calls=[tutor]; student_images=[sample.image_paths[0]]*4
         else:
@@ -254,10 +254,10 @@ class RuleMemoryRunner(DirectRunner):
                 'memory_size_before':len(self.rules),'rule_memory':{'store':self.rule_store_mode,'query_mode':self.query_mode,
                 'phase':self.phase,'records':records,'injected_evidence_hashes':[r['image_hash'] for r in records if r['injected'] and 'image_hash' in r],
                 'errors':errors},
-                'arms':{'greedy':{'answer':greedy_answer,'final_answer':(teacher.response.content if sample.dataset=='textvqa' else boxed_final_answer(teacher.response.content) if raw_final_answer(teacher.response.content) else ''),'calls':[teacher_call],'usage':self._usage([teacher_call])},
-                        'vote_no_rewrite':{**self._selection_record(vote_selection,open_task=sample.dataset=='textvqa'),'calls':vote_calls,'usage':self._usage(vote_calls)},
-                        'select_no_memory':{**self._selection_record(nomem_selection,open_task=sample.dataset=='textvqa'),'calls':nomem_calls,'usage':self._usage(nomem_calls)},
-                        'tf_ttcl_mm_direct':{**self._selection_record(full_selection,open_task=sample.dataset=='textvqa'),'calls':full_calls,'usage':self._usage(full_calls)}},
+                'arms':{'greedy':{'answer':greedy_answer,'final_answer':(teacher.response.content if sample.dataset in OPEN_DATASETS else boxed_final_answer(teacher.response.content) if raw_final_answer(teacher.response.content) else ''),'calls':[teacher_call],'usage':self._usage([teacher_call])},
+                        'vote_no_rewrite':{**self._selection_record(vote_selection,open_task=sample.dataset in OPEN_DATASETS),'calls':vote_calls,'usage':self._usage(vote_calls)},
+                        'select_no_memory':{**self._selection_record(nomem_selection,open_task=sample.dataset in OPEN_DATASETS),'calls':nomem_calls,'usage':self._usage(nomem_calls)},
+                        'tf_ttcl_mm_direct':{**self._selection_record(full_selection,open_task=sample.dataset in OPEN_DATASETS),'calls':full_calls,'usage':self._usage(full_calls)}},
                 'written_rules':[r.to_dict() for r in written],'labels_read':False}
 
     def run(self) -> None:

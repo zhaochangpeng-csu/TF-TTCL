@@ -50,7 +50,7 @@ def main():
     p.add_argument('--images', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--embedding', type=Path, required=True)
-    p.add_argument('--dataset', choices=['scienceqa_img', 'textvqa'], required=True)
+    p.add_argument('--dataset', choices=['scienceqa_img', 'textvqa', 'docvqa'], required=True)
     p.add_argument('--count', type=int, choices=[20, 50, 100, 400], required=True)
     p.add_argument('--url', required=True)
     p.add_argument('--embedding-device', choices=['cpu', 'cuda'], default='cpu')

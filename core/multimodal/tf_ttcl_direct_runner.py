@@ -27,6 +27,8 @@ from .tf_ttcl_text_embedding import cosine
 
 VERSION = "tf_ttcl_mm_direct_v2"
 OPEN_VERSION = "tf_ttcl_mm_direct_textvqa_open_v3_agriculture_prompt_adapted"
+DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
+OPEN_DATASETS = frozenset(("textvqa", "docvqa"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
 TEACHER_SYSTEM = ("You are a careful visual question answering teacher. First write two short "
                   "sentences explaining the evidence and inference; say if the image is not "
@@ -226,13 +228,13 @@ class DirectRunner:
         self.rules: list[TextRule] = []
         self.git_sha = os.environ.get("MM_TTCL_SOURCE_ID") or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True).strip()
-        self.teacher_system = TEACHER_SYSTEM_OPEN if samples[0].dataset == "textvqa" else TEACHER_SYSTEM
-        self.student_system = STUDENT_SYSTEM_OPEN if samples[0].dataset == "textvqa" else STUDENT_SYSTEM
-        self.tutor_system = TUTOR_SYSTEM_OPEN if samples[0].dataset == "textvqa" else TUTOR_SYSTEM
-        self.tutor_max_tokens = 2048 if samples[0].dataset == "textvqa" else 384
-        self.positive_template = POSITIVE_TEMPLATE_OPEN if samples[0].dataset == "textvqa" else POSITIVE_TEMPLATE
-        self.negative_template = NEGATIVE_TEMPLATE_OPEN if samples[0].dataset == "textvqa" else NEGATIVE_TEMPLATE
-        self.version = OPEN_VERSION if samples[0].dataset == "textvqa" else VERSION
+        self.teacher_system = TEACHER_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else TEACHER_SYSTEM
+        self.student_system = STUDENT_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else STUDENT_SYSTEM
+        self.tutor_system = TUTOR_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else TUTOR_SYSTEM
+        self.tutor_max_tokens = 2048 if samples[0].dataset in OPEN_DATASETS else 384
+        self.positive_template = POSITIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else POSITIVE_TEMPLATE
+        self.negative_template = NEGATIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else NEGATIVE_TEMPLATE
+        self.version = DOCVQA_OPEN_VERSION if samples[0].dataset == "docvqa" else (OPEN_VERSION if samples[0].dataset in OPEN_DATASETS else VERSION)
         context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "8192"))
         if context_limit <= 0:
             raise ValueError("MM_TTCL_CONTEXT_LIMIT must be positive")
@@ -333,7 +335,7 @@ class DirectRunner:
                              f'limit={self.candidate_max_tokens}')
         raw_answer = raw_final_answer(response.content)
         plain_answer = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", raw_answer)
-        answer = (response.content if response.content.strip() else "") if sample.dataset == "textvqa" else (
+        answer = (response.content if response.content.strip() else "") if sample.dataset in OPEN_DATASETS else (
             normalize_answer(plain_answer, sample.dataset,
                              {**sample.metadata, "choices": sample.choices}) if raw_answer else "")
         if sample.dataset == "scienceqa_img" and answer not in {
@@ -349,7 +351,7 @@ class DirectRunner:
     def _select(self, candidates: list[ScoredCandidate], dataset: str):
         if dataset == "scienceqa_img":
             return select_closed(candidates)
-        if dataset == "textvqa":
+        if dataset in OPEN_DATASETS:
             teacher_vector = self.embedder.encode(candidates[0].response.content)
             similarities = [cosine(teacher_vector, self.embedder.encode(candidate.response.content))
                             for candidate in candidates[1:]]
@@ -389,7 +391,7 @@ class DirectRunner:
         if selection.summarize_negative and selection.negative is not None:
             positive_answer = selection.positive.response.content
             negative_answer = selection.negative.response.content
-            if sample.dataset == "textvqa":
+            if sample.dataset in OPEN_DATASETS:
                 prompts.append(("negative", self.negative_template.format(
                     question=question, correct_answer=positive_answer,
                     incorrect_answer=negative_answer)))
@@ -432,11 +434,11 @@ class DirectRunner:
         rewrites = []
         if self.rewrite_mode == 'baseline':
             tutor_input = (question_clause + "\n\nPlease generate at least 6 different variations of the above question."
-                           if sample.dataset == "textvqa" else question_clause)
+                           if sample.dataset in OPEN_DATASETS else question_clause)
             tutor_call = self._call(self.tutor_system, tutor_input, (), SamplingConfig(
                 temperature=0.7, top_p=0.9, max_tokens=self.tutor_max_tokens,
                 seed=self.seed + 100 * index + 1))
-            variant_parser = parse_open_variants if sample.dataset == "textvqa" else parse_variants
+            variant_parser = parse_open_variants if sample.dataset in OPEN_DATASETS else parse_variants
             variants = [context_prefix + item for item in
                         variant_parser(tutor_call["response"]["content"], question_clause)]
             rewrite_calls = [tutor_call]
@@ -490,16 +492,16 @@ class DirectRunner:
                 "memory_size_before": sum(rule.sample_index < index for rule in self.rules),
                 "arms": {
                     "greedy": {"answer": greedy_answer,
-                               "final_answer": (teacher.response.content if sample.dataset == "textvqa" else
+                               "final_answer": (teacher.response.content if sample.dataset in OPEN_DATASETS else
                                                 boxed_final_answer(teacher.response.content)
                                                 if raw_final_answer(teacher.response.content) else ""),
                                "calls": [teacher_call],
                                "usage": self._usage([teacher_call])},
-                    "vote_no_rewrite": {**self._selection_record(vote_selection, open_task=sample.dataset == "textvqa"),
+                    "vote_no_rewrite": {**self._selection_record(vote_selection, open_task=sample.dataset in OPEN_DATASETS),
                                          "calls": vote_calls, "usage": self._usage(vote_calls)},
-                    "select_no_memory": {**self._selection_record(nomem_selection, open_task=sample.dataset == "textvqa"),
+                    "select_no_memory": {**self._selection_record(nomem_selection, open_task=sample.dataset in OPEN_DATASETS),
                                           "calls": nomem_calls, "usage": self._usage(nomem_calls)},
-                    "tf_ttcl_mm_direct": {**self._selection_record(full_selection, open_task=sample.dataset == "textvqa"),
+                    "tf_ttcl_mm_direct": {**self._selection_record(full_selection, open_task=sample.dataset in OPEN_DATASETS),
                                            "calls": full_calls, "usage": self._usage(full_calls)}},
                 "written_rules": [asdict(rule) for rule in written], "labels_read": False}
 
