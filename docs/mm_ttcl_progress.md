@@ -220,3 +220,11 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 - 单页 DocVQA-2026 的 20 题无标签 smoke 已完成，退出码 0；审计确认顺序、在线规则边界、真实 token logprob 的 PPL 和完整候选，服务清理后 HCU 显存释放。样本来自 6 个文档，且 3 题曾被旧失败试跑请求，属于探索数据。
 - 启动同一批 20 题的两条独立在线流：原文 `top_half` 和 `cosine_0_5`。启动前 62 项单测通过；新配对审计复核输入及配置、候选 PPL 和分组。推理完成并审计前不打开标签。
 - 运行目录：`/data/cp-experiments/mm-ttcl-docvqa2026-partition20-20261210/results`；查看方法见 `docs/海光实验进度查看.md`。离线评分器已加入先审计后打开标签的门槛，并仅在评分时将完整回答提取并包装为官方格式；固定版本评分脚本及私有目录中的依赖已通过加载检查。两条流现已完成、审计通过并离线评分；完整流程原文划分 1/20、阈值划分 2/20，均为已查看过的单页小样本探索结果，答案格式适配与长回答抽取存在限制。详见 `docs/results/mm_ttcl_docvqa_partition20.md`。
+
+
+### 2026-12-10：MathVista 整数开放题 smoke
+
+- 从 ModelScope 的 `evalscope/MathVista` 仅下载 testmini parquet，校验 SHA-256 `373f6c0b412a9be2cec36711cee724e03f4c5db6908f3c13db903aa9694d4f2d`；文件整体字节用于校验，选择时仅投影问题、图片及任务类型等输入列，不读取或输出 `answer` 列。
+- 按源顺序取 20 道无单位、无精度要求的整数开放题；原问题和图片字节保留，20 图各不相同。该子集不覆盖 MathVista 的选择题、浮点数和其他类型，只用于无标签流程检查。
+- 扩展原文开放题 Teacher、Tutor、Student、完整回答相似度和在线规则流程；实际模型启动前海光 68 项测试通过，smoke 已启动。完成后核对输出与审计、服务清理与显存释放；此阶段不评分。
+- 服务器结果目录：`/data/cp-experiments/mm-ttcl-mathvista-20261210/results`。

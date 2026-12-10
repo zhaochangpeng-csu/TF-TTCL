@@ -94,6 +94,22 @@ class OnlineTests(unittest.TestCase):
             self.assertTrue(all(c['image_paths']==[str(image)] for r in rows for a in r['arms'].values() for c in a['calls'] if c.get('role')))
             self.assertEqual(audit(out,2)['samples'],2)
 
+    def test_mathvista_freeform_uses_original_open_flow(self):
+        class OpenBackend(Backend):
+            def generate(self,system,user,images,sampling):
+                if 'Rewrite only the question' in system or 'Query Augmenter' in system or '<task>' in user:
+                    return super().generate(system,user,images,sampling)
+                return GenerationResponse('The result is 42.',completion_tokens=2,logprobs=[-.1,-.2],finish_reason='stop')
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);image=root/'image.png';image.write_bytes(b'img')
+            sample=MultimodalSample('1','mathvista_freeform','Question?',(str(image),))
+            out=root/'out';runner=DirectRunner(OpenBackend(),Embedder(),[sample],out,'input','model','embed');runner.run()
+            row=json.loads((out/'predictions.jsonl').read_text())
+            self.assertEqual(runner.teacher_system,TEACHER_SYSTEM_OPEN)
+            self.assertEqual(runner.version,'tf_ttcl_mm_direct_mathvista_freeform_open_v1')
+            self.assertEqual(row['arms']['tf_ttcl_mm_direct']['final_answer'],'The result is 42.')
+            self.assertEqual(audit(out,1)['samples'],1)
+
     def test_open_similarity_uses_full_generated_responses(self):
         class RecordingEmbedder(Embedder):
             def __init__(self): self.texts = []

@@ -28,7 +28,8 @@ from .tf_ttcl_text_embedding import cosine
 VERSION = "tf_ttcl_mm_direct_v2"
 OPEN_VERSION = "tf_ttcl_mm_direct_textvqa_open_v3_agriculture_prompt_adapted"
 DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
-OPEN_DATASETS = frozenset(("textvqa", "docvqa"))
+MATHVISTA_OPEN_VERSION = "tf_ttcl_mm_direct_mathvista_freeform_open_v1"
+OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
 TEACHER_SYSTEM = ("You are a careful visual question answering teacher. First write two short "
                   "sentences explaining the evidence and inference; say if the image is not "
@@ -234,7 +235,9 @@ class DirectRunner:
         self.tutor_max_tokens = 2048 if samples[0].dataset in OPEN_DATASETS else 384
         self.positive_template = POSITIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else POSITIVE_TEMPLATE
         self.negative_template = NEGATIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else NEGATIVE_TEMPLATE
-        self.version = DOCVQA_OPEN_VERSION if samples[0].dataset == "docvqa" else (OPEN_VERSION if samples[0].dataset in OPEN_DATASETS else VERSION)
+        self.version = (DOCVQA_OPEN_VERSION if samples[0].dataset == "docvqa" else
+                        MATHVISTA_OPEN_VERSION if samples[0].dataset == "mathvista_freeform" else
+                        OPEN_VERSION if samples[0].dataset in OPEN_DATASETS else VERSION)
         context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "8192"))
         if context_limit <= 0:
             raise ValueError("MM_TTCL_CONTEXT_LIMIT must be positive")

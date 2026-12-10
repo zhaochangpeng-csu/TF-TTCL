@@ -88,7 +88,7 @@ def normalize_answer(
     answer = answer.replace("’", "'")
     answer = re.sub(r"^[\s\"']+|[\s\"']+$", "", answer)
     answer = re.sub(r"\s+", " ", answer)
-    if dataset.lower() in {"textvqa", "docvqa"}:
+    if dataset.lower() in {"textvqa", "docvqa", "mathvista_freeform"}:
         answer = re.sub(r"[^\w\s.-]", "", answer)
         answer = re.sub(r"\b(a|an|the)\b", " ", answer)
         answer = re.sub(r"\s+", " ", answer).strip()
