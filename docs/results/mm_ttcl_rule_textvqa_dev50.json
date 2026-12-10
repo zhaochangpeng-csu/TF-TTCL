@@ -1,0 +1,4263 @@
+{
+  "status": "exploratory_after_all_predictions",
+  "n": 50,
+  "mean_score": {
+    "textvqa_text_text": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.782
+    },
+    "textvqa_text_image_text": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.762
+    },
+    "textvqa_evidence_text": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.6619999999999999
+    },
+    "textvqa_evidence_image_text": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.742
+    },
+    "textvqa_ablate_threshold": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.762
+    },
+    "textvqa_ablate_verifier": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.7219999999999999
+    },
+    "textvqa_baseline": {
+      "greedy": 0.782,
+      "vote_no_rewrite": 0.8220000000000001,
+      "select_no_memory": 0.802,
+      "tf_ttcl_mm_direct": 0.6819999999999999
+    }
+  },
+  "paired_full_vs_direct_baseline": {
+    "textvqa_text_text": {
+      "mean_delta": 0.1,
+      "improved": 7,
+      "worsened": 2,
+      "unchanged": 41
+    },
+    "textvqa_text_image_text": {
+      "mean_delta": 0.08,
+      "improved": 6,
+      "worsened": 2,
+      "unchanged": 42
+    },
+    "textvqa_evidence_text": {
+      "mean_delta": -0.02,
+      "improved": 6,
+      "worsened": 7,
+      "unchanged": 37
+    },
+    "textvqa_evidence_image_text": {
+      "mean_delta": 0.06,
+      "improved": 6,
+      "worsened": 3,
+      "unchanged": 41
+    },
+    "textvqa_ablate_threshold": {
+      "mean_delta": 0.08,
+      "improved": 7,
+      "worsened": 3,
+      "unchanged": 40
+    },
+    "textvqa_ablate_verifier": {
+      "mean_delta": 0.04,
+      "improved": 4,
+      "worsened": 2,
+      "unchanged": 44
+    }
+  },
+  "paired_ablation_vs_text_image_text": {
+    "textvqa_ablate_threshold": {
+      "mean_delta": 0.0,
+      "improved": 1,
+      "worsened": 1,
+      "unchanged": 48
+    },
+    "textvqa_ablate_verifier": {
+      "mean_delta": -0.04,
+      "improved": 0,
+      "worsened": 2,
+      "unchanged": 48
+    }
+  },
+  "resource_statistics": {
+    "textvqa_text_text": {
+      "actual_calls": 936,
+      "failed_calls": 0,
+      "input_tokens": 865439,
+      "output_tokens": 27343,
+      "call_latency_seconds": 456.395298903808
+    },
+    "textvqa_text_image_text": {
+      "actual_calls": 1254,
+      "failed_calls": 0,
+      "input_tokens": 1211089,
+      "output_tokens": 38052,
+      "call_latency_seconds": 639.314052760601
+    },
+    "textvqa_evidence_text": {
+      "actual_calls": 1028,
+      "failed_calls": 0,
+      "input_tokens": 1232021,
+      "output_tokens": 30032,
+      "call_latency_seconds": 510.4733900167048
+    },
+    "textvqa_evidence_image_text": {
+      "actual_calls": 1061,
+      "failed_calls": 0,
+      "input_tokens": 1290705,
+      "output_tokens": 32505,
+      "call_latency_seconds": 558.1904727285728
+    },
+    "textvqa_ablate_threshold": {
+      "actual_calls": 2634,
+      "failed_calls": 0,
+      "input_tokens": 2683771,
+      "output_tokens": 87353,
+      "call_latency_seconds": 1488.7715949853882
+    },
+    "textvqa_ablate_verifier": {
+      "actual_calls": 925,
+      "failed_calls": 0,
+      "input_tokens": 925525,
+      "output_tokens": 26093,
+      "call_latency_seconds": 437.9978944528848
+    },
+    "textvqa_baseline": {
+      "actual_calls": 849,
+      "failed_calls": 0,
+      "input_tokens": 1119596,
+      "output_tokens": 19764,
+      "call_latency_seconds": 343.05461929552257
+    }
+  },
+  "audits": {
+    "textvqa_text_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 73,
+      "verification_true": 14,
+      "verification_false": 18,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 14,
+      "context_truncated": 0,
+      "rule_errors": 27,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_text_image_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 71,
+      "verification_true": 59,
+      "verification_false": 278,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 59,
+      "context_truncated": 0,
+      "rule_errors": 29,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_evidence_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 63,
+      "verification_true": 34,
+      "verification_false": 81,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 34,
+      "context_truncated": 0,
+      "rule_errors": 37,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_evidence_image_text": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 65,
+      "verification_true": 31,
+      "verification_false": 120,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 31,
+      "context_truncated": 0,
+      "rule_errors": 35,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_ablate_threshold": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 75,
+      "verification_true": 178,
+      "verification_false": 1513,
+      "verification_unknown": 0,
+      "verification_bypassed": 0,
+      "injected": 178,
+      "context_truncated": 0,
+      "rule_errors": 25,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_ablate_verifier": {
+      "samples": 50,
+      "labels_read": false,
+      "rule_count": 72,
+      "verification_true": 0,
+      "verification_false": 0,
+      "verification_unknown": 0,
+      "verification_bypassed": 338,
+      "injected": 338,
+      "context_truncated": 0,
+      "rule_errors": 28,
+      "truncated_candidate_calls": []
+    },
+    "textvqa_baseline": {
+      "samples": 50,
+      "labels_read": false,
+      "raw_candidate_missing_box": [
+        {
+          "index": 0,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 0,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 0,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 0,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 0,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 0,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 0,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 0,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 0,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 0,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 0,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 0,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 0,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 0,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 0,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 0,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 1,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 1,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 1,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 1,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 1,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 1,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 1,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 1,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 1,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 1,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 1,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 1,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 1,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 1,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 1,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 1,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 2,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 2,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 2,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 2,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 2,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 2,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 2,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 2,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 2,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 2,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 2,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 2,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 2,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 2,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 2,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 2,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 3,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 3,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 3,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 3,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 3,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 3,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 3,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 3,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 3,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 3,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 3,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 3,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 3,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 3,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 3,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 3,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 4,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 4,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 4,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 4,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 4,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 4,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 4,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 4,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 4,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 4,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 4,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 4,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 4,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 4,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 4,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 4,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 5,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 5,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 5,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 5,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 5,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 5,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 5,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 5,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 5,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 5,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 5,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 5,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 5,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 5,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 5,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 5,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 6,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 6,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 6,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 6,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 6,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 6,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 6,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 6,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 6,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 6,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 6,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 6,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 6,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 6,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 6,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 6,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 7,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 7,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 7,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 7,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 7,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 7,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 7,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 7,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 7,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 7,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 7,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 7,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 7,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 7,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 7,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 7,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 8,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 8,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 8,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 8,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 8,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 8,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 8,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 8,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 8,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 8,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 8,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 8,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 8,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 8,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 8,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 8,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 9,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 9,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 9,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 9,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 9,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 9,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 9,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 9,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 9,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 9,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 9,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 9,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 9,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 9,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 9,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 9,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 10,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 10,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 10,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 10,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 10,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 10,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 10,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 10,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 10,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 10,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 10,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 10,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 10,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 10,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 10,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 10,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 11,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 11,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 11,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 11,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 11,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 11,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 11,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 11,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 11,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 11,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 11,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 11,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 11,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 11,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 11,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 11,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 12,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 12,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 12,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 12,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 12,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 12,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 12,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 12,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 12,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 12,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 12,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 12,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 12,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 12,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 12,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 12,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 13,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 13,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 13,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 13,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 13,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 13,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 13,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 13,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 13,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 13,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 13,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 13,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 13,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 13,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 13,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 13,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 14,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 14,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 14,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 14,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 14,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 14,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 14,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 14,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 14,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 14,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 14,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 14,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 14,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 14,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 14,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 14,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 15,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 15,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 15,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 15,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 15,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 15,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 15,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 15,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 15,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 15,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 15,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 15,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 15,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 15,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 15,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 15,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 16,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 16,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 16,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 16,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 16,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 16,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 16,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 16,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 16,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 16,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 16,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 16,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 16,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 16,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 16,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 16,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 17,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 17,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 17,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 17,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 17,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 17,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 17,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 17,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 17,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 17,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 17,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 17,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 17,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 17,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 17,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 17,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 18,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 18,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 18,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 18,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 18,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 18,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 18,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 18,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 18,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 18,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 18,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 18,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 18,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 18,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 18,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 18,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 19,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 19,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 19,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 19,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 19,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 19,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 19,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 19,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 19,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 19,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 19,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 19,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 19,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 19,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 19,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 19,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 20,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 20,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 20,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 20,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 20,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 20,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 20,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 20,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 20,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 20,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 20,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 20,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 20,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 20,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 20,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 20,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 21,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 21,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 21,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 21,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 21,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 21,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 21,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 21,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 21,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 21,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 21,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 21,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 21,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 21,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 21,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 21,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 22,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 22,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 22,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 22,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 22,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 22,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 22,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 22,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 22,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 22,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 22,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 22,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 22,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 22,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 22,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 22,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 23,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 23,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 23,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 23,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 23,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 23,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 23,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 23,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 23,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 23,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 23,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 23,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 23,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 23,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 23,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 23,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 24,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 24,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 24,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 24,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 24,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 24,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 24,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 24,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 24,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 24,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 24,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 24,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 24,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 24,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 24,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 24,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 25,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 25,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 25,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 25,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 25,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 25,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 25,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 25,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 25,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 25,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 25,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 25,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 25,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 25,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 25,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 25,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 26,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 26,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 26,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 26,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 26,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 26,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 26,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 26,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 26,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 26,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 26,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 26,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 26,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 26,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 26,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 26,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 27,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 27,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 27,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 27,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 27,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 27,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 27,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 27,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 27,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 27,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 27,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 27,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 27,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 27,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 27,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 27,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 28,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 28,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 28,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 28,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 28,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 28,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 28,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 28,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 28,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 28,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 28,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 28,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 28,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 28,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 28,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 28,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 29,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 29,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 29,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 29,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 29,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 29,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 29,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 29,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 29,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 29,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 29,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 29,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 29,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 29,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 29,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 29,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 30,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 30,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 30,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 30,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 30,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 30,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 30,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 30,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 30,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 30,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 30,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 30,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 30,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 30,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 30,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 30,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 31,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 31,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 31,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 31,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 31,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 31,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 31,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 31,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 31,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 31,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 31,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 31,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 31,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 31,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 31,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 31,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 32,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 32,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 32,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 32,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 32,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 32,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 32,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 32,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 32,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 32,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 32,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 32,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 32,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 32,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 32,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 32,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 33,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 33,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 33,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 33,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 33,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 33,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 33,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 33,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 33,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 33,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 33,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 33,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 33,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 33,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 33,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 33,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 34,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 34,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 34,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 34,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 34,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 34,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 34,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 34,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 34,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 34,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 34,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 34,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 34,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 34,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 34,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 34,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 35,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 35,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 35,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 35,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 35,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 35,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 35,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 35,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 35,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 35,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 35,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 35,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 35,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 35,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 35,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 35,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 36,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 36,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 36,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 36,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 36,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 36,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 36,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 36,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 36,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 36,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 36,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 36,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 36,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 36,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 36,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 36,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 37,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 37,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 37,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 37,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 37,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 37,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 37,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 37,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 37,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 37,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 37,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 37,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 37,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 37,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 37,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 37,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 38,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 38,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 38,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 38,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 38,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 38,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 38,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 38,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 38,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 38,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 38,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 38,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 38,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 38,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 38,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 38,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 39,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 39,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 39,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 39,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 39,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 39,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 39,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 39,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 39,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 39,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 39,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 39,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 39,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 39,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 39,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 39,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 40,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 40,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 40,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 40,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 40,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 40,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 40,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 40,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 40,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 40,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 40,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 40,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 40,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 40,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 40,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 40,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 41,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 41,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 41,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 41,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 41,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 41,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 41,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 41,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 41,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 41,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 41,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 41,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 41,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 41,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 41,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 41,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 42,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 42,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 42,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 42,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 42,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 42,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 42,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 42,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 42,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 42,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 42,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 42,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 42,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 42,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 42,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 42,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 43,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 43,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 43,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 43,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 43,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 43,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 43,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 43,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 43,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 43,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 43,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 43,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 43,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 43,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 43,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 43,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 44,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 44,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 44,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 44,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 44,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 44,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 44,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 44,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 44,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 44,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 44,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 44,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 44,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 44,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 44,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 44,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 45,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 45,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 45,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 45,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 45,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 45,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 45,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 45,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 45,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 45,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 45,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 45,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 45,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 45,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 45,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 45,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 46,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 46,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 46,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 46,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 46,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 46,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 46,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 46,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 46,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 46,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 46,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 46,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 46,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 46,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 46,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 46,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 47,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 47,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 47,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 47,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 47,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 47,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 47,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 47,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 47,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 47,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 47,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 47,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 47,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 47,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 47,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 47,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 48,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 48,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 48,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 48,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 48,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 48,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 48,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 48,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 48,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 48,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 48,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 48,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 48,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 48,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 48,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 48,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        },
+        {
+          "index": 49,
+          "arm": "greedy",
+          "role": "teacher"
+        },
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "teacher"
+        },
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "student_1"
+        },
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "student_2"
+        },
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "student_3"
+        },
+        {
+          "index": 49,
+          "arm": "vote_no_rewrite",
+          "role": "student_4"
+        },
+        {
+          "index": 49,
+          "arm": "select_no_memory",
+          "role": "teacher"
+        },
+        {
+          "index": 49,
+          "arm": "select_no_memory",
+          "role": "student_1"
+        },
+        {
+          "index": 49,
+          "arm": "select_no_memory",
+          "role": "student_2"
+        },
+        {
+          "index": 49,
+          "arm": "select_no_memory",
+          "role": "student_3"
+        },
+        {
+          "index": 49,
+          "arm": "select_no_memory",
+          "role": "student_4"
+        },
+        {
+          "index": 49,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "teacher"
+        },
+        {
+          "index": 49,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_1"
+        },
+        {
+          "index": 49,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_2"
+        },
+        {
+          "index": 49,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_3"
+        },
+        {
+          "index": 49,
+          "arm": "tf_ttcl_mm_direct",
+          "role": "student_4"
+        }
+      ],
+      "truncated_candidate_calls": [],
+      "usage_per_arm_includes_shared_calls": {
+        "greedy": {
+          "prompt_tokens": 62343,
+          "completion_tokens": 237,
+          "call_latency_seconds": 13.203118056990206
+        },
+        "vote_no_rewrite": {
+          "prompt_tokens": 303315,
+          "completion_tokens": 1497,
+          "call_latency_seconds": 43.354551748372614
+        },
+        "select_no_memory": {
+          "prompt_tokens": 315707,
+          "completion_tokens": 13362,
+          "call_latency_seconds": 209.72073937952518
+        },
+        "tf_ttcl_mm_direct": {
+          "prompt_tokens": 576015,
+          "completion_tokens": 15375,
+          "call_latency_seconds": 248.24779572430998
+        }
+      }
+    }
+  },
+  "source_sha256": "1e0af509ea969d78ad8f243e0205800d1a82b5094e1c8063848ada49b6679d89",
+  "mmf_sha256": "e10a99e15c4658f8d0d83a05cc536c835922e701171fce0016718bec021b8c0a",
+  "metric": "Pinned local MMF evaluator; official EvalAI agreement unverified"
+}
