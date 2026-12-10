@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline scoring for completed, audited MathVista multiple-choice exploration."""
-import argparse,collections,hashlib,json,sys
+import argparse,collections,hashlib,json,re,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from core.multimodal.tf_ttcl_direct_runner import ARMS,raw_final_answer
@@ -29,7 +29,7 @@ def evaluate(root,data,source,official):
         target=targets[row['sample_id']];entry={'sample_id':row['sample_id'],'arms':{}}
         if not isinstance(target,str):raise ValueError('Unexpected target type')
         for arm in ARMS:
-            full=row['arms'][arm]['final_answer'];letter=raw_final_answer(full).strip().upper();allowed=[chr(65+i) for i in range(len(inp['choices']))]
+            full=row['arms'][arm]['final_answer'];letter=re.sub(r'\\(?:text|mathrm)\{([^{}]*)\}',r'\1',raw_final_answer(full)).strip().upper();allowed=[chr(65+i) for i in range(len(inp['choices']))]
             # Do not use the official scorer's fuzzy fallback for missing or malformed output.
             prediction=normalize(letter,inp['choices'],'multi_choice','text',None) if letter in allowed else None
             correct=bool(equal(prediction,target)) if prediction is not None else False

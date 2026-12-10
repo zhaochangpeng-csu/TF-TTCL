@@ -28,7 +28,7 @@ class MathVistaMCScoringTest(unittest.TestCase):
             (run/'manifest.json').write_text(json.dumps({'input_sha256':m['inference_sha256'],'ordered_ids':ids,'image_hashes':[['hash']]*50}))
             rows=[]
             for i in range(50):
-                arms={a:{'final_answer':'\\boxed{B}' if a!='greedy' else '\\boxed{A}'} for a in ARMS};rows.append({'sample_id':str(i),'choices':['red','blue'],'arms':arms,'written_rules':[]})
+                arms={a:{'final_answer':'\\boxed{\\text{B}}' if a!='greedy' else '\\boxed{A}'} for a in ARMS};rows.append({'sample_id':str(i),'choices':['red','blue'],'arms':arms,'written_rules':[]})
             (run/'predictions.jsonl').write_text(''.join(json.dumps(x)+'\n' for x in rows));(run/'raw_calls.jsonl').write_text('')
             with patch('scripts.score_mathvista_mc_dev50.audit_closed',return_value={'labels_read':False}),patch('scripts.score_mathvista_mc_dev50.SOURCE_SHA',digest),patch('scripts.score_mathvista_mc_dev50.load_official_integer_functions',return_value=(lambda letter,choices,*args:choices[ord(letter)-65],lambda x,y:x==y)):
                 result=evaluate(root,data,source,p/'official')
