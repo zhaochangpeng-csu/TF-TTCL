@@ -242,4 +242,4 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 
 - 按源顺序在 MathVista testmini 中选择 50 道无单位、无精度要求的整数开放题，排除 20 题 smoke 的所有问题 ID 与图片 SHA-256，且本批内部图片各不相同；只物化输入列，不按答案选题。此前评分进程曾加载整个 testmini 答案列到内存，其他答案未被查看或用于选题，因此这 50 题只能作探索，不能宣称未受接触的正式留出集。
 - 使用前后各 50% 与余弦阈值 0.5 两条独立在线流，各 50 题；同源 smoke 与预检测试通过后才启动。两流全部结束并复核通过后才读取本批答案。
-- 查看路径：`/data/cp-experiments/mm-ttcl-mathvista-dev50-20261210/results`；当前尚无成绩。
+- 查看路径：`/data/cp-experiments/mm-ttcl-mathvista-dev50-20261210/results`。两流均完成并审计，完整流程原文划分 25/50、阈值划分 28/50，分别有 9 条、7 条无法按固定整数规则解析并计错；详见 `docs/results/mm_ttcl_mathvista_partition50.md`。
