@@ -5,7 +5,7 @@ from scripts.score_mathvista_pair20 import evaluate,load_official_integer_functi
 class MathVistaScoreTests(unittest.TestCase):
     def test_never_touches_source_or_labels_if_audit_fails(self):
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);(root/'exit-code').write_text('0')
+            root=Path(d);(root/'exit-code').write_text('0');(root/'manifest.json').write_text('{\"count\":20}')
             with patch('scripts.score_mathvista_pair20.gate',side_effect=ValueError('bad audit')):
                 with self.assertRaisesRegex(ValueError,'bad audit'):evaluate(root,root,root/'source',root/'evaluator')
     def test_rejects_modified_official_source(self):
@@ -21,7 +21,7 @@ class MathVistaScoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d);root=p/'results';root.mkdir();(root/'exit-code').write_text('0');data=p/'input';data.mkdir()
             source=p/'fixture.parquet';pq.write_table(pa.Table.from_pylist([{'pid':str(i),'answer':'3'} for i in range(20)]),source)
-            digest=sha(source);(data/'manifest.json').write_text(json.dumps({'source_sha256':digest,'ordered_ids':[str(i) for i in range(20)]}))
+            digest=sha(source);(data/'manifest.json').write_text(json.dumps({'source_sha256':digest,'count':20,'ordered_ids':[str(i) for i in range(20)]}))
             for name in ('top_half','cosine_0_5'):
                 run=root/name/'run';run.mkdir(parents=True);text='3' if name=='top_half' else '3 kg'
                 rows=[]

@@ -22,8 +22,9 @@ def load_official_integer_functions(path):
 
 def evaluate(root,data,source,evaluator_path):
     if (root/'exit-code').read_text().strip()!='0':raise ValueError('Both streams have not passed')
-    audits=gate(root,data) # Never read answer values until both prediction streams pass audits.
     input_manifest=json.loads((data/'manifest.json').read_text())
+    count=input_manifest['count']
+    audits=gate(root,data,count) # Never read answer values until both prediction streams pass audits.
     if input_manifest['source_sha256']!=SOURCE_SHA or sha(source)!=SOURCE_SHA:raise ValueError('Source hash mismatch')
     normalize,equal=load_official_integer_functions(evaluator_path)
     import pyarrow.parquet as pq
@@ -52,12 +53,12 @@ def evaluate(root,data,source,evaluator_path):
                           'unparsed':{a:sum(x['arms'][a]['normalized'] is None for x in results[name]) for a in ARMS},
                           'changed_by_extraction':{a:sum(x['arms'][a]['raw_differs_from_extraction'] for x in results[name]) for a in ARMS}}
     mean={n:{a:sum(v)/len(v) for a,v in arms.items()} for n,arms in values.items()}
-    delta={a:sum(x-y for x,y in zip(values['cosine_0_5'][a],values['top_half'][a]))/20 for a in ARMS}
-    return {'status':'exploratory_after_both_label_free_audits','samples_per_stream':20,'mean_accuracy':mean,
+    delta={a:sum(x-y for x,y in zip(values['cosine_0_5'][a],values['top_half'][a]))/count for a in ARMS}
+    return {'status':'exploratory_after_both_label_free_audits','samples_per_stream':count,'mean_accuracy':mean,
             'paired_delta_cosine_minus_top_half':delta,'statistics':statistics,'audits':audits,
             'official_revision':OFFICIAL_REVISION,'official_scoring_source_sha256':OFFICIAL_SHA,'source_sha256':SOURCE_SHA,
             'scoring_protocol':'Existing deterministic boxed or final-line extraction, then official integer normalization and exact comparison. Unparseable responses counted wrong.',
-            'limitations':'No GPT-based official answer extractor was used; this is not an official leaderboard result. Inputs were previously used in smoke; only 20 integer free-form items.',
+            'limitations':'No GPT-based official answer extractor was used; this is not an official leaderboard result. Exploratory integer free-form subset; testmini labels were previously loaded in memory by an earlier offline scorer.',
             'per_sample':results}
 
 def main():

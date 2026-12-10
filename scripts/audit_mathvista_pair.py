@@ -31,16 +31,17 @@ def validate_selection(part, partition):
     for key,value in expected.items():
         if part.get(key)!=value: raise ValueError('Selection differs: '+key)
 
-def gate(root, data):
+def gate(root, data, count=20):
     source=json.loads((data/'manifest.json').read_text()); raw=(data/'inference.jsonl').read_bytes()
-    if source['labels_read'] is not False or source['count']!=20 or source['subset']!='first 20 integer free-form questions without unit or precision' or hashlib.sha256(raw).hexdigest()!=source['inference_sha256']:
+    subsets={20:'first 20 integer free-form questions without unit or precision',50:'50 integer free-form questions disjoint from prior smoke'}
+    if count not in subsets or source['labels_read'] is not False or source['count']!=count or source['subset']!=subsets[count] or hashlib.sha256(raw).hexdigest()!=source['inference_sha256']:
         raise ValueError('Invalid input manifest')
     for line in raw.splitlines(): reject_labels(json.loads(line))
     reference=None; streams={}; output={}
     for name in ('top_half','cosine_0_5'):
         folder=root/name
         if (folder/'exit-code').read_text().strip()!='0': raise ValueError('Worker failed: '+name)
-        run=folder/'run'; report=audit(run,20); m=json.loads((run/'manifest.json').read_text())
+        run=folder/'run'; report=audit(run,count); m=json.loads((run/'manifest.json').read_text())
         if m['labels_read'] is not False or m['dataset']!='mathvista_freeform' or m['open_partition']!=name or m['open_similarity_threshold']!=(0.5 if name=='cosine_0_5' else None): raise ValueError('Invalid partition or isolation')
         if m['candidate_max_tokens']!=1024 or m['require_complete_candidates'] is not True: raise ValueError('Invalid completion policy')
         if m['input_sha256']!=source['inference_sha256'] or m['ordered_ids']!=source['ordered_ids'] or [x[0] for x in m['image_hashes']]!=source['image_sha256']: raise ValueError('Input differs')
@@ -57,6 +58,6 @@ def gate(root, data):
     return output
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('data',type=Path);a=p.parse_args()
-    print(json.dumps(gate(a.root,a.data),ensure_ascii=False,indent=2))
+    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('data',type=Path);p.add_argument('--count',type=int,choices=(20,50),default=20);a=p.parse_args()
+    print(json.dumps(gate(a.root,a.data,a.count),ensure_ascii=False,indent=2))
 if __name__=='__main__':main()
