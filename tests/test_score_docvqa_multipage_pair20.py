@@ -1,7 +1,7 @@
 import tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from scripts.score_docvqa_multipage_pair20 import evaluate, short_answer
+from scripts.score_docvqa_multipage_pair20 import evaluate, short_answer, load_target_subset
 class OfflineScoreTests(unittest.TestCase):
     def test_extract_box_and_unchanged_input(self):
         raw='Reasoning. Final answer: \\boxed{24 kg}'
@@ -25,7 +25,7 @@ class OfflineScoreTests(unittest.TestCase):
             data=p/'input';data.mkdir();targets=p/'targets.jsonl'
             targets.write_text(''.join(json.dumps({'id':str(i),'answers':['24 kg']})+'\n' for i in range(20)))
             source=p/'source.json';source.write_text(json.dumps({'targets_sha256':hashlib.sha256(targets.read_bytes()).hexdigest()}))
-            (data/'manifest.json').write_text(json.dumps({'source_manifest_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'documents':8}))
+            (data/'manifest.json').write_text(json.dumps({'source_manifest_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'documents':8,'ordered_ids':[str(i) for i in range(20)]}))
             for name in ('top_half','cosine_0_5'):
                 run=root/name/'run';run.mkdir(parents=True)
                 rows=[]
@@ -40,3 +40,10 @@ class OfflineScoreTests(unittest.TestCase):
             self.assertEqual(out['mean_accuracy']['top_half']['greedy'],1.0)
             self.assertEqual(out['paired_delta_cosine_minus_top_half']['greedy'],-1.0)
             self.assertEqual(out['statistics']['top_half']['no_negative_full_selection'],20)
+
+    def test_materializes_only_requested_target_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'targets.jsonl'
+            p.write_text('{"answers":["x"],"id":"wanted"}\n{"answers":not-json,"id":"other"}\n')
+            self.assertEqual(load_target_subset(p,['wanted']),{'wanted':['x']})
+            with self.assertRaisesRegex(ValueError,'Target IDs'):load_target_subset(p,['missing'])

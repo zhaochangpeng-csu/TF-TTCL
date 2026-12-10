@@ -13,6 +13,24 @@ def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def short_answer(full):
     answer=raw_final_answer(full) or extract_final_answer(full)
     return re.sub(r'\\(?:text|mathrm)\{([^{}]*)\}',r'\1',answer).strip()
+def load_target_subset(path, ordered_ids):
+    # The pinned exporter sorts keys (answers then id); decode only selected rows.
+    expected=set(ordered_ids);result={}
+    prefix=re.compile(r'^\s*\{\s*"id"\s*:\s*("(?:\\.|[^"\\])*")\s*,')
+    suffix=re.compile(r',\s*"id"\s*:\s*("(?:\\.|[^"\\])*")\s*\}\s*$')
+    with path.open(encoding='utf-8') as f:
+        for line in f:
+            if not line.strip():continue
+            match=prefix.match(line) or suffix.search(line)
+            if not match:raise ValueError('Unexpected target row layout')
+            sample_id=str(json.loads(match.group(1)))
+            if sample_id not in expected:continue
+            row=json.loads(line)
+            if sample_id in result:raise ValueError('Duplicate target ID')
+            result[sample_id]=row['answers']
+    if set(result)!=expected:raise ValueError('Target IDs do not match inputs')
+    return result
+
 def load_evaluator(path):
     if sha(path)!=EVALUATOR_SHA: raise ValueError('Official evaluator source differs from pinned revision')
     spec=importlib.util.spec_from_file_location('docvqa_pinned_evaluator',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
@@ -26,9 +44,7 @@ def evaluate(root,data,source_manifest,targets,evaluator_path):
     if sha(source_manifest)!=input_manifest['source_manifest_sha256']: raise ValueError('Source manifest hash mismatch')
     source=json.loads(source_manifest.read_text())
     if sha(targets)!=source['targets_sha256']: raise ValueError('Target hash mismatch')
-    labels=[json.loads(line) for line in targets.read_text().splitlines() if line.strip()]
-    by_id={str(row['id']):row['answers'] for row in labels}
-    if len(by_id)!=len(labels): raise ValueError('Duplicate target IDs')
+    by_id=load_target_subset(targets,input_manifest['ordered_ids'])
     values={};stat={};details={}
     for name in ('top_half','cosine_0_5'):
         folder=root/name/'run';rows=[json.loads(x) for x in (folder/'predictions.jsonl').read_text().splitlines() if x.strip()]
