@@ -32,4 +32,13 @@
 
 原文流最大实际请求为 52,690 输入 token；未采样显存峰值。多页图片改写、语义验证与回退尚未实现，不报告对应通过率。
 
-原始预测、审计和初版逐题离线评分保留在 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-partition20-20261210/results`。原文流链接到此前 smoke 结果，阈值流是新增独立流。针对目标文件字段顺序的子集读取修复已在本地测试，但尚未在服务器复核或推送；初版结果及原始数据未更改。
+原始预测、审计和初版逐题离线评分保留在 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-partition20-20261210/results`，原始数据及初版结果均未改动。原文流链接到此前 smoke 结果，阈值流是新增独立流。
+
+## 服务器复核与按 ID 重评分
+
+2026-12-11 已将提交 `f41d2b08e008b842451061bd7c3115ae06dd6ae3` 的代码快照同步至海光新建独立复核目录 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-rescore-20261211`（`scripts/score_docvqa_multipage_pair20.py` SHA-256 `ab89522993b2549d70be5d9e3e0d680725aeecb73a929a9ec9aad9f29a9d7427`，`tests/test_score_docvqa_multipage_pair20.py` SHA-256 `2879fed25a8c39f22de33815e85fe331955ee825534e44c5a0cb75411df68de9`），并在容器 `cp-experiments` 内完成复核（Python 3.10.12，使用 `/data/cp-experiments/mm-ttcl-docvqa2026-partition20-20261210/scoring_deps`）：
+
+- **定向单测**：`tests.test_score_docvqa_multipage_pair20` 与 `tests.test_audit_docvqa_multipage_pair` 共 6 项测试全部通过（`OK`，见 `results/unit-tests.log`）。
+- **目标文件字段布局预检**：对 80 行 `targets.jsonl` 做正则匹配检查，结果 0 行匹配前置 `"id"`、80 行全部匹配尾部 `"id"`、0 行未匹配（`results/target-layout.json`）。
+- **按 ID 重评分与数据访问边界**：配对审计通过后执行新评分器并输出至新文件 `results/offline-score-filtered.json`（`score-exit-code` 为 `0`）。脚本仅对本批 20 个目标 ID 解析完整 JSON 答案行，其余 60 行仅通过尾部正则提取 `"id"` 字段进行比较；但校验文件 SHA-256 与逐行扫描 ID 时仍需读取 `targets.jsonl` 文件字节。同时，此前单页及初版多页离线评分均已将全部 80 条目标文件载入内存，因此该 20 题批仍属于已接触验证集探索，不构成未接触留出集，也不应称为官方榜单成绩。
+- **新旧结果逐题对照**：`results/rescore-compare.json` 对照显示 `identical: true`（`diff_count: 0`、`sample_diff_count: 0`），`mean_accuracy`、`paired_delta_cosine_minus_top_half`、`statistics` 以及两条流 × 四个方法臂 × 20 题的 `extracted_answer` 与 `correct` 与初版 `offline-score.json` 完全一致。

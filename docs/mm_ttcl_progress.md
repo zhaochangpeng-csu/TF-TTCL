@@ -283,3 +283,11 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 - 根目录 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-partition20-20261210/results`，其中 `top_half` 链接原始 smoke 结果，`cosine_0_5` 链接新流结果；不复制或改写原始预测。两流均已完成、通过配对审计并评分：贪心各 0/20，完整流程各 1/20；长回答与短答案格式适配显著限制解释，详见 `docs/results/mm_ttcl_docvqa_multipage_partition20.md`。
 
 - 初版评分在审计通过后读取整个 DocVQA 目标 JSONL，但仅使用本批 20 条；此前单页评分也已读取整个 80 题目标文件到内存，故多页不是未接触留出集。尝试改为只对所选 ID 解析完整记录时，服务器首版适配因导出文件使用排序字段而失败；修复后的本地 6 项测试通过，海光当前连接超时，服务器复核尚未完成。初版结果与原始数据保留。
+
+
+### 2026-12-11：DocVQA 多页评分器服务器复核与按 ID 重评分
+
+- 在海光容器 `cp-experiments` 新建独立复核目录 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-rescore-20261211`，同步已提交快照 `f41d2b08e008b842451061bd7c3115ae06dd6ae3` 并核对 `score_docvqa_multipage_pair20.py` 与对应测试文件 SHA-256 与本地一致；未改动原目录 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-partition20-20261210/results` 下任何文件及时间戳。
+- 定向运行 `tests.test_score_docvqa_multipage_pair20` 与 `tests.test_audit_docvqa_multipage_pair`，6 项测试全部通过（`OK`）。`targets.jsonl` 布局预检显示 80 行中 0 行前置、80 行尾部匹配 `"id"`、0 行未匹配。
+- 重新运行离线评分至新文件 `results/offline-score-filtered.json`（退出码 `0`）：仅对本批 20 个目标 ID 解析完整 JSON，其余 60 行仅正则提取 `"id"`，但文件字节仍用于 SHA-256 校验与逐行扫描；结合此前整表载入历史，该子集仍仅作探索参考，不称官方成绩。
+- 逐题比较初版 `offline-score.json` 与新版 `offline-score-filtered.json`（`results/rescore-compare.json`）：`identical: true`（`diff_count: 0`、`sample_diff_count: 0`），两流四臂准确率（贪心各 0/20、完整流程各 1/20）与全部逐题抽取及判分结果完全一致。详情已更新至 `docs/results/mm_ttcl_docvqa_multipage_partition20.md`。

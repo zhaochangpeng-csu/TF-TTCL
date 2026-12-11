@@ -9,27 +9,24 @@
 - 基线为纯文本复现 main 的 4e9465b8c058d11b4dacdabe3227996bd8a35387。最后一个已记录提交是 1a9708451c2b4bdaf4cceebb24ca6a456bcdf5ca（Report multi-page DocVQA exploration），已推送至用户 remote zcp/MM-TTCL。
 - 上次检查时该工作区只有两个未跟踪 Finder 文件：.DS_Store、docs/.DS_Store；保留，不要加入提交。本地提交与 zcp/MM-TTCL 同步。
 - 原研究工作区 /Users/zhaochangpeng/TTT/TF-TTCL 位于 research/evimem-ttcl、ab7aa1f，有两份已修改脚本和两份未跟踪网络说明 docx。严禁覆盖、清理、提交或格式化这些内容。
-- 最新实验记录是 DocVQA-2026 完整多页 20 题配对探索，两条流、审计和初版评分均已完成。实际服务器任务、显存、网络状态会变化；新 session 开始时必须重新检查，不能仅凭本说明认定当前没有任务运行。
+- 最新实验记录是 DocVQA-2026 完整多页 20 题配对探索，两条流、审计、初版评分及按 ID 过滤重评分的服务器复核均已完成。实际服务器任务、显存、网络状态会变化；新 session 开始时必须重新检查，不能仅凭本说明认定当前没有任务运行。
 - docs/mm_ttcl_progress.md 是按时间追加的日志。顶部“进行中”等早期状态已过时；以最末尾日期记录、对应 docs/results 报告和 Git 提交为准。
 - 进度说明用中文。每个可审阅里程碑提交后只推 zcp：git push -u zcp MM-TTCL。不要推 origin，不要强推。
 
-## 2. 立即待办与上一 session 中断点
+## 2. 立即待办与当前断点
 
-优先复核 DocVQA 多页离线评分的数据读取修复。
+DocVQA 多页离线评分按 ID 过滤修复已在海光完成服务器复核与重评分（2026-12-11）：
 
-多页两流完成无标签推理和审计后，初版离线评分器将 80 条目标 JSONL 全部读入评分进程，只使用本批 20 个 ID 的答案；其他答案没有用于推理、选题或计分。更早的单页评分也曾将 80 条目标文件整体读入。因此这些样本不是“从未接触的独立留出集”，报告已如实记录。
-
-为缩小标签访问范围，已在本地修复 scripts/score_docvqa_multipage_pair20.py：先从每行尾部字段提取 ID，只对 20 个目标 ID 执行 JSON 解析；增加了覆盖字段排序和未选中坏行的测试。本地针对配对审计及新评分器的 6 项测试通过。修正版尚未成功同步到海光、未服务器复核，也未用新脚本重算；现有报告数值仍是初版评分。
-
-此前海光 SSH/SCP 超时；最后一次路由观察提示到 10.211.1.28 的路由可能缺少 VPN。该信息可能已过时。开始时重新检查一次，不要密集重试或绕过审批。
+- 本地已将 `f41d2b08e008b842451061bd7c3115ae06dd6ae3` 快照同步至海光新目录 `/data/cp-experiments/mm-ttcl-docvqa2026-multipage-rescore-20261211`（不修改原始结果目录）。
+- 容器 `cp-experiments` 内定向单测 6 项全部通过（`OK`）；80 行 `targets.jsonl` 正则预检 0 行未匹配（全部匹配尾部 `"id"`）；重评分输出 `results/offline-score-filtered.json`（退出码 `0`），逐题比较 `results/rescore-compare.json` 显示 `identical: true`（`diff_count: 0`、`sample_diff_count: 0`）。
+- 边界说明：新评分器仅对本批 20 个 ID 解析完整 JSON，其余 60 行仅以正则提取 `"id"`，但文件字节仍读入做 SHA-256 校验与逐行扫描；加上此前单页及初版评分曾整体读入 80 条目标文件，因此该 20 题批仍只作探索参考，不称官方成绩。
 
 建议新 session 按以下次序继续：
 
 1. 检查 MM-TTCL 分支、提交和 status；确认原研究工作区的 dirty 状态仍完好。
-2. 检查 Hygon VPN/路由、SSH、容器、现存任务、空闲 HCU；不要结束他人进程。若网络不可达，先处理 VPN/网络再做服务器操作。
-3. 将修正版评分器及测试安全地同步到海光本次快照；运行定向测试，确认按 ID 过滤逻辑兼容服务器 JSONL 字段顺序。
-4. 只在两流审计/配对审计通过后重跑离线评分，输出到新文件，不覆盖原始结果；逐题比较新旧分数并更新报告，解释标签读取边界和评分限制。
-5. 更新中文进度记录，审查 diff、提交并推送到 zcp。随后按原计划选择下一个模块和小规模实验，继续坚持“单模块改动→检查→对照实验→记录”。
+2. 检查 Hygon VPN/路由、SSH、容器、现存任务、空闲 HCU；不要结束他人进程。
+3. 按原计划选择下一个模块和小规模实验（例如：多页 DocVQA 图片改写与语义验证、规则库扩展至 MathVista、或 DocVQA 长回答转短答案适配核查等），继续坚持“单模块改动→检查→对照实验→记录”。
+4. 每次里程碑更新中文进度记录，审查 diff、提交并推送到 zcp。
 
 ## 3. 原始方法与实验纪律
 
@@ -74,7 +71,7 @@ MM-TTCL 代码含直接移植运行器、闭题选择、答案抽取、真实 PP
 | MathVista 开放题划分50题 | 完整流程 Top-half 25/50，cosine>=0.5 为28/50；Greedy 两流均29/50。 | 只覆盖整数开放题；答案抽取未解析分别9和7题；此前曾整体载入目标答案列，非未接触留出集。见 docs/results/mm_ttcl_mathvista_partition50.md |
 | MathVista 选择题50题 | Greedy36/50，无改写选择38/50，无记忆候选37/50，完整直接移植40/50。 | 仅2–5选项；本地适配评分和已查看的 testmini，属于探索。见 docs/results/mm_ttcl_mathvista_mc_dev50.md |
 | DocVQA 单页20题 | smoke与两种划分配对完成；完整流程 Top-half 1/20、cosine 2/20；Greedy 两流均0/20。 | 已查看验证集；长回答转短答案适配和官方评分一致性未经核实。见 docs/results/mm_ttcl_docvqa_partition20.md |
-| DocVQA 多页20题 | 完整保留3–44页；两流审计通过，Greedy均0/20，完整方法均1/20。 | 两流共0截断，但答案抽取/格式适配严重限制解释；评分器初版读取全80答案文件，本地修正版未在海光验证。见 docs/results/mm_ttcl_docvqa_multipage_partition20.md |
+| DocVQA 多页20题 | 完整保留3–44页；两流审计通过，Greedy均0/20，完整方法均1/20；按 ID 过滤重评分海光复核一致。 | 两流共0截断，但答案抽取/格式适配严重限制解释；此前及初版曾读入全80答案文件（重评分仍读取字节校验哈希），非未接触留出集。见 docs/results/mm_ttcl_docvqa_multipage_partition20.md |
 
 另有 MathVista 开放题 smoke/20题、选择题 smoke、ScienceQA/TextVQA 规则 smoke 等。完整索引在 docs/results/。运行通过 smoke 不等于准确率有效或正式结果。
 
@@ -125,7 +122,7 @@ tail -f "$EXP/某流/worker.log"  # Ctrl+C只退出日志查看，不会停止�
 
 ## 8. 新 session 可直接使用的交接指令
 
-请先阅读 MM-TTCL 工作区的 docs/MM-TTCL_新Session交接.md、docs/mm_ttcl_progress.md 最末段、docs/海光实验进度查看.md 和相关 docs/results 报告。仓库路径为 /Users/zhaochangpeng/TTT/TF-TTCL-MM-TTCL，只在 MM-TTCL 分支工作。任何服务器操作前实时检查 Hygon VPN/SSH、cp-experiments 容器、已有任务和空闲 HCU；绝不结束他人进程。先解决 DocVQA 多页 scorer 的服务器复核与新文件重评分待办，再继续逐模块计划。保持单遍在线、推理标签隔离、完整真实 logprob/PPL 和失败停止规则。核查逐题答案抽取与官方评分兼容性；探索数据只能报告为探索结果，不宣称新方法收益。保留原结果和全部日志，进度用中文。每次里程碑审查 diff、提交后仅推 zcp，不推 origin、不 force push。不要改动研究工作区的未提交脚本和 docx，不要在任何持久文件中写登录凭据。若目前网络不通，先处理 VPN/路由，并继续可独立的本地审查，但不得声称服务器复核已完成。
+请先阅读 MM-TTCL 工作区的 docs/MM-TTCL_新Session交接.md、docs/mm_ttcl_progress.md 最末段、docs/海光实验进度查看.md 和相关 docs/results 报告。仓库路径为 /Users/zhaochangpeng/TTT/TF-TTCL-MM-TTCL，只在 MM-TTCL 分支工作。任何服务器操作前实时检查 Hygon VPN/SSH、cp-experiments 容器、已有任务和空闲 HCU；绝不结束他人进程。DocVQA 多页 scorer 服务器复核与按 ID 重评分已完成，按第 2 节继续选择下一个逐模块计划与小规模实验。保持单遍在线、推理标签隔离、完整真实 logprob/PPL 和失败停止规则。核查逐题答案抽取与官方评分兼容性；探索数据只能报告为探索结果，不宣称新方法收益。保留原结果和全部日志，进度用中文。每次里程碑审查 diff、提交后仅推 zcp，不推 origin、不 force push。不要改动研究工作区的未提交脚本和 docx，不要在任何持久文件中写登录凭据。若目前网络不通，先处理 VPN/路由，并继续可独立的本地审查。
 
 ## 9. 文档索引
 
