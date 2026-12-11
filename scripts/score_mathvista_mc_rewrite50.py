@@ -48,6 +48,7 @@ def _load_and_gate(
     count: int = 50,
     modes: tuple[str, ...] = REWRITE_MODES,
     allow_partial_modes: bool = False,
+    allow_seed_mismatch: bool = False,
 ):
     if not modes or any(m not in REWRITE_MODES for m in modes) or len(set(modes)) != len(modes):
         raise ValueError(f"Invalid rewrite modes selection: {modes!r}")
@@ -119,6 +120,8 @@ def _load_and_gate(
         audits[mode] = audit_rewrite_stream(run_dir, count, expected_mode=mode)
         m = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
         for field in SHARED_CONFIG_FIELDS:
+            if field == "seed" and allow_seed_mismatch:
+                continue
             if m.get(field) != base_manifest.get(field):
                 raise ValueError(f"Config mismatch on {field} for mode {mode}")
         if m.get("ordered_ids") != base_manifest["ordered_ids"] or m.get("image_hashes") != base_manifest["image_hashes"]:
@@ -163,6 +166,7 @@ def evaluate(
     count: int = 50,
     modes: tuple[str, ...] = REWRITE_MODES,
     allow_partial_modes: bool = False,
+    allow_seed_mismatch: bool = False,
 ) -> dict:
     # Complete all label-free audits and pairing checks before reading any target data.
     data_manifest, inputs, manifests, audits, rows_by_mode, skipped_modes = _load_and_gate(
@@ -172,6 +176,7 @@ def evaluate(
         count=count,
         modes=modes,
         allow_partial_modes=allow_partial_modes,
+        allow_seed_mismatch=allow_seed_mismatch,
     )
     if data_manifest.get("source_sha256") != SOURCE_SHA or sha(source) != SOURCE_SHA:
         raise ValueError("Source parquet checksum mismatch")
@@ -265,6 +270,7 @@ def evaluate(
         "unparsed": unparsed,
         "usage": usage,
         "rewrite_summaries": rewrite_summaries,
+        "seeds": {m: manifests[m]["seed"] for m in evaluated_modes},
         "code_sha256": {m: manifests[m]["code_sha256"] for m in evaluated_modes},
         "official_revision": OFFICIAL_REVISION,
         "official_scoring_source_sha256": OFFICIAL_SHA,
@@ -286,6 +292,7 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=50)
     parser.add_argument("--modes", nargs="+", choices=REWRITE_MODES, default=list(REWRITE_MODES))
     parser.add_argument("--allow-partial-modes", action="store_true")
+    parser.add_argument("--allow-seed-mismatch", action="store_true")
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(args.output)
@@ -298,6 +305,7 @@ def main() -> None:
         count=args.count,
         modes=tuple(args.modes),
         allow_partial_modes=args.allow_partial_modes,
+        allow_seed_mismatch=args.allow_seed_mismatch,
     )
     with args.output.open("x", encoding="utf-8") as handle:
         json.dump(result, handle, ensure_ascii=False, indent=2)

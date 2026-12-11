@@ -266,6 +266,48 @@ class MathVistaMCRewriteTests(unittest.TestCase):
         self.assertFalse(partial["skipped_modes"]["text"]["scored"])
         self.assertNotIn("text", partial["mean_accuracy"])
 
+        # Verify explicit seed mismatch flag gates and records per-mode seeds.
+        (rw_root / "mathvista_mc_text/exit-code").write_text("0")
+        (rw_root / "mathvista_mc_text/run/manifest.json").write_text(
+            json.dumps({**shared_manifest, "rewrite_mode": "text", "seed": 1, "code_sha256": "rw_code"})
+        )
+        with (
+            patch("scripts.score_mathvista_mc_rewrite50.audit_closed", return_value={"labels_read": False}),
+            patch("scripts.score_mathvista_mc_rewrite50.audit_rewrite_stream", return_value=fake_rw_audit),
+            self.assertRaisesRegex(ValueError, "Config mismatch on seed"),
+        ):
+            evaluate(
+                rw_root,
+                base_dir,
+                data,
+                source,
+                self.root / "calc.py",
+                count=2,
+                modes=("text",),
+                allow_partial_modes=True,
+            )
+        with (
+            patch("scripts.score_mathvista_mc_rewrite50.audit_closed", return_value={"labels_read": False}),
+            patch("scripts.score_mathvista_mc_rewrite50.audit_rewrite_stream", return_value=fake_rw_audit),
+            patch("scripts.score_mathvista_mc_rewrite50.SOURCE_SHA", src_sha),
+            patch(
+                "scripts.score_mathvista_mc_rewrite50.load_official_integer_functions",
+                return_value=(lambda letter, choices, *args: choices[ord(letter) - 65], lambda x, y: x == y),
+            ),
+        ):
+            seeded = evaluate(
+                rw_root,
+                base_dir,
+                data,
+                source,
+                self.root / "calc.py",
+                count=2,
+                modes=("text",),
+                allow_partial_modes=True,
+                allow_seed_mismatch=True,
+            )
+        self.assertEqual(seeded["seeds"], {"baseline": 0, "text": 1})
+
 
 if __name__ == "__main__":
     unittest.main()
