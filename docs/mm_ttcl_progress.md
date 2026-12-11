@@ -291,3 +291,13 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 - 定向运行 `tests.test_score_docvqa_multipage_pair20` 与 `tests.test_audit_docvqa_multipage_pair`，6 项测试全部通过（`OK`）。`targets.jsonl` 布局预检显示 80 行中 0 行前置、80 行尾部匹配 `"id"`、0 行未匹配。
 - 重新运行离线评分至新文件 `results/offline-score-filtered.json`（退出码 `0`）：仅对本批 20 个目标 ID 解析完整 JSON，其余 60 行仅正则提取 `"id"`，但文件字节仍用于 SHA-256 校验与逐行扫描；结合此前整表载入历史，该子集仍仅作探索参考，不称官方成绩。
 - 逐题比较初版 `offline-score.json` 与新版 `offline-score-filtered.json`（`results/rescore-compare.json`）：`identical: true`（`diff_count: 0`、`sample_diff_count: 0`），两流四臂准确率（贪心各 0/20、完整流程各 1/20）与全部逐题抽取及判分结果完全一致。详情已更新至 `docs/results/mm_ttcl_docvqa_multipage_partition20.md`。
+
+
+### 2026-12-11：MathVista 选择题 Tutor 三模式改写 smoke 与 50 题配对探索
+
+- 新增 MathVista 选择题改写专项审计（`scripts/audit_mathvista_mc_rewrite.py`）、与直接移植基线配对的离线评分器（`scripts/score_mathvista_mc_rewrite50.py`）、海光三流并行运行脚本及 4 项定向测试（`tests/test_mathvista_mc_rewrite.py`），未改动 `core/multimodal` 与 `scripts/run_mm_direct.py` 推理代码。海光容器 `cp-experiments` 内 92 项全量单元测试通过（`OK`）。
+- 20 题无标签 smoke（`/data/cp-experiments/mm-ttcl-mathvista-mc-rewrite-smoke-20261211/results`，源码压缩包 SHA-256 `d773737170c0fe0af75131eb16629c126e72cdd507704e05200f777a58deed07`）：`text`、`image`、`both` 三条独立在线流分别使用 HCU 0+3、1+4、2+5 并行完成 20/20，各流与总退出码均为 `0`，0 候选截断、0 失败调用，真实 I/O 抽查与闭题／改写来源审计通过，结束后 HCU 0–7 显存均为 `0%`，未读取标签。
+- 50 题配对探索（`/data/cp-experiments/mm-ttcl-mathvista-mc-rewrite-dev50-20261211/results`，同源码快照，与直接移植基线 `/data/cp-experiments/mm-ttcl-mathvista-mc-dev50-20261210` 同输入同配置）：
+  - `mathvista_mc_text` 在第 4 题（`sample_index=3`，已提交 3/50）的规则注入 Teacher 贪心调用陷入反复重算循环并达到 `1024` token 上限（`finish_reason='length'`），按完整生成纪律主动中止（`exit-code=1`）并释放 HCU 0/3，保留全部日志且不评分。
+  - `mathvista_mc_image` 与 `mathvista_mc_both` 均完成 50/50（`exit-code=0`）、0 候选截断、0 调用失败，通过闭题聚类、真实 PPL、在线顺序与改写来源审计；结束后 HCU 0–7 显存均为 `0%`。
+- 离线配对评分仅对已审计通过的 `image`、`both` 及既有 `baseline` 执行，并显式记录被跳过的 `text` 失败状态（输出 `offline-score-image-both.json`）。完整流程本地适配准确率：`baseline` 40/50（80%）、`image` 42/50（84%，+4 pp，5 改好／3 变差）、`both` 38/50（76%，-4 pp，2 改好／4 变差）；三流 `greedy`（36/50）与 `vote_no_rewrite`（38/50）逐题 50/50 一致。`image` 回退率 51.5%（103/200），`both` 回退率 46.0%（92/200，且图片验证 202/202 全部判 `True`）。样本量小、未达统计显著且属已接触 `testmini` 探索，详见 `docs/results/mm_ttcl_mathvista_mc_rewrite_dev50.md`。
