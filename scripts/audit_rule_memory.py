@@ -28,7 +28,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     if store.verify_against_predictions(root/'predictions.jsonl')!=0 or len(events)!=count:
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
-               'verification_unknown':0,'verification_bypassed':0,'injected':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
+               'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
     for i,row in enumerate(rows):
         if row['sample_index']!=i or row['sample_id']!=m['ordered_ids'][i] or row['labels_read'] is not False: raise ValueError('Incorrect prediction order')
         if set(row['arms'])!=set(ARMS): raise ValueError('Missing experimental arm')
@@ -41,7 +41,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             if [x['rank_in_kind'] for x in sub]!=list(range(1,len(sub)+1)): raise ValueError('Invalid rule ranking')
             if sum(x['top_k'] for x in sub)!=min(30,len(sub)): raise ValueError('Invalid Top-30')
             if any(sub[j]['similarity']<sub[j+1]['similarity'] for j in range(len(sub)-1)): raise ValueError('Rules not ordered by score')
-        evidence=[]
+        evidence=[]; injected_by_kind={'positive':0,'negative':0}
         for x in records:
             rule=lookup[x['rule_id']]
             if x['sample_index']>=i or x['text']!=rule.text: raise ValueError('Rule provenance mismatch')
@@ -51,13 +51,18 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             elif x['verification'] is True: summaries['verification_true']+=1
             elif x['verification'] is False: summaries['verification_false']+=1
             elif x['reason'] in ('validation_unknown','context_limit_before_verification'): summaries['verification_unknown']+=1
+            if x['reason']=='injection_cap': summaries['injection_capped']+=1
             summaries['context_truncated']+=int(x['context_truncated']); summaries['injected']+=int(x['injected'])
             if x['injected']:
                 if not x['top_k'] or (x['verification'] is not True and not (not m['rule_use_verifier'] and x['verification_status']=='bypassed')) or x['context_truncated']: raise ValueError('Invalid rule injection')
                 if m['rule_use_threshold'] and x['similarity']<m['rule_threshold']: raise ValueError('Rule injected below threshold')
+                injected_by_kind[rule.kind]+=1
                 if rule.image_path is not None:
                     if image_sha(rule.image_path)!=rule.image_hash or x.get('image_hash')!=rule.image_hash: raise ValueError('Historical image hash mismatch')
                     evidence.append(rule.image_hash)
+        cap=m.get('rule_max_injected_per_kind')
+        if cap is not None and any(v>cap for v in injected_by_kind.values()):
+            raise ValueError('Injected rules exceed max_injected_per_kind cap')
         if evidence!=row['rule_memory']['injected_evidence_hashes']: raise ValueError('Injected evidence order mismatch')
         summaries['rule_errors']+=len(row['rule_memory']['errors'])
         expected_entries=[r.to_dict() for r in rules if r.sample_index==i]

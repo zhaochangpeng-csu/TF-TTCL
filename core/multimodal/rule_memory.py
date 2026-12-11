@@ -190,12 +190,19 @@ def retrieve(rules: Sequence[RuleEntry], query_vector: Sequence[float], sample_i
 
 def validate_and_inject(records: list[dict[str, Any]], rules: Sequence[RuleEntry], *,
                         verify: Callable[[RuleEntry], tuple[bool | None, str]],
-                        fits: Callable[[Sequence[RuleEntry]], bool]) -> tuple[list[RuleEntry], list[dict[str, Any]]]:
+                        fits: Callable[[Sequence[RuleEntry]], bool],
+                        max_injected_per_kind: int | None = None,
+                        verify_after_cap: bool = False) -> tuple[list[RuleEntry], list[dict[str, Any]]]:
     """Validate retrieved rules then fit complete rule/evidence units into current context."""
-    lookup={r.rule_id:r for r in rules}; injected=[]
+    if max_injected_per_kind is not None and max_injected_per_kind < 1:
+        raise ValueError('max_injected_per_kind must be positive')
+    lookup={r.rule_id:r for r in rules}; injected=[]; counts={k:0 for k in KINDS}
     for item in records:
         if item['reason']!='pending_validation': continue
         rule=lookup[item['rule_id']]
+        at_cap=(max_injected_per_kind is not None and counts[rule.kind]>=max_injected_per_kind)
+        if at_cap and not verify_after_cap:
+            item['reason']='injection_cap'; continue
         try: verdict, reason=verify(rule)
         except Exception as exc: verdict,reason=None,f'{type(exc).__name__}: {exc}'
         if verdict is not True and verdict is not False and verdict is not None: verdict=None
@@ -208,9 +215,11 @@ def validate_and_inject(records: list[dict[str, Any]], rules: Sequence[RuleEntry
                 item['context_truncated']=True; item['reason']='context_limit_before_verification'
             else: item['reason']='not_applicable' if verdict is False else 'validation_unknown'
             continue
+        if at_cap:
+            item['reason']='injection_cap'; continue
         if not fits([*injected,rule]):
             item['context_truncated']=True; item['reason']='context_limit'; continue
-        injected.append(rule); item['injected']=True; item['reason']='injected'
+        injected.append(rule); counts[rule.kind]+=1; item['injected']=True; item['reason']='injected'
     return injected,records
 
 

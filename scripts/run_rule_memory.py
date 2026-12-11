@@ -28,6 +28,8 @@ def main():
     p.add_argument('--rewrite-mode',choices=['baseline','text','image','both'],default='baseline')
     p.add_argument('--open-partition',choices=['top_half','cosine_0_5'],default='top_half')
     p.add_argument('--disable-threshold',action='store_true');p.add_argument('--disable-verifier',action='store_true')
+    p.add_argument('--rule-style',choices=['v1','contrastive_v2'],default='v1')
+    p.add_argument('--max-injected-per-kind',type=int,default=None)
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -52,5 +54,6 @@ def main():
                      rewrite_mode=a.rewrite_mode,open_partition=a.open_partition,rule_embedder=rule_embedder,
                      rule_store=a.store,query_mode=a.query,phase=a.phase,threshold=threshold,
                      threshold_sha256=threshold_sha,context_fits=budget,
-                     use_threshold=not a.disable_threshold,use_verifier=not a.disable_verifier).run()
+                     use_threshold=not a.disable_threshold,use_verifier=not a.disable_verifier,
+                     rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind).run()
 if __name__=='__main__':main()

@@ -21,6 +21,21 @@ RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate r
              'Give a task type or condition and an actionable general rule. Do not repeat the question, '
              'specific answer, or dataset label. Do not reproduce or paraphrase the original question; '
              'do not use question marks. Return JSON only.')
+RULE_SYSTEM_POS_V2=(
+    'Summarize one general, reusable reasoning strategy from the selected positive candidate reasoning. '
+    'Give a general task type or visual/scientific/mathematical condition and an actionable strategy that transfers across problems. '
+    'Do not mention problem-specific vertex letters, specific numbers, specific OCR words, single-item map corners, '
+    'specific answer choices, dataset labels, or the original question. Do not use question marks. Return JSON only.'
+)
+RULE_SYSTEM_NEG_V2=(
+    'Compare the preferred positive reasoning with the negative (erroneous) reasoning. '
+    'Identify the specific reasoning mistake or pitfall in the negative reasoning that must be AVOIDED on similar problems. '
+    'Give a general task condition and an explicit avoidance instruction (what to avoid or not assume). '
+    'Never summarize a true positive fact as a negative rule. Do not mention problem-specific vertex letters, numbers, '
+    'OCR words, single-item map corners, specific answer choices, dataset labels, or the original question. '
+    'Do not use question marks. Return JSON only.'
+)
+RULE_STYLES=('v1','contrastive_v2')
 RULE_SCHEMA={'type':'object','properties':{'condition':{'type':'string'},'rule':{'type':'string'}},
              'required':['condition','rule'],'additionalProperties':False}
 
@@ -36,8 +51,13 @@ CONTENT_SCHEMA={'type':'object','properties':{'contains_question':{'type':'boole
 class RuleMemoryRunner(DirectRunner):
     def __init__(self, *args, rule_embedder, rule_store: str, query_mode: str,
                  phase: str, threshold: FrozenThreshold, threshold_sha256: str,
-                 context_fits, use_threshold: bool = True, use_verifier: bool = True, **kwargs):
+                 context_fits, use_threshold: bool = True, use_verifier: bool = True,
+                 rule_style: str = 'v1', max_injected_per_kind: int | None = None, **kwargs):
         super().__init__(*args, **kwargs)
+        if rule_style not in RULE_STYLES:
+            raise ValueError('Invalid rule style: '+str(rule_style))
+        if max_injected_per_kind is not None and max_injected_per_kind < 1:
+            raise ValueError('max_injected_per_kind must be positive')
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -63,16 +83,22 @@ class RuleMemoryRunner(DirectRunner):
                   'candidate_embedding_revision':str(self.config['embedding_revision']),
                   'prompt_sha256':str(self.config['prompt_sha256']),
                   'query_instruction':str(getattr(rule_embedder,'instruction',None))}
+        if rule_style != 'v1' or max_injected_per_kind is not None:
+            identity['rule_style']=rule_style
+            identity['max_injected_per_kind']=str(max_injected_per_kind)
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
         self.rule_embedder=rule_embedder; self.rule_store_mode=rule_store; self.query_mode=query_mode
         self.phase=phase; self.threshold=threshold; self.context_fits=context_fits
         self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
-        self.config.update({'rule_memory_version':'condition-rule-v1','rule_store':rule_store,
+        self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
+        version='condition-rule-v1' if (rule_style=='v1' and max_injected_per_kind is None) else 'condition-rule-v2-contrastive'
+        self.config.update({'rule_memory_version':version,'rule_store':rule_store,
                             'rule_query_mode':query_mode,'rule_phase':phase,
                             'rule_threshold':threshold.value,'rule_threshold_sha256':threshold_sha256,
                             'rule_use_threshold':self.use_threshold,'rule_use_verifier':self.use_verifier,
+                            'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -105,18 +131,32 @@ class RuleMemoryRunner(DirectRunner):
         return len(lines)
 
     @staticmethod
-    def _rule_context(rules: Sequence[RuleEntry]) -> tuple[str,list[str]]:
+    def _rule_context(rules: Sequence[RuleEntry], style: str = 'v1') -> tuple[str,list[str]]:
         if not rules: return '',[]
-        text=['Historical rules may be helpful; judge relevance. Image 1 is the current question image.']
         images=[]
-        for rule in rules:
+        def render(rule: RuleEntry) -> str:
             fragment=f'[{rule.kind} {rule.rule_id}] {rule.text}'
             if rule.image_path is not None:
                 from .rule_memory import image_sha
                 if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Historical evidence image changed')
                 images.append(rule.image_path)
                 fragment+=f' Historical example: image {len(images)+1}; candidate trajectory: {rule.trajectory}'
-            text.append(fragment)
+            return fragment
+        if style=='contrastive_v2':
+            text=['Historical guidance (verify against the current image before applying; Image 1 is the current question image):']
+            pos=[r for r in rules if r.kind=='positive']
+            neg=[r for r in rules if r.kind=='negative']
+            if pos:
+                text.append('[POSITIVE STRATEGIES - Apply if relevant]')
+                text.extend(render(r) for r in pos)
+            if neg:
+                text.append('[NEGATIVE PITFALLS - Mistakes to AVOID]')
+                text.extend(render(r) for r in neg)
+            text.append('Answer using the current question and image 1; historical examples may be fallible.')
+            return '\n'.join(text),images
+        text=['Historical rules may be helpful; judge relevance. Image 1 is the current question image.']
+        for rule in rules:
+            text.append(render(rule))
         text.append('Answer using the current question and image 1; historical examples may be wrong.')
         return '\n'.join(text),images
 
@@ -147,13 +187,20 @@ class RuleMemoryRunner(DirectRunner):
                 return result['applicable'],result['reason']
             except (ValueError,TypeError,AttributeError): return None,'invalid verifier response'
         def fits(rules):
-            context,history=self._rule_context(rules)
+            context,history=self._rule_context(rules,self.rule_style)
             # The selected context must fit every actual teacher/student image variant.
             return all(self.context_fits(self.teacher_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
                        and self.context_fits(self.student_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
                        for path,query in current_inputs)
-        injected,records=validate_and_inject(records,self.rules,verify=verify,fits=fits)
-        text,images=self._rule_context(injected)
+        injected,records=validate_and_inject(
+            records,
+            self.rules,
+            verify=verify,
+            fits=fits,
+            max_injected_per_kind=self.max_injected_per_kind,
+            verify_after_cap=(self.phase=='calibration'),
+        )
+        text,images=self._rule_context(injected,self.rule_style)
         for record in records:
             rule=next(r for r in self.rules if r.rule_id==record['rule_id'])
             record['text']=rule.text
@@ -166,9 +213,22 @@ class RuleMemoryRunner(DirectRunner):
         if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
         rules=[]; summaries=[]; errors=[]
         for ordinal,(kind,candidate) in enumerate(candidates):
-            user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
-                  +'\nRule kind: '+kind+'\nSelected candidate full reasoning: '+candidate.response.content)
-            call=self._call(RULE_SYSTEM,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=160,
+            if self.rule_style=='contrastive_v2':
+                if kind=='positive':
+                    sys_prompt=RULE_SYSTEM_POS_V2
+                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nRule kind: positive\nSelected positive candidate full reasoning: '+candidate.response.content)
+                else:
+                    sys_prompt=RULE_SYSTEM_NEG_V2
+                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nRule kind: negative (mistake to avoid)'
+                          +'\nPreferred positive reasoning (for contrast): '+selection.positive.response.content
+                          +'\nNegative candidate reasoning (identify the mistake to avoid): '+candidate.response.content)
+            else:
+                sys_prompt=RULE_SYSTEM
+                user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                      +'\nRule kind: '+kind+'\nSelected candidate full reasoning: '+candidate.response.content)
+            call=self._call(sys_prompt,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=160,
                             seed=self.seed+100*index+20+ordinal,output_schema=RULE_SCHEMA))
             call['purpose']='rule_summary';call['kind']=kind;summaries.append(call)
             try:

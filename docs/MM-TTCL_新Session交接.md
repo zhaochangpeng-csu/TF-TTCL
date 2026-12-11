@@ -9,7 +9,7 @@
 - 基线为纯文本复现 main 的 4e9465b8c058d11b4dacdabe3227996bd8a35387。最后一个已记录提交是 1a9708451c2b4bdaf4cceebb24ca6a456bcdf5ca（Report multi-page DocVQA exploration），已推送至用户 remote zcp/MM-TTCL。
 - 上次检查时该工作区只有两个未跟踪 Finder 文件：.DS_Store、docs/.DS_Store；保留，不要加入提交。本地提交与 zcp/MM-TTCL 同步。
 - 原研究工作区 /Users/zhaochangpeng/TTT/TF-TTCL 位于 research/evimem-ttcl、ab7aa1f，有两份已修改脚本和两份未跟踪网络说明 docx。严禁覆盖、清理、提交或格式化这些内容。
-- 最新实验记录是 MathVista 选择题模块 4（规则库与检索）独立 50 题开发集校准与 7 流 50 题配对探索（七流均 50/50 通过审计、`exit-code=0`；`baseline` 38/50、四规则配置及去验证均为 39/50、去阈值 38/50，Greedy 均 38/50、原题投票均 40/50；评测期规则注入极稀疏，证据库两流均 0 注入），全部审计、离线评分与显存释放均已完成。实际服务器任务、显存、网络状态会变化；新 session 开始时必须重新检查，不能仅凭本说明认定当前没有任务运行。
+- 最新实验记录是模块 4 跨数据集误差分析（ScienceQA/TextVQA/MathVista 选择题）及单模块改进 1（`contrastive_v2` 负规则对比总结 + 去单题实体化 + Top-2 注入上限）在 ScienceQA 独立 50+50 上的配对验证（v2 相对 v1 四配置一致正向且 0 退化：`78/80/82/82% → 82/84/82/84%`，调用与输入 token 降 10–15%，但仍低于基线 88% 与 Greedy 90%），全部审计、离线评分与显存释放均已完成。实际服务器任务、显存、网络状态会变化；新 session 开始时必须重新检查，不能仅凭本说明认定当前没有任务运行。
 - docs/mm_ttcl_progress.md 是按时间追加的日志。顶部“进行中”等早期状态已过时；以最末尾日期记录、对应 docs/results 报告和 Git 提交为准。
 - 进度说明用中文。每个可审阅里程碑提交后只推 zcp：git push -u zcp MM-TTCL。不要推 origin，不要强推。
 
@@ -72,6 +72,7 @@ MM-TTCL 代码含直接移植运行器、闭题选择、答案抽取、真实 PP
 | MathVista 选择题50题 | Greedy36/50，无改写选择38/50，无记忆候选37/50，完整直接移植40/50。 | 仅2–5选项；本地适配评分和已查看的 testmini，属于探索。见 docs/results/mm_ttcl_mathvista_mc_dev50.md |
 | MathVista 选择题 Tutor 改写50题 | 20题三流 smoke 全通过；50题配对：`text (seed=1)` 37/50、`image` 42/50、`both` 38/50（对比直接移植 40/50，Greedy 均 36/50）；`text (seed=0)` 第 4 题贪心复读达 1024 上限中止未评分。 | 仅2–5选项且已接触 testmini；`text` 为 `seed=1` 非同种子重跑（`vote_no_rewrite` 为 36/50 vs `seed=0` 38/50）；回退率 34.0%／51.5%／46.0%；样本量小不显著，仅供探索。见 docs/results/mm_ttcl_mathvista_mc_rewrite_dev50.md |
 | 规则库 MathVista 选择题独立50题 | 20题 smoke、50题校准冻结四阈值、7流50题评测均 0 截断通过；Greedy 38/50、原题投票 40/50、直接移植 38/50；四规则配置与去验证均为 39/50，去阈值 38/50。 | 评测期注入极稀疏（`evidence` 两流 0 注入，`text` 两流仅 2/1 条注入）；仅2–5选项且已接触 testmini，小样本不显著，仅供探索。见 docs/results/mm_ttcl_rule_mathvista_mc_dev50.md |
+| 规则库改进 1（`contrastive_v2` + Top-2）ScienceQA 独立50题 | 20题 smoke、50题校准与4流评测全 0 截断通过；四规则配置由 v1 的 78/80/82/82% 提升至 82/84/82/84%（5改好/0变差），调用与 token 降 10–15%。 | 仍低于同批直接移植 88% 与 Greedy 90%；未改动无验证改写与证据库验证提示；50题训练子集探索。见 docs/results/mm_ttcl_rule_v2_scienceqa_dev50.md |
 | DocVQA 单页20题 | smoke与两种划分配对完成；完整流程 Top-half 1/20、cosine 2/20；Greedy 两流均0/20。 | 已查看验证集；长回答转短答案适配和官方评分一致性未经核实。见 docs/results/mm_ttcl_docvqa_partition20.md |
 | DocVQA 多页20题 | 完整保留3–44页；两流审计通过，Greedy均0/20，完整方法均1/20；按 ID 过滤重评分海光复核一致。 | 两流共0截断，但答案抽取/格式适配严重限制解释；此前及初版曾读入全80答案文件（重评分仍读取字节校验哈希），非未接触留出集。见 docs/results/mm_ttcl_docvqa_multipage_partition20.md |
 
@@ -135,6 +136,8 @@ tail -f "$EXP/某流/worker.log"  # Ctrl+C只退出日志查看，不会停止�
 - MathVista 选择题：docs/results/mm_ttcl_mathvista_mc_dev50.md
 - MathVista 选择题 Tutor 改写：docs/results/mm_ttcl_mathvista_mc_rewrite_dev50.md
 - MathVista 选择题规则库：docs/results/mm_ttcl_rule_mathvista_mc_dev50.md
+- 模块 4 跨数据集误差分析：docs/results/mm_ttcl_module4_error_analysis.md
+- ScienceQA 规则库改进 1（`contrastive_v2`）：docs/results/mm_ttcl_rule_v2_scienceqa_dev50.md
 - ScienceQA 规则库：docs/results/mm_ttcl_rule_scienceqa_dev50.md
 - TextVQA 规则库：docs/results/mm_ttcl_rule_textvqa_dev50.md
 - Tutor改写100题：docs/results/mm_ttcl_rewrite_dev100.md
