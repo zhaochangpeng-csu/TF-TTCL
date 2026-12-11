@@ -15,6 +15,18 @@ from .tf_ttcl_direct_runner import (ARMS, OPEN_DATASETS, DirectRunner, _digest, 
 VERIFIER_SYSTEM=('Determine whether the historical rule applies to the current question and image. '
                  'Treat historical trajectories as fallible examples, not ground truth. '
                  'Do not answer the current question. Return JSON only.')
+VERIFIER_SYSTEM_V2=(
+    'Determine whether the historical rule transfers to the current question and Image 1 as a useful '
+    'general reasoning strategy (for positive rules) or a relevant reasoning pitfall to avoid (for negative rules). '
+    'Evaluate transferability of the reasoning pattern and task type, NOT whether Image 1 and Image 2 share '
+    'the same specific entities, numbers, OCR words, vertex letters, or objects. '
+    'When historical evidence (Image 2 and trajectory) is provided, different entities or labels are expected '
+    'because Image 2 is from a different past problem; use Image 2 and the trajectory only to check whether '
+    'the historical rule is grounded and coherent rather than hallucinated or self-contradictory. '
+    'Do not answer the current question. Return JSON only.'
+)
+VERIFIER_STYLES=('v1','method_transfer_v2')
+EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 VERIFIER_SCHEMA={'type':'object','properties':{'applicable':{'type':'boolean'},'reason':{'type':'string'}},
                  'required':['applicable','reason'],'additionalProperties':False}
 RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate reasoning. '
@@ -52,12 +64,19 @@ class RuleMemoryRunner(DirectRunner):
     def __init__(self, *args, rule_embedder, rule_store: str, query_mode: str,
                  phase: str, threshold: FrozenThreshold, threshold_sha256: str,
                  context_fits, use_threshold: bool = True, use_verifier: bool = True,
-                 rule_style: str = 'v1', max_injected_per_kind: int | None = None, **kwargs):
+                 rule_style: str = 'v1', max_injected_per_kind: int | None = None,
+                 verifier_style: str = 'v1', evidence_injection: str = 'full', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
         if max_injected_per_kind is not None and max_injected_per_kind < 1:
             raise ValueError('max_injected_per_kind must be positive')
+        if verifier_style not in VERIFIER_STYLES:
+            raise ValueError('Invalid verifier style: '+str(verifier_style))
+        if evidence_injection not in EVIDENCE_INJECTIONS:
+            raise ValueError('Invalid evidence injection mode: '+str(evidence_injection))
+        if rule_store == 'text' and evidence_injection != 'full':
+            raise ValueError('evidence_injection applies only to evidence rule store')
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -86,6 +105,9 @@ class RuleMemoryRunner(DirectRunner):
         if rule_style != 'v1' or max_injected_per_kind is not None:
             identity['rule_style']=rule_style
             identity['max_injected_per_kind']=str(max_injected_per_kind)
+        if verifier_style != 'v1' or evidence_injection != 'full':
+            identity['verifier_style']=verifier_style
+            identity['evidence_injection']=evidence_injection
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -93,12 +115,19 @@ class RuleMemoryRunner(DirectRunner):
         self.phase=phase; self.threshold=threshold; self.context_fits=context_fits
         self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
-        version='condition-rule-v1' if (rule_style=='v1' and max_injected_per_kind is None) else 'condition-rule-v2-contrastive'
+        self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
+        if verifier_style != 'v1' or evidence_injection != 'full':
+            version='condition-rule-v3-decoupled-evidence'
+        elif rule_style=='v1' and max_injected_per_kind is None:
+            version='condition-rule-v1'
+        else:
+            version='condition-rule-v2-contrastive'
         self.config.update({'rule_memory_version':version,'rule_store':rule_store,
                             'rule_query_mode':query_mode,'rule_phase':phase,
                             'rule_threshold':threshold.value,'rule_threshold_sha256':threshold_sha256,
                             'rule_use_threshold':self.use_threshold,'rule_use_verifier':self.use_verifier,
                             'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
+                            'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -131,28 +160,57 @@ class RuleMemoryRunner(DirectRunner):
         return len(lines)
 
     @staticmethod
-    def _rule_context(rules: Sequence[RuleEntry], style: str = 'v1') -> tuple[str,list[str]]:
+    def _selected_evidence_rule_ids(rules: Sequence[RuleEntry], evidence_injection: str = 'full') -> set[str]:
+        if evidence_injection == 'text_only':
+            return set()
+        if evidence_injection == 'bounded_image':
+            for kind in ('positive', 'negative'):
+                for rule in rules:
+                    if rule.kind == kind and rule.image_path is not None:
+                        return {rule.rule_id}
+            return set()
+        return {r.rule_id for r in rules if r.image_path is not None}
+
+    @classmethod
+    def _rule_context(cls, rules: Sequence[RuleEntry], style: str = 'v1',
+                      evidence_injection: str = 'full') -> tuple[str,list[str]]:
         if not rules: return '',[]
         images=[]
+        include_image_ids=cls._selected_evidence_rule_ids(rules, evidence_injection)
         def render(rule: RuleEntry) -> str:
             fragment=f'[{rule.kind} {rule.rule_id}] {rule.text}'
-            if rule.image_path is not None:
+            if rule.rule_id in include_image_ids and rule.image_path is not None:
                 from .rule_memory import image_sha
                 if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Historical evidence image changed')
                 images.append(rule.image_path)
-                fragment+=f' Historical example: image {len(images)+1}; candidate trajectory: {rule.trajectory}'
+                if evidence_injection == 'bounded_image':
+                    fragment+=(
+                        f' <HISTORICAL_REFERENCE_IMAGE image="{len(images)+1}" do_not_copy_entities="true">'
+                        f'Visual reference from a different past problem; do NOT copy numbers, OCR text, '
+                        f'labels, or objects from Image {len(images)+1}.</HISTORICAL_REFERENCE_IMAGE>'
+                    )
+                else:
+                    fragment+=f' Historical example: image {len(images)+1}; candidate trajectory: {rule.trajectory}'
             return fragment
         if style=='contrastive_v2':
-            text=['Historical guidance (verify against the current image before applying; Image 1 is the current question image):']
             pos=[r for r in rules if r.kind=='positive']
             neg=[r for r in rules if r.kind=='negative']
-            if pos:
+            pos_lines=[render(r) for r in pos]
+            neg_lines=[render(r) for r in neg]
+            header=('Historical guidance (verify against the current image before applying; Image 1 is the current question image):'
+                    if images else
+                    'Historical guidance (verify against the current image before applying):')
+            text=[header]
+            if pos_lines:
                 text.append('[POSITIVE STRATEGIES - Apply if relevant]')
-                text.extend(render(r) for r in pos)
-            if neg:
+                text.extend(pos_lines)
+            if neg_lines:
                 text.append('[NEGATIVE PITFALLS - Mistakes to AVOID]')
-                text.extend(render(r) for r in neg)
-            text.append('Answer using the current question and image 1; historical examples may be fallible.')
+                text.extend(neg_lines)
+            footer=('Answer using the current question and image 1; historical examples may be fallible.'
+                    if images else
+                    'Answer using the current question and current image; historical guidance may be fallible.')
+            text.append(footer)
             return '\n'.join(text),images
         text=['Historical rules may be helpful; judge relevance. Image 1 is the current question image.']
         for rule in rules:
@@ -170,14 +228,29 @@ class RuleMemoryRunner(DirectRunner):
         verification_calls=[]
         def verify(rule):
             if not self.use_verifier: return True,'verification_ablation'
-            text=f'Current question: {question}\nHistorical rule: {rule.text}'
+            verifier_sys=VERIFIER_SYSTEM_V2 if self.verifier_style=='method_transfer_v2' else VERIFIER_SYSTEM
+            if self.verifier_style=='method_transfer_v2':
+                kind_desc=('positive (general strategy to apply)' if rule.kind=='positive'
+                           else 'negative (reasoning mistake/pitfall to avoid)')
+                text=f'Current question: {question}\nRule kind: {kind_desc}\nHistorical rule: {rule.text}'
+            else:
+                text=f'Current question: {question}\nHistorical rule: {rule.text}'
             images=[sample.image_paths[0]]
             if rule.image_path is not None:
-                text+='\nImage 1 is the current image; image 2 and this trajectory are historical evidence: '+rule.trajectory
+                if self.verifier_style=='method_transfer_v2':
+                    text+=(
+                        '\nImage 1 is the CURRENT problem image. '
+                        'Image 2 and the following trajectory are historical evidence from a DIFFERENT past problem '
+                        '(use them only to verify that the rule is grounded and coherent, '
+                        'NOT to require matching entities, text, numbers, or vertex labels):\n'
+                        +rule.trajectory
+                    )
+                else:
+                    text+='\nImage 1 is the current image; image 2 and this trajectory are historical evidence: '+rule.trajectory
                 images.append(rule.image_path)
-            if not self.context_fits(VERIFIER_SYSTEM,text,images,160):
+            if not self.context_fits(verifier_sys,text,images,160):
                 return None,'context_limit_before_verification'
-            call=self._call(VERIFIER_SYSTEM,text,images,SamplingConfig(temperature=0.0,max_tokens=160,
+            call=self._call(verifier_sys,text,images,SamplingConfig(temperature=0.0,max_tokens=160,
                             seed=self.seed+100*index+40,output_schema=VERIFIER_SCHEMA))
             call['rule_id']=rule.rule_id; call['purpose']='rule_applicability'; verification_calls.append(call)
             try:
@@ -187,7 +260,7 @@ class RuleMemoryRunner(DirectRunner):
                 return result['applicable'],result['reason']
             except (ValueError,TypeError,AttributeError): return None,'invalid verifier response'
         def fits(rules):
-            context,history=self._rule_context(rules,self.rule_style)
+            context,history=self._rule_context(rules,self.rule_style,self.evidence_injection)
             # The selected context must fit every actual teacher/student image variant.
             return all(self.context_fits(self.teacher_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
                        and self.context_fits(self.student_system+'\n'+context,query,[path,*history],self.candidate_max_tokens)
@@ -200,11 +273,16 @@ class RuleMemoryRunner(DirectRunner):
             max_injected_per_kind=self.max_injected_per_kind,
             verify_after_cap=(self.phase=='calibration'),
         )
-        text,images=self._rule_context(injected,self.rule_style)
+        text,images=self._rule_context(injected,self.rule_style,self.evidence_injection)
+        include_image_ids=self._selected_evidence_rule_ids(injected,self.evidence_injection)
         for record in records:
             rule=next(r for r in self.rules if r.rule_id==record['rule_id'])
             record['text']=rule.text
-            if record['injected'] and rule.image_hash is not None: record['image_hash']=rule.image_hash
+            if record['injected'] and rule.image_hash is not None:
+                if self.evidence_injection != 'full':
+                    record['verified_image_hash']=rule.image_hash
+                if rule.rule_id in include_image_ids:
+                    record['image_hash']=rule.image_hash
         return text,images,records,verification_calls
 
     def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict]]:

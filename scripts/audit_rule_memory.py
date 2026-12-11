@@ -41,7 +41,9 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             if [x['rank_in_kind'] for x in sub]!=list(range(1,len(sub)+1)): raise ValueError('Invalid rule ranking')
             if sum(x['top_k'] for x in sub)!=min(30,len(sub)): raise ValueError('Invalid Top-30')
             if any(sub[j]['similarity']<sub[j+1]['similarity'] for j in range(len(sub)-1)): raise ValueError('Rules not ordered by score')
-        evidence=[]; injected_by_kind={'positive':0,'negative':0}
+        evidence=[]; injected_by_kind={'positive':0,'negative':0}; injected_evidence_rules=0
+        evidence_injection=m.get('rule_evidence_injection','full')
+        verify_calls={c['rule_id']:c for c in row['arms']['tf_ttcl_mm_direct']['calls'] if c.get('purpose')=='rule_applicability'}
         for x in records:
             rule=lookup[x['rule_id']]
             if x['sample_index']>=i or x['text']!=rule.text: raise ValueError('Rule provenance mismatch')
@@ -51,6 +53,10 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             elif x['verification'] is True: summaries['verification_true']+=1
             elif x['verification'] is False: summaries['verification_false']+=1
             elif x['reason'] in ('validation_unknown','context_limit_before_verification'): summaries['verification_unknown']+=1
+            if m['rule_store']=='evidence' and m['rule_use_verifier'] and x['verification'] in (True,False):
+                vc=verify_calls.get(rule.rule_id)
+                if vc is None or vc.get('image_hashes')!=[row['image_hashes'][0],rule.image_hash]:
+                    raise ValueError('Evidence verification call missing historical image')
             if x['reason']=='injection_cap': summaries['injection_capped']+=1
             summaries['context_truncated']+=int(x['context_truncated']); summaries['injected']+=int(x['injected'])
             if x['injected']:
@@ -58,11 +64,29 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if m['rule_use_threshold'] and x['similarity']<m['rule_threshold']: raise ValueError('Rule injected below threshold')
                 injected_by_kind[rule.kind]+=1
                 if rule.image_path is not None:
-                    if image_sha(rule.image_path)!=rule.image_hash or x.get('image_hash')!=rule.image_hash: raise ValueError('Historical image hash mismatch')
-                    evidence.append(rule.image_hash)
+                    injected_evidence_rules+=1
+                    if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Historical image hash mismatch')
+                    if evidence_injection=='full':
+                        if x.get('image_hash')!=rule.image_hash: raise ValueError('Historical image hash mismatch')
+                        evidence.append(rule.image_hash)
+                    elif evidence_injection=='text_only':
+                        if 'image_hash' in x or x.get('verified_image_hash')!=rule.image_hash:
+                            raise ValueError('Decoupled text_only injection hash mismatch')
+                    elif evidence_injection=='bounded_image':
+                        if x.get('verified_image_hash')!=rule.image_hash:
+                            raise ValueError('Bounded evidence verified_image_hash mismatch')
+                        if 'image_hash' in x:
+                            if x['image_hash']!=rule.image_hash: raise ValueError('Historical image hash mismatch')
+                            evidence.append(rule.image_hash)
+                    else:
+                        raise ValueError('Unknown evidence_injection mode: '+str(evidence_injection))
         cap=m.get('rule_max_injected_per_kind')
         if cap is not None and any(v>cap for v in injected_by_kind.values()):
             raise ValueError('Injected rules exceed max_injected_per_kind cap')
+        if evidence_injection=='text_only' and evidence:
+            raise ValueError('text_only evidence injection must not attach historical images')
+        if evidence_injection=='bounded_image' and len(evidence)!=min(1,injected_evidence_rules):
+            raise ValueError('bounded_image evidence injection count mismatch')
         if evidence!=row['rule_memory']['injected_evidence_hashes']: raise ValueError('Injected evidence order mismatch')
         summaries['rule_errors']+=len(row['rule_memory']['errors'])
         expected_entries=[r.to_dict() for r in rules if r.sample_index==i]

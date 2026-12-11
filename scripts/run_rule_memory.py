@@ -30,6 +30,8 @@ def main():
     p.add_argument('--disable-threshold',action='store_true');p.add_argument('--disable-verifier',action='store_true')
     p.add_argument('--rule-style',choices=['v1','contrastive_v2'],default='v1')
     p.add_argument('--max-injected-per-kind',type=int,default=None)
+    p.add_argument('--verifier-style',choices=['v1','method_transfer_v2'],default='v1')
+    p.add_argument('--evidence-injection',choices=['full','text_only','bounded_image'],default='full')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -55,5 +57,6 @@ def main():
                      rule_store=a.store,query_mode=a.query,phase=a.phase,threshold=threshold,
                      threshold_sha256=threshold_sha,context_fits=budget,
                      use_threshold=not a.disable_threshold,use_verifier=not a.disable_verifier,
-                     rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind).run()
+                     rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind,
+                     verifier_style=a.verifier_style,evidence_injection=a.evidence_injection).run()
 if __name__=='__main__':main()
