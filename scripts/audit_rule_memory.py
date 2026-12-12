@@ -61,6 +61,8 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
         adj=row['rule_memory'].get('adjudication')
         if adj is not None:
             if adjudicate=='none': raise ValueError('Unexpected adjudication metadata when adjudicate is disabled')
+            if adjudicate=='rule_gated_swap' and not adj.get('rules_conditioned'):
+                raise ValueError('rule_gated_swap ran adjudication without verified rules')
             summaries['adjudication_runs']+=1
             adj_calls=[c for c in row['arms']['tf_ttcl_mm_direct']['calls'] if c.get('purpose') in ('adjudicate_forward','adjudicate_swapped')]
             for ac in adj_calls:

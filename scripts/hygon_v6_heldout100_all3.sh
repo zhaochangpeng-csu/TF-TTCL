@@ -96,7 +96,7 @@ worker() (
   [[ "$ready" == 1 ]] || { echo 'vLLM readiness timeout'; exit 4; }
 
   extra_args=()
-  if [[ "$adj" == contrastive_swap ]]; then
+  if [[ "$adj" == contrastive_swap || "$adj" == rule_gated_swap ]]; then
     extra_args+=(--phase evaluation --threshold-file "$out/thresholds/${name}.json")
   else
     extra_args+=(--phase smoke --disable-threshold --disable-verifier)
@@ -118,12 +118,13 @@ worker() (
   python scripts/audit_rule_memory.py "$dir/run" --count 100 > "$dir/audit.json"
 )
 
+rule_mode="${MM_TTCL_V6_RULE_MODE:-rule_gated_swap}"
 pids=(); names=()
 specs=(
-  "mathvista_mc_v6_rule:mathvista_mc:/data/cp-experiments/mm-ttcl-heldout100-mathvista-mc-20261212:contrastive_swap"
+  "mathvista_mc_v6_rule:mathvista_mc:/data/cp-experiments/mm-ttcl-heldout100-mathvista-mc-20261212:${rule_mode}"
   "mathvista_mc_v6_nomem:mathvista_mc:/data/cp-experiments/mm-ttcl-heldout100-mathvista-mc-20261212:contrastive_swap_nomem"
-  "scienceqa_img_v6_rule:scienceqa_img:/data/cp-experiments/mm-ttcl-heldout100-scienceqa-20261212:contrastive_swap"
-  "textvqa_v6_rule:textvqa:/data/cp-experiments/mm-ttcl-heldout100-textvqa-20261212:contrastive_swap"
+  "scienceqa_img_v6_rule:scienceqa_img:/data/cp-experiments/mm-ttcl-heldout100-scienceqa-20261212:${rule_mode}"
+  "textvqa_v6_rule:textvqa:/data/cp-experiments/mm-ttcl-heldout100-textvqa-20261212:${rule_mode}"
 )
 for i in "${!specs[@]}"; do
   IFS=':' read -r name dataset splits adj <<< "${specs[$i]}"

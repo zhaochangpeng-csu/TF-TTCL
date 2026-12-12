@@ -29,7 +29,7 @@ VERIFIER_STYLES=('v1','method_transfer_v2')
 EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
-ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem')
+ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
 ADJUDICATE_SYSTEM=(
     'You are a strict visual and mathematical verifier. '
     'Re-examine the image carefully to verify all visual details, labels, numbers, text, and geometry directly from the image—'
@@ -559,11 +559,14 @@ class RuleMemoryRunner(DirectRunner):
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
         elif self.adjudicate!='none':
-            if self.adjudicate=='contrastive_swap':
+            if self.adjudicate in ('contrastive_swap','rule_gated_swap'):
                 rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
             else:
                 rule_text,history,records,verification_calls='',[],[],[]
-            challenger,chal_roles,inc_roles=self._top2_challenger(nomem,nomem_selection,sample.dataset)
+            should_adjudicate=(self.adjudicate!='rule_gated_swap') or bool(rule_text)
+            challenger,chal_roles,inc_roles=(
+                self._top2_challenger(nomem,nomem_selection,sample.dataset) if should_adjudicate else (None,(),())
+            )
             if challenger is not None:
                 from .tf_ttcl_direct_selection import DirectSelection
                 switched,adj_unanimous,adj_flaw,adjudication_meta,adj_calls=self._adjudicate_pair(

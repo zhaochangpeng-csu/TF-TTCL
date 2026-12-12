@@ -187,6 +187,44 @@ class AdjudicationTests(unittest.TestCase):
             self.assertEqual(rep["injection_gated_confident"], 1)
             self.assertEqual(rep["adjudication_switched"], 1)
 
+    def test_rule_gated_swap_skips_adjudication_when_no_rules_verified(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            samples = self._samples(root)
+            # Sample 0 unanimous A writes 1 rule; sample 1 split with rule -> adjudicates & switches;
+            # sample 2 split with verifier returning False -> skips adjudication & keeps incumbent!
+            class SelectiveVerifierBackend(FakeAdjudicateBackend):
+                def __init__(self):
+                    super().__init__([("B", "A")])
+                    self.verify_calls = 0
+                def generate(self, system, user, images, sampling):
+                    if system == VERIFIER_SYSTEM_V2:
+                        self.verify_calls += 1
+                        ok = (self.verify_calls == 1)
+                        return GenerationResponse(json.dumps({"applicable": ok, "reason": "ok" if ok else "no"}), completion_tokens=2, logprobs=[-0.1, -0.1], finish_reason="stop")
+                    return super().generate(system, user, images, sampling)
+            backend = SelectiveVerifierBackend()
+            ids = tuple(f"mathvista_mc:{s.sample_id}" for s in samples)
+            th = FrozenThreshold(-1.0, "image_text", ids, "0" * 64)
+            out = root / "run_rg"
+            RuleMemoryRunner(
+                backend, FakeTextEmbedder(), samples, out, "src", "vlm-rev", "emb-rev",
+                rewrite_mode="none", rule_embedder=FakeRuleEmbedder(), rule_store="evidence",
+                query_mode="image_text", phase="calibration", threshold=th, threshold_sha256="",
+                context_fits=lambda *a, **k: True, rule_style="contrastive_v2",
+                max_injected_per_kind=1, verifier_style="method_transfer_v2",
+                evidence_injection="text_only", min_positive_support=3,
+                inject_gate="disagreement", accept_gate="always", adjudicate="rule_gated_swap",
+            ).run()
+            rows = [json.loads(l) for l in (out / "predictions.jsonl").read_text().splitlines()]
+            self.assertTrue(rows[1]["rule_memory"]["adjudication"]["switched"])
+            self.assertEqual(rows[1]["arms"]["tf_ttcl_mm_direct"]["answer"], "b")
+            self.assertIsNone(rows[2]["rule_memory"]["adjudication"])
+            self.assertEqual(rows[2]["arms"]["tf_ttcl_mm_direct"]["answer"], "a")
+            rep = audit(out, 3)
+            self.assertEqual(rep["adjudication_runs"], 1)
+            self.assertEqual(rep["adjudication_switched"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
