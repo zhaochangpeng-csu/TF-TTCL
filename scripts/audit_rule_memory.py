@@ -29,9 +29,10 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
                'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,
-               'injection_gated_confident':0,'write_gated_low_consensus':0,
+               'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,
                'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
     inject_gate=m.get('rule_inject_gate','always')
+    accept_gate=m.get('rule_accept_gate','always')
     min_support=m.get('rule_min_positive_support',1)
     open_dataset=m['dataset'] in ('textvqa','docvqa')
     for i,row in enumerate(rows):
@@ -53,6 +54,17 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
             summaries['injection_gated_confident']+=1
         elif {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
+        accept_fallback=bool(row['rule_memory'].get('accept_gated_fallback',False))
+        if accept_fallback:
+            if accept_gate!='monotonic': raise ValueError('Unexpected accept_gated_fallback when accept_gate is disabled')
+            nm=row['arms']['select_no_memory']
+            if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Monotonic fallback did not restore nomem answer')
+            rm=row['rule_memory'].get('rejected_full_meta') or {}
+            nm_sup=(1+sum(1 for _,s in (nm.get('similarity_ranking') or []) if float(s)>=0.5)) if open_dataset else len(nm.get('positive_roles',[]))
+            full_key=(int(rm['support']),-int(rm['reason']=='tied_cluster_min_ppl'),-float(rm['ppl']))
+            nm_key=(nm_sup,-int(nm.get('reason')=='tied_cluster_min_ppl'),-float(nm['positive_ppl']))
+            if full_key>nm_key: raise ValueError('Monotonic fallback rejected a strict confidence gain')
+            summaries['accept_gated_fallback']+=1
         if row['rule_memory'].get('write_gated_low_consensus'):
             if min_support<=1 or row['written_rules']: raise ValueError('Invalid consensus write gate state')
             fl=row['arms']['tf_ttcl_mm_direct']
@@ -145,7 +157,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 expected=list(row['image_hashes']);role=call['role']
                 if m['rewrite_mode'] not in ('baseline','none') and arm in ('select_no_memory','tf_ttcl_mm_direct') and role.startswith('student_'):
                     expected=[row['rewrites'][int(role.split('_')[1])-1]['image_hash']]
-                if arm=='tf_ttcl_mm_direct': expected+=evidence
+                if arm=='tf_ttcl_mm_direct' and not accept_fallback: expected+=evidence
                 if call['image_hashes']!=expected: raise ValueError('Candidate images do not match current input and retrieved evidence')
                 if resp.finish_reason=='length': summaries['truncated_candidate_calls'].append({'index':i,'arm':arm,'role':role})
     return summaries

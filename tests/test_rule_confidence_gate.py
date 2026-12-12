@@ -295,6 +295,82 @@ class ConfidenceGateTests(unittest.TestCase):
                 inject_gate="disagreement",
             )
 
+    def test_monotonic_accept_gate_rejects_noisy_rule_and_accepts_confidence_gain(self):
+        class _MonotonicBackend(_ClosedGatingBackend):
+            def generate(self, system, user, images, sampling):
+                if system.startswith(("Rewrite only", "Decide if")) or system in (RULE_SYSTEM_POS_V2, RULE_SYSTEM_NEG_V2, VERIFIER_SYSTEM_V2):
+                    return super().generate(system, user, images, sampling)
+                seed_mod = sampling.seed % 100
+                has_rule = "Historical guidance" in system
+                if "Check item 0" in user:
+                    # 5/5 unanimous -> writes 1 positive rule
+                    letter, lp = "A", [-0.1, -0.1, -0.1, -0.1]
+                elif "Check item 1" in user:
+                    # nomem: 3-2 majority A with low PPL; full (with rule): degrades to 2-2-1 tie B -> MUST REJECT!
+                    if not has_rule:
+                        letter = {0: "A", 2: "A", 3: "A", 4: "B", 5: "B"}[seed_mod]
+                        lp = [-0.1, -0.1, -0.1, -0.1]
+                    else:
+                        letter = {0: "B", 2: "B", 3: "A", 4: "A", 5: "C"}[seed_mod]
+                        lp = [-0.3, -0.3, -0.3, -0.3]
+                else:
+                    # nomem: 3-2 A; full (with rule): upgrades to 5/5 unanimous B -> MUST ACCEPT!
+                    if not has_rule:
+                        letter = {0: "A", 2: "A", 3: "A", 4: "B", 5: "B"}[seed_mod]
+                        lp = [-0.2, -0.2, -0.2, -0.2]
+                    else:
+                        letter = "B"
+                        lp = [-0.1, -0.1, -0.1, -0.1]
+                return GenerationResponse(
+                    f"Reasoning: step.\nFinal answer: \\boxed{{{letter}}}",
+                    prompt_tokens=10,
+                    completion_tokens=4,
+                    logprobs=lp,
+                    finish_reason="stop",
+                    latency_seconds=0.05,
+                )
+
+        samples = [
+            MultimodalSample(str(i), "scienceqa_img", f"Check item {i}.", (self.imgs[i],), ("x", "y", "z"), {"question_type": "multi_choice"})
+            for i in range(3)
+        ]
+        out = self.root / "monotonic_gate"
+        th = FrozenThreshold(-1.0, "text", tuple(f"scienceqa_img:{s.sample_id}" for s in samples), "0" * 64)
+        RuleMemoryRunner(
+            _MonotonicBackend(),
+            _OpenTextEmbedder(),
+            samples,
+            out,
+            "in_sha",
+            "mrev",
+            "erev",
+            rewrite_mode="none",
+            rule_embedder=_RuleEmbedder(),
+            rule_store="evidence",
+            query_mode="text",
+            phase="smoke",
+            threshold=th,
+            threshold_sha256="",
+            context_fits=lambda *args: True,
+            rule_style="contrastive_v2",
+            max_injected_per_kind=1,
+            verifier_style="method_transfer_v2",
+            evidence_injection="text_only",
+            min_positive_support=3,
+            inject_gate="disagreement",
+            accept_gate="monotonic",
+        ).run()
+
+        rows = [json.loads(line) for line in (out / "predictions.jsonl").read_text().splitlines()]
+        # Sample 1: noisy rule degraded 3-2 -> 2-2-1, must fall back to nomem 'a'!
+        self.assertTrue(rows[1]["rule_memory"]["accept_gated_fallback"])
+        self.assertEqual(rows[1]["arms"]["tf_ttcl_mm_direct"]["answer"], "a")
+        # Sample 2: helpful rule upgraded 3-2 'a' -> 5/5 'b', must accept 'b'!
+        self.assertFalse(rows[2]["rule_memory"]["accept_gated_fallback"])
+        self.assertEqual(rows[2]["arms"]["tf_ttcl_mm_direct"]["answer"], "b")
+        rep = audit_rules(out, 3)
+        self.assertEqual(rep["accept_gated_fallback"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

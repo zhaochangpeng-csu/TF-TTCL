@@ -28,6 +28,7 @@ VERIFIER_SYSTEM_V2=(
 VERIFIER_STYLES=('v1','method_transfer_v2')
 EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
+ACCEPT_GATES=('always','monotonic')
 VERIFIER_SCHEMA={'type':'object','properties':{'applicable':{'type':'boolean'},'reason':{'type':'string'}},
                  'required':['applicable','reason'],'additionalProperties':False}
 RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate reasoning. '
@@ -67,7 +68,8 @@ class RuleMemoryRunner(DirectRunner):
                  context_fits, use_threshold: bool = True, use_verifier: bool = True,
                  rule_style: str = 'v1', max_injected_per_kind: int | None = None,
                  verifier_style: str = 'v1', evidence_injection: str = 'full',
-                 min_positive_support: int = 1, inject_gate: str = 'always', **kwargs):
+                 min_positive_support: int = 1, inject_gate: str = 'always',
+                 accept_gate: str = 'always', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -83,6 +85,8 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('min_positive_support must be an integer in [1, 5]')
         if inject_gate not in INJECT_GATES:
             raise ValueError('Invalid inject gate: '+str(inject_gate))
+        if accept_gate not in ACCEPT_GATES:
+            raise ValueError('Invalid accept gate: '+str(accept_gate))
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -117,6 +121,8 @@ class RuleMemoryRunner(DirectRunner):
         if min_positive_support != 1 or inject_gate != 'always':
             identity['min_positive_support']=str(min_positive_support)
             identity['inject_gate']=inject_gate
+        if accept_gate != 'always':
+            identity['accept_gate']=accept_gate
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -126,7 +132,10 @@ class RuleMemoryRunner(DirectRunner):
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
         self.min_positive_support=min_positive_support; self.inject_gate=inject_gate
-        if min_positive_support != 1 or inject_gate != 'always':
+        self.accept_gate=accept_gate
+        if accept_gate != 'always':
+            version='condition-rule-v5-monotonic-acg'
+        elif min_positive_support != 1 or inject_gate != 'always':
             version='condition-rule-v4-confidence-gated'
         elif verifier_style != 'v1' or evidence_injection != 'full':
             version='condition-rule-v3-decoupled-evidence'
@@ -141,6 +150,7 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
                             'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
                             'rule_min_positive_support':min_positive_support,'rule_inject_gate':inject_gate,
+                            'rule_accept_gate':accept_gate,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -315,6 +325,12 @@ class RuleMemoryRunner(DirectRunner):
             return bool(selection.similarity_ranking) and all(score >= 0.999 for _, score in selection.similarity_ranking)
         return selection.reason == 'all_same_positive_rule'
 
+    @classmethod
+    def _is_confidence_gain(cls, full_sel, nomem_sel, dataset: str) -> bool:
+        full_key=(cls._positive_support(full_sel,dataset), -int(full_sel.reason=='tied_cluster_min_ppl'), -full_sel.positive.ppl)
+        nomem_key=(cls._positive_support(nomem_sel,dataset), -int(nomem_sel.reason=='tied_cluster_min_ppl'), -nomem_sel.positive.ppl)
+        return full_key > nomem_key
+
     def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict],bool]:
         if not selection.summarize_positive: return [],[],[],False
         if self._positive_support(selection, sample.dataset) < self.min_positive_support:
@@ -415,6 +431,7 @@ class RuleMemoryRunner(DirectRunner):
             nomem_selection=self._select(nomem,sample.dataset)
         current_inputs=[(sample.image_paths[0],format_question(sample.question,sample.choices,sample.metadata))]+[(path,format_question(variant,sample.choices,sample.metadata)) for path,variant in zip(student_images,variants)]
         injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem))
+        accept_gated_fallback=False; rejected_full_meta=None
         if injection_gated:
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
@@ -428,6 +445,11 @@ class RuleMemoryRunner(DirectRunner):
                     candidate,call=self._candidate(f'student_{number}',sample,variant,system,number+1,index,True,[student_images[number-1],*history])
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
+                if self.accept_gate=='monotonic' and not self._is_confidence_gain(full_selection,nomem_selection,sample.dataset):
+                    accept_gated_fallback=True
+                    rejected_full_meta={'support':self._positive_support(full_selection,sample.dataset),
+                                        'ppl':full_selection.positive.ppl,'reason':full_selection.reason}
+                    full=list(nomem); full_calls=[*nomem_calls,*verification_calls]; full_selection=nomem_selection
             elif self.rewrite_mode=='none':
                 full=list(nomem); full_calls=[*nomem_calls,*verification_calls]; full_selection=nomem_selection
             else:
@@ -444,6 +466,10 @@ class RuleMemoryRunner(DirectRunner):
                    'errors':errors}
         if self.inject_gate!='always':
             rule_meta['injection_gated_confident']=injection_gated
+        if self.accept_gate!='always':
+            rule_meta['accept_gated_fallback']=accept_gated_fallback
+            if rejected_full_meta is not None:
+                rule_meta['rejected_full_meta']=rejected_full_meta
         if self.min_positive_support>1:
             rule_meta['write_gated_low_consensus']=write_gated
             rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)
