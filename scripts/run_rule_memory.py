@@ -36,6 +36,7 @@ def main():
     p.add_argument('--inject-gate',choices=['always','disagreement'],default='always')
     p.add_argument('--accept-gate',choices=['always','monotonic'],default='always')
     p.add_argument('--adjudicate',choices=['none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap'],default='none')
+    p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_sc'],default='none')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -64,5 +65,5 @@ def main():
                      rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind,
                      verifier_style=a.verifier_style,evidence_injection=a.evidence_injection,
                      min_positive_support=a.min_positive_support,inject_gate=a.inject_gate,
-                     accept_gate=a.accept_gate,adjudicate=a.adjudicate).run()
+                     accept_gate=a.accept_gate,adjudicate=a.adjudicate,fusion=a.fusion).run()
 if __name__=='__main__':main()

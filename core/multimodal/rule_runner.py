@@ -30,6 +30,16 @@ EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
 ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
+FUSION_MODES=('none','pool10_visual_rule','pool10_sc')
+VISUAL_GROUNDING_CLOSED=(
+    'Before answering, carefully inspect the image and explicitly list the exact visible numbers, labels, '
+    'axes, text, or geometric relationships directly from the image; then solve step by step and double-check '
+    'every calculation against the given options.'
+)
+VISUAL_GROUNDING_OPEN=(
+    'Carefully re-examine the image, verifying every visible letter, digit, and sign directly from the pixels. '
+    'Answer concisely using only the exact answer text.'
+)
 ADJUDICATE_SYSTEM=(
     'You are a strict visual and mathematical verifier. '
     'Re-examine the image carefully to verify all visual details, labels, numbers, text, and geometry directly from the image—'
@@ -88,7 +98,8 @@ class RuleMemoryRunner(DirectRunner):
                  rule_style: str = 'v1', max_injected_per_kind: int | None = None,
                  verifier_style: str = 'v1', evidence_injection: str = 'full',
                  min_positive_support: int = 1, inject_gate: str = 'always',
-                 accept_gate: str = 'always', adjudicate: str = 'none', **kwargs):
+                 accept_gate: str = 'always', adjudicate: str = 'none',
+                 fusion: str = 'none', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -108,8 +119,12 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('Invalid accept gate: '+str(accept_gate))
         if adjudicate not in ADJUDICATE_MODES:
             raise ValueError('Invalid adjudicate mode: '+str(adjudicate))
-        if adjudicate != 'none' and rule_store == 'evidence' and evidence_injection != 'text_only':
-            raise ValueError('adjudicate with evidence store requires text_only evidence_injection')
+        if fusion not in FUSION_MODES:
+            raise ValueError('Invalid fusion mode: '+str(fusion))
+        if adjudicate != 'none' and fusion != 'none':
+            raise ValueError('adjudicate and fusion cannot both be enabled')
+        if (adjudicate != 'none' or fusion != 'none') and rule_store == 'evidence' and evidence_injection != 'text_only':
+            raise ValueError('adjudicate/fusion with evidence store requires text_only evidence_injection')
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -148,6 +163,8 @@ class RuleMemoryRunner(DirectRunner):
             identity['accept_gate']=accept_gate
         if adjudicate != 'none':
             identity['adjudicate']=adjudicate
+        if fusion != 'none':
+            identity['fusion']=fusion
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -157,8 +174,10 @@ class RuleMemoryRunner(DirectRunner):
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
         self.min_positive_support=min_positive_support; self.inject_gate=inject_gate
-        self.accept_gate=accept_gate; self.adjudicate=adjudicate
-        if adjudicate != 'none':
+        self.accept_gate=accept_gate; self.adjudicate=adjudicate; self.fusion=fusion
+        if fusion != 'none':
+            version='condition-rule-v7-multiview-pool10'
+        elif adjudicate != 'none':
             version='condition-rule-v6-contrastive-adjudication'
         elif accept_gate != 'always':
             version='condition-rule-v5-monotonic-acg'
@@ -177,7 +196,7 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
                             'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
                             'rule_min_positive_support':min_positive_support,'rule_inject_gate':inject_gate,
-                            'rule_accept_gate':accept_gate,'rule_adjudicate':adjudicate,
+                            'rule_accept_gate':accept_gate,'rule_adjudicate':adjudicate,'rule_fusion':fusion,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -357,6 +376,72 @@ class RuleMemoryRunner(DirectRunner):
         full_key=(cls._positive_support(full_sel,dataset), -int(full_sel.reason=='tied_cluster_min_ppl'), -full_sel.positive.ppl)
         nomem_key=(cls._positive_support(nomem_sel,dataset), -int(nomem_sel.reason=='tied_cluster_min_ppl'), -nomem_sel.positive.ppl)
         return full_key > nomem_key
+
+    def _enhanced_image_view(self, sample: MultimodalSample, index: int) -> tuple[str, str]:
+        """Create a geometry-preserving high-clarity upscaled view for OCR or small images."""
+        src_path = sample.image_paths[0]
+        from .rule_memory import image_sha
+        try:
+            from PIL import Image, ImageFilter
+            with Image.open(src_path) as im:
+                im = im.convert('RGB')
+                w, h = im.size
+                is_open = sample.dataset in OPEN_DATASETS
+                max_side = 1536 if is_open else 1280
+                need_upscale = is_open or (min(w, h) < 512)
+                if not need_upscale or max(w, h) >= max_side:
+                    return src_path, image_sha(src_path)
+                scale = min(1.5, max_side / float(max(w, h)))
+                if scale <= 1.05:
+                    return src_path, image_sha(src_path)
+                nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+                enhanced = im.resize((nw, nh), Image.Resampling.LANCZOS)
+                if is_open:
+                    enhanced = enhanced.filter(ImageFilter.UnsharpMask(radius=1.0, percent=120, threshold=3))
+                out_dir = self.output / 'enhanced_images'
+                out_dir.mkdir(parents=True, exist_ok=True)
+                out_path = out_dir / f'sample_{index:04d}_{sample.sample_id}.png'
+                enhanced.save(out_path, format='PNG')
+                return str(out_path), image_sha(out_path)
+        except Exception:
+            return src_path, image_sha(src_path)
+
+    @staticmethod
+    def _select_pool10(candidates: Sequence, dataset: str):
+        from .tf_ttcl_direct_selection import DirectSelection
+        if dataset in OPEN_DATASETS:
+            key_fn = lambda c: ' '.join(c.response.content.strip().lower().split())
+            groups: dict[str, list] = {}
+            for c in candidates:
+                groups.setdefault(key_fn(c), []).append(c)
+        else:
+            groups = {}
+            for c in candidates:
+                groups.setdefault(c.answer, []).append(c)
+            valid = {k: v for k, v in groups.items() if not k.startswith('__unparsed_')}
+            if valid:
+                groups = valid
+        ranked = sorted(
+            groups.values(),
+            key=lambda grp: (-len(grp), -sum(1.0 / max(1.0, c.ppl) for c in grp), min(c.ppl for c in grp)),
+        )
+        pos_group = ranked[0]
+        positive = min(pos_group, key=lambda c: c.ppl)
+        if len(ranked) == 1:
+            return DirectSelection(
+                positive=positive, negative=None,
+                positive_roles=tuple(c.role for c in pos_group), negative_roles=(),
+                reason='pool10_unanimous', summarize_positive=True, summarize_negative=False,
+            )
+        neg_group = ranked[1]
+        negative = min(neg_group, key=lambda c: c.ppl)
+        return DirectSelection(
+            positive=positive, negative=negative,
+            positive_roles=tuple(c.role for c in pos_group),
+            negative_roles=tuple(c.role for c in neg_group),
+            reason='pool10_joint_consensus',
+            summarize_positive=True, summarize_negative=True,
+        )
 
     @staticmethod
     def _top2_challenger(nomem_candidates: Sequence, nomem_selection, dataset: str):
@@ -555,9 +640,43 @@ class RuleMemoryRunner(DirectRunner):
         injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem))
         accept_gated_fallback=False; rejected_full_meta=None
         adjudication_meta=None; adj_unanimous=False; adj_flaw=''
+        pool10_meta=None
         if injection_gated:
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
+        elif self.fusion!='none':
+            if self.fusion=='pool10_visual_rule':
+                rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
+                v2_image,v2_image_hash=self._enhanced_image_view(sample,index)
+                v2_hint=VISUAL_GROUNDING_OPEN if sample.dataset in OPEN_DATASETS else VISUAL_GROUNDING_CLOSED
+                extra_sys=('\n'+v2_hint) + (('\n'+rule_text) if rule_text else '')
+            else:
+                from .rule_memory import image_sha
+                rule_text,history,records,verification_calls='',[],[],[]
+                v2_image,v2_image_hash=sample.image_paths[0],image_sha(sample.image_paths[0])
+                extra_sys=''
+            v2_teacher,v2_teacher_call=self._candidate(
+                'v2_teacher',sample,sample.question,self.teacher_system+extra_sys,50,index,False,[v2_image]
+            )
+            v2_cands=[v2_teacher]; v2_calls=[v2_teacher_call]
+            for number in range(1,5):
+                c2,call2=self._candidate(
+                    f'v2_student_{number}',sample,sample.question,self.student_system+extra_sys,50+number,index,True,[v2_image]
+                )
+                v2_cands.append(c2); v2_calls.append(call2)
+            full=[*nomem,*v2_cands]
+            full_calls=[*nomem_calls,*verification_calls,*v2_calls]
+            full_selection=self._select_pool10(full,sample.dataset)
+            pool10_meta={
+                'mode':self.fusion,
+                'view2_image_hash':v2_image_hash,
+                'enhanced_image_used':v2_image!=sample.image_paths[0],
+                'rules_conditioned':bool(rule_text),
+                'switched':full_selection.positive.answer!=nomem_selection.positive.answer,
+                'nomem_answer':nomem_selection.positive.answer,
+                'pool10_answer':full_selection.positive.answer,
+                'pool10_support':len(full_selection.positive_roles),
+            }
         elif self.adjudicate!='none':
             if self.adjudicate in ('contrastive_swap','rule_gated_swap'):
                 rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
@@ -609,7 +728,7 @@ class RuleMemoryRunner(DirectRunner):
                     candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
-        if self.adjudicate=='contrastive_swap_nomem':
+        if self.adjudicate=='contrastive_swap_nomem' or self.fusion=='pool10_sc':
             written,summary_calls,errors,write_gated=[],[],[],False
         else:
             written,summary_calls,errors,write_gated=self._new_rules(
@@ -629,6 +748,8 @@ class RuleMemoryRunner(DirectRunner):
                 rule_meta['rejected_full_meta']=rejected_full_meta
         if self.adjudicate!='none':
             rule_meta['adjudication']=adjudication_meta
+        if self.fusion!='none':
+            rule_meta['pool10']=pool10_meta
         if self.min_positive_support>1:
             rule_meta['write_gated_low_consensus']=write_gated
             rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)
