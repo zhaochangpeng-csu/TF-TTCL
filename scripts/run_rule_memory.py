@@ -28,7 +28,7 @@ def main():
     p.add_argument('--rewrite-mode',choices=['baseline','none','text','image','both'],default='baseline')
     p.add_argument('--open-partition',choices=['top_half','cosine_0_5'],default='top_half')
     p.add_argument('--disable-threshold',action='store_true');p.add_argument('--disable-verifier',action='store_true')
-    p.add_argument('--rule-style',choices=['v1','contrastive_v2'],default='v1')
+    p.add_argument('--rule-style',choices=['v1','contrastive_v2','visual_checklist_v3'],default='v1')
     p.add_argument('--max-injected-per-kind',type=int,default=None)
     p.add_argument('--verifier-style',choices=['v1','method_transfer_v2'],default='v1')
     p.add_argument('--evidence-injection',choices=['full','text_only','bounded_image'],default='full')
@@ -36,7 +36,8 @@ def main():
     p.add_argument('--inject-gate',choices=['always','disagreement'],default='always')
     p.add_argument('--accept-gate',choices=['always','monotonic'],default='always')
     p.add_argument('--adjudicate',choices=['none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap'],default='none')
-    p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_visual_only','pool10_sc'],default='none')
+    p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule'],default='none')
+    p.add_argument('--write-scope',choices=['all','hard_only'],default='all')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -65,5 +66,6 @@ def main():
                      rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind,
                      verifier_style=a.verifier_style,evidence_injection=a.evidence_injection,
                      min_positive_support=a.min_positive_support,inject_gate=a.inject_gate,
-                     accept_gate=a.accept_gate,adjudicate=a.adjudicate,fusion=a.fusion).run()
+                     accept_gate=a.accept_gate,adjudicate=a.adjudicate,fusion=a.fusion,
+                     write_scope=a.write_scope).run()
 if __name__=='__main__':main()

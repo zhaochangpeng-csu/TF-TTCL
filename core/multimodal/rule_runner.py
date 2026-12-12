@@ -30,7 +30,8 @@ EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
 ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
-FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc')
+FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule')
+WRITE_SCOPES=('all','hard_only')
 VISUAL_GROUNDING_CLOSED=(
     'Before answering, carefully inspect the image and explicitly list the exact visible numbers, labels, '
     'axes, text, or geometric relationships directly from the image; then solve step by step and double-check '
@@ -78,7 +79,24 @@ RULE_SYSTEM_NEG_V2=(
     'OCR words, single-item map corners, specific answer choices, dataset labels, or the original question. '
     'Do not use question marks. Return JSON only.'
 )
-RULE_STYLES=('v1','contrastive_v2')
+RULE_SYSTEM_POS_V3=(
+    'Compare the preferred positive reasoning against any competing erroneous reasoning from a hard visual problem. '
+    'Distill ONE concrete, step-by-step visual verification checklist that transfers to similar diagrams, maps, '
+    'charts, or scientific/mathematical figures. Focus on WHAT visual features to inspect explicitly '
+    '(e.g., counts, scales, axes, orientations, distances, labels, geometric relations) and HOW to verify them '
+    'before answering. Do not mention problem-specific vertex letters, specific numbers, specific OCR words, '
+    'specific answer choices, dataset labels, or the original question. Do not use question marks. Return JSON only.'
+)
+RULE_SYSTEM_NEG_V3=(
+    'Compare the preferred positive reasoning with the erroneous minority reasoning on a hard visual problem. '
+    'Identify ONE concrete visual misreading, spatial or counting mistake, or reasoning pitfall that caused '
+    'the minority to fail and must be explicitly AVOIDED on similar diagrams or figures. '
+    'Give a general visual task condition and an explicit pitfall-avoidance check. '
+    'Never summarize a true positive fact as a negative rule. Do not mention problem-specific vertex letters, '
+    'specific numbers, specific OCR words, specific answer choices, dataset labels, or the original question. '
+    'Do not use question marks. Return JSON only.'
+)
+RULE_STYLES=('v1','contrastive_v2','visual_checklist_v3')
 RULE_SCHEMA={'type':'object','properties':{'condition':{'type':'string'},'rule':{'type':'string'}},
              'required':['condition','rule'],'additionalProperties':False}
 
@@ -99,7 +117,7 @@ class RuleMemoryRunner(DirectRunner):
                  verifier_style: str = 'v1', evidence_injection: str = 'full',
                  min_positive_support: int = 1, inject_gate: str = 'always',
                  accept_gate: str = 'always', adjudicate: str = 'none',
-                 fusion: str = 'none', **kwargs):
+                 fusion: str = 'none', write_scope: str = 'all', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -111,16 +129,19 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('Invalid evidence injection mode: '+str(evidence_injection))
         if rule_store == 'text' and evidence_injection != 'full':
             raise ValueError('evidence_injection applies only to evidence rule store')
-        if not isinstance(min_positive_support, int) or not 1 <= min_positive_support <= 5:
-            raise ValueError('min_positive_support must be an integer in [1, 5]')
+        if fusion not in FUSION_MODES:
+            raise ValueError('Invalid fusion mode: '+str(fusion))
+        if write_scope not in WRITE_SCOPES:
+            raise ValueError('Invalid write scope: '+str(write_scope))
+        max_support = 10 if fusion != 'none' else 5
+        if not isinstance(min_positive_support, int) or not 1 <= min_positive_support <= max_support:
+            raise ValueError(f'min_positive_support must be an integer in [1, {max_support}]')
         if inject_gate not in INJECT_GATES:
             raise ValueError('Invalid inject gate: '+str(inject_gate))
         if accept_gate not in ACCEPT_GATES:
             raise ValueError('Invalid accept gate: '+str(accept_gate))
         if adjudicate not in ADJUDICATE_MODES:
             raise ValueError('Invalid adjudicate mode: '+str(adjudicate))
-        if fusion not in FUSION_MODES:
-            raise ValueError('Invalid fusion mode: '+str(fusion))
         if adjudicate != 'none' and fusion != 'none':
             raise ValueError('adjudicate and fusion cannot both be enabled')
         if (adjudicate != 'none' or fusion != 'none') and rule_store == 'evidence' and evidence_injection != 'text_only':
@@ -165,6 +186,8 @@ class RuleMemoryRunner(DirectRunner):
             identity['adjudicate']=adjudicate
         if fusion != 'none':
             identity['fusion']=fusion
+        if write_scope != 'all':
+            identity['write_scope']=write_scope
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -175,7 +198,10 @@ class RuleMemoryRunner(DirectRunner):
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
         self.min_positive_support=min_positive_support; self.inject_gate=inject_gate
         self.accept_gate=accept_gate; self.adjudicate=adjudicate; self.fusion=fusion
-        if fusion != 'none':
+        self.write_scope=write_scope
+        if fusion == 'pool10_hard_rule' or write_scope != 'all' or rule_style == 'visual_checklist_v3':
+            version='condition-rule-v8-hard-continual'
+        elif fusion != 'none':
             version='condition-rule-v7-multiview-pool10'
         elif adjudicate != 'none':
             version='condition-rule-v6-contrastive-adjudication'
@@ -197,6 +223,7 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
                             'rule_min_positive_support':min_positive_support,'rule_inject_gate':inject_gate,
                             'rule_accept_gate':accept_gate,'rule_adjudicate':adjudicate,'rule_fusion':fusion,
+                            'rule_write_scope':write_scope,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -261,24 +288,32 @@ class RuleMemoryRunner(DirectRunner):
                 else:
                     fragment+=f' Historical example: image {len(images)+1}; candidate trajectory: {rule.trajectory}'
             return fragment
-        if style=='contrastive_v2':
+        if style in ('contrastive_v2','visual_checklist_v3'):
             pos=[r for r in rules if r.kind=='positive']
             neg=[r for r in rules if r.kind=='negative']
             pos_lines=[render(r) for r in pos]
             neg_lines=[render(r) for r in neg]
-            header=('Historical guidance (verify against the current image before applying; Image 1 is the current question image):'
-                    if images else
-                    'Historical guidance (verify against the current image before applying):')
+            if style=='visual_checklist_v3':
+                header='Verified visual-reasoning checklist from prior hard cases (check every item directly on the current image):'
+                pos_hdr='[VISUAL VERIFICATION CHECKLIST]'
+                neg_hdr='[KNOWN VISUAL/REASONING PITFALLS TO AVOID]'
+                footer='Base your final answer strictly on the current question and current image.'
+            else:
+                header=('Historical guidance (verify against the current image before applying; Image 1 is the current question image):'
+                        if images else
+                        'Historical guidance (verify against the current image before applying):')
+                pos_hdr='[POSITIVE STRATEGIES - Apply if relevant]'
+                neg_hdr='[NEGATIVE PITFALLS - Mistakes to AVOID]'
+                footer=('Answer using the current question and image 1; historical examples may be fallible.'
+                        if images else
+                        'Answer using the current question and current image; historical guidance may be fallible.')
             text=[header]
             if pos_lines:
-                text.append('[POSITIVE STRATEGIES - Apply if relevant]')
+                text.append(pos_hdr)
                 text.extend(pos_lines)
             if neg_lines:
-                text.append('[NEGATIVE PITFALLS - Mistakes to AVOID]')
+                text.append(neg_hdr)
                 text.extend(neg_lines)
-            footer=('Answer using the current question and image 1; historical examples may be fallible.'
-                    if images else
-                    'Answer using the current question and current image; historical guidance may be fallible.')
             text.append(footer)
             return '\n'.join(text),images
         text=['Historical rules may be helpful; judge relevance. Image 1 is the current question image.']
@@ -544,7 +579,23 @@ class RuleMemoryRunner(DirectRunner):
         if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
         rules=[]; summaries=[]; errors=[]
         for ordinal,(kind,candidate) in enumerate(candidates):
-            if self.rule_style=='contrastive_v2':
+            if self.rule_style=='visual_checklist_v3':
+                if kind=='positive':
+                    sys_prompt=RULE_SYSTEM_POS_V3
+                    neg_ctx=('\nCompeting erroneous reasoning (for contrast): '+selection.negative.response.content) if selection.negative is not None else ''
+                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nRule kind: positive (visual verification checklist)'
+                          +'\nPreferred positive candidate full reasoning: '+candidate.response.content
+                          +neg_ctx)
+                else:
+                    sys_prompt=RULE_SYSTEM_NEG_V3
+                    flaw_hint=('\nVerified error identified in negative candidate: '+adjudication_flaw) if adjudication_flaw else ''
+                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nRule kind: negative (visual/reasoning pitfall to avoid)'
+                          +'\nPreferred positive reasoning (for contrast): '+selection.positive.response.content
+                          +'\nErroneous minority reasoning (identify the mistake to avoid): '+candidate.response.content
+                          +flaw_hint)
+            elif self.rule_style=='contrastive_v2':
                 if kind=='positive':
                     sys_prompt=RULE_SYSTEM_POS_V2
                     user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
@@ -645,7 +696,16 @@ class RuleMemoryRunner(DirectRunner):
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
         elif self.fusion!='none':
-            if self.fusion=='pool10_visual_rule':
+            if self.fusion=='pool10_hard_rule':
+                rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
+                if sample.dataset in OPEN_DATASETS:
+                    v2_image,v2_image_hash=self._enhanced_image_view(sample,index)
+                    extra_sys=('\n'+VISUAL_GROUNDING_OPEN) + (('\n'+rule_text) if rule_text else '')
+                else:
+                    from .rule_memory import image_sha
+                    v2_image,v2_image_hash=sample.image_paths[0],image_sha(sample.image_paths[0])
+                    extra_sys=('\n'+rule_text) if rule_text else ''
+            elif self.fusion=='pool10_visual_rule':
                 rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
                 v2_image,v2_image_hash=self._enhanced_image_view(sample,index)
                 v2_hint=VISUAL_GROUNDING_OPEN if sample.dataset in OPEN_DATASETS else VISUAL_GROUNDING_CLOSED
@@ -733,8 +793,12 @@ class RuleMemoryRunner(DirectRunner):
                     candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
+        write_gated_easy=False
         if self.adjudicate=='contrastive_swap_nomem' or self.fusion in ('pool10_sc','pool10_visual_only'):
             written,summary_calls,errors,write_gated=[],[],[],False
+        elif self.write_scope=='hard_only' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem):
+            written,summary_calls,errors,write_gated=[],[],[],False
+            write_gated_easy=True
         else:
             written,summary_calls,errors,write_gated=self._new_rules(
                 sample,index,full_selection,full_calls,
@@ -755,6 +819,8 @@ class RuleMemoryRunner(DirectRunner):
             rule_meta['adjudication']=adjudication_meta
         if self.fusion!='none':
             rule_meta['pool10']=pool10_meta
+        if self.write_scope!='all':
+            rule_meta['write_gated_easy']=write_gated_easy
         if self.min_positive_support>1:
             rule_meta['write_gated_low_consensus']=write_gated
             rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)

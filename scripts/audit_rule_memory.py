@@ -29,7 +29,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
                'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,
-               'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,
+               'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,'write_gated_easy':0,
                'adjudication_runs':0,'adjudication_switched':0,'adjudication_confirmed':0,'adjudication_disagreed':0,
                'pool10_runs':0,'pool10_switched':0,'pool10_enhanced_image':0,
                'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
@@ -37,6 +37,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     accept_gate=m.get('rule_accept_gate','always')
     adjudicate=m.get('rule_adjudicate','none')
     fusion=m.get('rule_fusion','none')
+    write_scope=m.get('rule_write_scope','all')
     min_support=m.get('rule_min_positive_support',1)
     open_dataset=m['dataset'] in ('textvqa','docvqa')
     for i,row in enumerate(rows):
@@ -95,6 +96,15 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             nm_key=(nm_sup,-int(nm.get('reason')=='tied_cluster_min_ppl'),-float(nm['positive_ppl']))
             if full_key>nm_key: raise ValueError('Monotonic fallback rejected a strict confidence gain')
             summaries['accept_gated_fallback']+=1
+        if row['rule_memory'].get('write_gated_easy'):
+            if write_scope!='hard_only' or row['written_rules']: raise ValueError('Invalid hard_only write gate state')
+            nm=row['arms']['select_no_memory']
+            if open_dataset:
+                cand_texts={' '.join(c['response']['content'].strip().lower().split()) for c in nm.get('calls',[]) if 'role' in c}
+                if len(cand_texts)!=1: raise ValueError('Hard-only easy write gate triggered without unanimity')
+            else:
+                if nm.get('reason')!='all_same_positive_rule': raise ValueError('Hard-only easy write gate triggered without unanimity')
+            summaries['write_gated_easy']+=1
         if row['rule_memory'].get('write_gated_low_consensus'):
             if min_support<=1 or row['written_rules']: raise ValueError('Invalid consensus write gate state')
             fl=row['arms']['tf_ttcl_mm_direct']

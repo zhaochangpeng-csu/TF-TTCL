@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Evaluate Direction A continual stream (N=100) for one dataset:
+# Slot 0: v8_hard_rule on domain-recurrent evaluation
+# Slot 1: v8_hard_rule on evaluation_shuffled (order-control on exact same 100 items!)
+# Slot 2: sc10 (compute-matched memoryless Adaptive SC@10)
+# Slot 3: acg_lite (v5 prior rule-memory baseline)
+set -euo pipefail
+runroot="${MM_TTCL_RUN_ROOT:?}"
+calroot="${MM_TTCL_V8_CALIBRATION_ROOT:?}"
+dataset="${MM_TTCL_DATASET:?}"
+splits="${MM_TTCL_SPLITS_ROOT:?}"
+port_base="${MM_TTCL_PORT_BASE:-20330}"
+
+project="$runroot/project"
+out="$runroot/results"
+old=/data/cp-experiments/tf-ttcl-hygon-20261124
+assets=/data/cp-experiments/mm-ttcl-assets-20261210
+deps=/data/cp-experiments/mm-ttcl-mathvista-20261210/deps
+mkdir -p "$out" "$out/thresholds"
+cd "$project"
+
+export MM_TTCL_SOURCE_ID="base-v8-continual-eval100-${dataset}"
+export MM_TTCL_CONTEXT_LIMIT=32768
+export MM_TTCL_CANDIDATE_MAX_TOKENS=1024
+export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
+export PYTHONPATH="$assets/Qwen3-VL-Embedding-repo:$assets/qwen-vl-utils-client:$deps:$project"
+
+[[ "$(cat "$calroot/results/exit-code")" == 0 ]]
+for tag in "${dataset}_v8_hard_rule" "${dataset}_acg_lite"; do
+  [[ -s "$calroot/results/thresholds/${tag}.json" ]] || { echo "missing frozen threshold: $tag"; exit 2; }
+  cp "$calroot/results/thresholds/${tag}.json" "$out/thresholds/${tag}.json"
+done
+sha256sum "$out"/thresholds/*.json > "$out/thresholds-sha256.txt"
+sha256sum -c "$assets/model-sha256.txt" > "$out/rule-model-sha-check.log"
+python -m unittest discover -s tests -q > "$out/unit-tests.log" 2>&1
+
+hy-smi > "$out/hcu-before.txt"
+for device in 0 1 2 3 4 5 6 7; do
+  used=$(hy-smi -d "$device" --showmemuse | sed -n 's/.*memory use (%): //p')
+  [[ "$used" == 0 ]] || { echo "HCU $device not idle: $used%"; exit 2; }
+done
+
+python - "$port_base" <<'PY'
+import socket, sys
+base = int(sys.argv[1])
+for port in range(base, base + 4):
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', port))
+PY
+
+sampler_pid=''
+stop_sampler() {
+  if [[ -n "$sampler_pid" ]]; then
+    kill "$sampler_pid" 2>/dev/null || true
+    wait "$sampler_pid" 2>/dev/null || true
+  fi
+}
+trap stop_sampler EXIT
+
+(
+  while true; do
+    ts=$(date -Is)
+    line="$ts"
+    for d in 0 1 2 3 4 5 6 7; do
+      u=$(hy-smi -d "$d" --showmemuse 2>/dev/null | sed -n 's/.*memory use (%): //p' | head -n1)
+      line="$line hcu${d}=${u:-NA}%"
+    done
+    echo "$line" >> "$out/hcu-samples.log"
+    sleep 10
+  done
+) &
+sampler_pid=$!
+
+worker() (
+  set -euo pipefail
+  name="$1"; split_sub="$2"; mode="$3"; device="$4"; port="$5"
+  dir="$out/$name"
+  mkdir -p "$dir"
+  service_pid=''
+  cleanup() {
+    if [[ -n "$service_pid" ]]; then
+      kill -- "-$service_pid" 2>/dev/null || true
+      wait "$service_pid" 2>/dev/null || true
+    fi
+    hy-smi -d "$device" --showmemuse > "$dir/vlm-hcu-after.txt" 2>&1 || true
+    hy-smi -d "$((device+4))" --showmemuse > "$dir/embedding-hcu-after.txt" 2>&1 || true
+  }
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  setsid env HIP_VISIBLE_DEVICES="$device" VLLM_USE_FLASHINFER_SAMPLER=0 vllm serve "$old/modelscope_test" \
+    --served-model-name Qwen/Qwen2.5-VL-7B-Instruct --host 127.0.0.1 --port "$port" --trust-remote-code \
+    --gpu-memory-utilization 0.75 --max-model-len 32768 > "$dir/vllm.log" 2>&1 &
+  service_pid=$!
+  ready=0
+  for _ in $(seq 1 600); do
+    kill -0 "$service_pid" 2>/dev/null || { echo 'vLLM exited'; exit 3; }
+    if curl --silent --max-time 2 --fail "http://127.0.0.1:$port/health" >/dev/null; then ready=1; break; fi
+    sleep 2
+  done
+  [[ "$ready" == 1 ]] || { echo 'vLLM readiness timeout'; exit 4; }
+
+  mode_args=()
+  if [[ "$mode" == v8_hard_rule ]]; then
+    mode_args+=(
+      --phase evaluation --threshold-file "$out/thresholds/${dataset}_v8_hard_rule.json"
+      --rule-style visual_checklist_v3 --max-injected-per-kind 1
+      --verifier-style method_transfer_v2 --evidence-injection text_only
+      --min-positive-support 6 --inject-gate disagreement --accept-gate always
+      --fusion pool10_hard_rule --write-scope hard_only
+    )
+  elif [[ "$mode" == sc10 ]]; then
+    mode_args+=(
+      --phase smoke --disable-threshold --disable-verifier
+      --rule-style visual_checklist_v3 --max-injected-per-kind 1
+      --verifier-style method_transfer_v2 --evidence-injection text_only
+      --min-positive-support 6 --inject-gate disagreement --accept-gate always
+      --fusion pool10_sc --write-scope hard_only
+    )
+  else
+    mode_args+=(
+      --phase evaluation --threshold-file "$out/thresholds/${dataset}_acg_lite.json"
+      --rule-style contrastive_v2 --max-injected-per-kind 1
+      --verifier-style method_transfer_v2 --evidence-injection text_only
+      --min-positive-support 3 --inject-gate disagreement --accept-gate monotonic
+      --fusion none --write-scope all
+    )
+  fi
+
+  env HIP_VISIBLE_DEVICES="$((device+4))" python scripts/run_rule_memory.py \
+    --inference "$splits/$split_sub/inference.jsonl" --images "$splits/$split_sub/images" --output "$dir/run" --dataset "$dataset" \
+    --embedding "$old/embedding" --rule-model "$assets/Qwen3-VL-Embedding-2B" \
+    --official-code "$assets/Qwen3-VL-Embedding-repo" --vlm-model "$old/modelscope_test" \
+    --url "http://127.0.0.1:$port/v1" --count 100 --store evidence --query image_text \
+    --rewrite-mode none --open-partition top_half \
+    "${mode_args[@]}"
+
+  cleanup
+  service_pid=''
+  python scripts/audit_rule_memory.py "$dir/run" --count 100 > "$dir/audit.json"
+)
+
+pids=(); names=()
+specs=(
+  "${dataset}_v8_hard_recurrent:evaluation:v8_hard_rule"
+  "${dataset}_v8_hard_shuffled:evaluation_shuffled:v8_hard_rule"
+  "${dataset}_sc10:evaluation:sc10"
+  "${dataset}_acg_lite:evaluation:acg_lite"
+)
+for i in "${!specs[@]}"; do
+  IFS=':' read -r name split_sub mode <<< "${specs[$i]}"
+  mkdir -p "$out/$name"
+  (set +e; echo "START=$(date -Is)"; worker "$name" "$split_sub" "$mode" "$i" "$((port_base+i))"; rc=$?; echo "END=$(date -Is)"; echo "EXIT_CODE=$rc"; echo "$rc" > "$out/$name/exit-code"; exit "$rc") > "$out/$name/worker.log" 2>&1 &
+  pids+=("$!"); names+=("$name")
+done
+
+status=0
+for i in "${!pids[@]}"; do
+  if wait "${pids[$i]}"; then echo "${names[$i]} passed"; else echo "${names[$i]} failed"; status=1; fi
+done
+
+stop_sampler
+sampler_pid=''
+hy-smi > "$out/hcu-after.txt" 2>&1 || true
+echo "$status" > "$out/exit-code"
+exit "$status"
