@@ -207,15 +207,15 @@ class DirectRunner:
             raise ValueError("Need nonempty ordered samples with unique IDs")
         if len({sample.dataset for sample in samples}) != 1:
             raise ValueError("Mixed datasets are not allowed")
-        if rewrite_mode not in ('baseline', 'text', 'image', 'both'):
+        if rewrite_mode not in ('baseline', 'none', 'text', 'image', 'both'):
             raise ValueError('Invalid rewrite mode')
-        if rewrite_mode != 'baseline' and any(len(sample.image_paths) != 1 for sample in samples):
+        if rewrite_mode not in ('baseline', 'none') and any(len(sample.image_paths) != 1 for sample in samples):
             raise ValueError('Rewrite modes require exactly one original image')
         if open_partition not in ('top_half', 'cosine_0_5'):
             raise ValueError('Invalid open partition mode')
         self.open_partition = open_partition
         self.rewrite_mode = rewrite_mode
-        if rewrite_mode != 'baseline':
+        if rewrite_mode not in ('baseline', 'none'):
             import PIL
             pillow_version = PIL.__version__
         else:

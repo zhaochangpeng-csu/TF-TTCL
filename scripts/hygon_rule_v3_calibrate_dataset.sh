@@ -8,6 +8,8 @@ port_base="${MM_TTCL_PORT_BASE:-19900}"
 rewrite_mode="${MM_TTCL_REWRITE_MODE:-baseline}"
 open_partition="${MM_TTCL_OPEN_PARTITION:-top_half}"
 evidence_inj="${MM_TTCL_EVIDENCE_INJECTION:-text_only}"
+min_support="${MM_TTCL_MIN_POSITIVE_SUPPORT:-1}"
+inject_gate="${MM_TTCL_INJECT_GATE:-always}"
 count="${MM_TTCL_COUNT:-50}"
 
 project="$runroot/project"
@@ -120,7 +122,8 @@ worker() (
   done
   [[ "$ready" == 1 ]] || { echo 'vLLM readiness timeout'; exit 4; }
 
-  extra=(--verifier-style method_transfer_v2 --rule-style contrastive_v2 --max-injected-per-kind 1)
+  extra=(--verifier-style method_transfer_v2 --rule-style contrastive_v2 --max-injected-per-kind 1
+         --min-positive-support "$min_support" --inject-gate "$inject_gate")
   if [[ "$store" == evidence ]]; then
     extra+=(--evidence-injection "$evidence_inj")
   fi

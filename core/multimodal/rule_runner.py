@@ -27,6 +27,7 @@ VERIFIER_SYSTEM_V2=(
 )
 VERIFIER_STYLES=('v1','method_transfer_v2')
 EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
+INJECT_GATES=('always','disagreement')
 VERIFIER_SCHEMA={'type':'object','properties':{'applicable':{'type':'boolean'},'reason':{'type':'string'}},
                  'required':['applicable','reason'],'additionalProperties':False}
 RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate reasoning. '
@@ -65,7 +66,8 @@ class RuleMemoryRunner(DirectRunner):
                  phase: str, threshold: FrozenThreshold, threshold_sha256: str,
                  context_fits, use_threshold: bool = True, use_verifier: bool = True,
                  rule_style: str = 'v1', max_injected_per_kind: int | None = None,
-                 verifier_style: str = 'v1', evidence_injection: str = 'full', **kwargs):
+                 verifier_style: str = 'v1', evidence_injection: str = 'full',
+                 min_positive_support: int = 1, inject_gate: str = 'always', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -77,6 +79,10 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('Invalid evidence injection mode: '+str(evidence_injection))
         if rule_store == 'text' and evidence_injection != 'full':
             raise ValueError('evidence_injection applies only to evidence rule store')
+        if not isinstance(min_positive_support, int) or not 1 <= min_positive_support <= 5:
+            raise ValueError('min_positive_support must be an integer in [1, 5]')
+        if inject_gate not in INJECT_GATES:
+            raise ValueError('Invalid inject gate: '+str(inject_gate))
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -108,6 +114,9 @@ class RuleMemoryRunner(DirectRunner):
         if verifier_style != 'v1' or evidence_injection != 'full':
             identity['verifier_style']=verifier_style
             identity['evidence_injection']=evidence_injection
+        if min_positive_support != 1 or inject_gate != 'always':
+            identity['min_positive_support']=str(min_positive_support)
+            identity['inject_gate']=inject_gate
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -116,7 +125,10 @@ class RuleMemoryRunner(DirectRunner):
         self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
-        if verifier_style != 'v1' or evidence_injection != 'full':
+        self.min_positive_support=min_positive_support; self.inject_gate=inject_gate
+        if min_positive_support != 1 or inject_gate != 'always':
+            version='condition-rule-v4-confidence-gated'
+        elif verifier_style != 'v1' or evidence_injection != 'full':
             version='condition-rule-v3-decoupled-evidence'
         elif rule_style=='v1' and max_injected_per_kind is None:
             version='condition-rule-v1'
@@ -128,6 +140,7 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_use_threshold':self.use_threshold,'rule_use_verifier':self.use_verifier,
                             'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
                             'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
+                            'rule_min_positive_support':min_positive_support,'rule_inject_gate':inject_gate,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -285,8 +298,24 @@ class RuleMemoryRunner(DirectRunner):
                     record['image_hash']=rule.image_hash
         return text,images,records,verification_calls
 
-    def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict]]:
-        if not selection.summarize_positive: return [],[],[]
+    @staticmethod
+    def _positive_support(selection, dataset: str) -> int:
+        if dataset in OPEN_DATASETS:
+            if selection.similarity_ranking:
+                return 1 + sum(1 for _, score in selection.similarity_ranking if score >= 0.5)
+            return len(selection.positive_roles)
+        return len(selection.positive_roles)
+
+    @staticmethod
+    def _is_nomem_confident(selection, dataset: str) -> bool:
+        if dataset in OPEN_DATASETS:
+            return bool(selection.similarity_ranking) and all(score >= 0.5 for _, score in selection.similarity_ranking)
+        return selection.reason == 'all_same_positive_rule'
+
+    def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict],bool]:
+        if not selection.summarize_positive: return [],[],[],False
+        if self._positive_support(selection, sample.dataset) < self.min_positive_support:
+            return [],[],[],True
         candidates=[('positive',selection.positive)]
         if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
         rules=[]; summaries=[]; errors=[]
@@ -341,7 +370,7 @@ class RuleMemoryRunner(DirectRunner):
                 rules.append(rule)
             except (KeyError,ValueError,TypeError,IndexError) as exc:
                 errors.append({'kind':kind,'source_role':candidate.role,'error':type(exc).__name__+': '+str(exc)})
-        return rules,summaries,errors
+        return rules,summaries,errors,False
 
     def _sample(self, sample: MultimodalSample, index: int) -> dict[str, Any]:
         sample.validate_images()
@@ -352,12 +381,20 @@ class RuleMemoryRunner(DirectRunner):
             vote.append(candidate);vote_calls.append(call)
         vote_selection=self._select(vote,sample.dataset)
         prefix,clause=split_question_clause(sample.question);rewrites=[]
-        if self.rewrite_mode=='baseline':
+        if self.rewrite_mode=='none':
+            variants=[sample.question]*4; rewrite_calls=[]; student_images=[sample.image_paths[0]]*4
+            nomem=vote; nomem_calls=list(vote_calls); nomem_selection=vote_selection
+        elif self.rewrite_mode=='baseline':
             tutor_input=(clause+'\n\nPlease generate at least 6 different variations of the above question.' if sample.dataset in OPEN_DATASETS else clause)
             tutor=self._call(self.tutor_system,tutor_input,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=self.tutor_max_tokens,seed=self.seed+100*index+1))
             parser=parse_open_variants if sample.dataset in OPEN_DATASETS else parse_variants
             variants=[prefix+item for item in parser(tutor['response']['content'],clause)]
             rewrite_calls=[tutor]; student_images=[sample.image_paths[0]]*4
+            nomem=[teacher];nomem_calls=[teacher_call,*rewrite_calls]
+            for number,variant in enumerate(variants,1):
+                candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
+                nomem.append(candidate);nomem_calls.append(call)
+            nomem_selection=self._select(nomem,sample.dataset)
         else:
             rw=Rewriter(self._call,self.output/'rewritten_images',self.seed)
             rewrites=[rw.rewrite(sample.question,sample.image_paths[0],self.rewrite_mode,index,n,sample.choices) for n in range(1,5)]
@@ -368,30 +405,49 @@ class RuleMemoryRunner(DirectRunner):
                     if attempt['tutor']: rewrite_calls.append(attempt['tutor'])
                     for key in ('text_validation','image_validation'):
                         if attempt[key] and attempt[key]['call']: rewrite_calls.append(attempt[key]['call'])
-        nomem=[teacher];nomem_calls=[teacher_call,*rewrite_calls]
-        for number,variant in enumerate(variants,1):
-            candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
-            nomem.append(candidate);nomem_calls.append(call)
-        nomem_selection=self._select(nomem,sample.dataset)
+            nomem=[teacher];nomem_calls=[teacher_call,*rewrite_calls]
+            for number,variant in enumerate(variants,1):
+                candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
+                nomem.append(candidate);nomem_calls.append(call)
+            nomem_selection=self._select(nomem,sample.dataset)
         current_inputs=[(sample.image_paths[0],format_question(sample.question,sample.choices,sample.metadata))]+[(path,format_question(variant,sample.choices,sample.metadata)) for path,variant in zip(student_images,variants)]
-        rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
-        if rule_text:
-            full_teacher,full_teacher_call=self._candidate('teacher',sample,sample.question,self.teacher_system+'\n'+rule_text,0,index,False,[sample.image_paths[0],*history])
-        else: full_teacher,full_teacher_call=teacher,teacher_call
-        full=[full_teacher];full_calls=[full_teacher_call,*rewrite_calls,*verification_calls]
-        for number,variant in enumerate(variants,1):
-            system=self.student_system+('\n'+rule_text if rule_text else '')
-            candidate,call=self._candidate(f'student_{number}',sample,variant,system,number+1,index,True,[student_images[number-1],*history])
-            full.append(candidate);full_calls.append(call)
-        full_selection=self._select(full,sample.dataset)
-        written,summary_calls,errors=self._new_rules(sample,index,full_selection,full_calls);full_calls.extend(summary_calls)
+        injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset))
+        if injection_gated:
+            rule_text,history,records,verification_calls='',[],[],[]
+            full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
+        else:
+            rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
+            if rule_text:
+                full_teacher,full_teacher_call=self._candidate('teacher',sample,sample.question,self.teacher_system+'\n'+rule_text,0,index,False,[sample.image_paths[0],*history])
+                full=[full_teacher];full_calls=[full_teacher_call,*rewrite_calls,*verification_calls]
+                for number,variant in enumerate(variants,1):
+                    system=self.student_system+'\n'+rule_text
+                    candidate,call=self._candidate(f'student_{number}',sample,variant,system,number+1,index,True,[student_images[number-1],*history])
+                    full.append(candidate);full_calls.append(call)
+                full_selection=self._select(full,sample.dataset)
+            elif self.rewrite_mode=='none':
+                full=list(nomem); full_calls=[*nomem_calls,*verification_calls]; full_selection=nomem_selection
+            else:
+                full_teacher,full_teacher_call=teacher,teacher_call
+                full=[full_teacher];full_calls=[full_teacher_call,*rewrite_calls,*verification_calls]
+                for number,variant in enumerate(variants,1):
+                    candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
+                    full.append(candidate);full_calls.append(call)
+                full_selection=self._select(full,sample.dataset)
+        written,summary_calls,errors,write_gated=self._new_rules(sample,index,full_selection,full_calls);full_calls.extend(summary_calls)
         greedy_answer='' if teacher.answer.startswith('__unparsed_') else teacher.answer
+        rule_meta={'store':self.rule_store_mode,'query_mode':self.query_mode,
+                   'phase':self.phase,'records':records,'injected_evidence_hashes':[r['image_hash'] for r in records if r['injected'] and 'image_hash' in r],
+                   'errors':errors}
+        if self.inject_gate!='always':
+            rule_meta['injection_gated_confident']=injection_gated
+        if self.min_positive_support>1:
+            rule_meta['write_gated_low_consensus']=write_gated
+            rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)
         return {'sample_index':index,'sample_id':sample.sample_id,'dataset':sample.dataset,
                 'image_hashes':teacher_call['image_hashes'],'original_question':sample.question,'choices':list(sample.choices),
                 'variants':variants,'rewrites':rewrites,'retrieved_rules':{'positive':[],'negative':[]},
-                'memory_size_before':len(self.rules),'rule_memory':{'store':self.rule_store_mode,'query_mode':self.query_mode,
-                'phase':self.phase,'records':records,'injected_evidence_hashes':[r['image_hash'] for r in records if r['injected'] and 'image_hash' in r],
-                'errors':errors},
+                'memory_size_before':len(self.rules),'rule_memory':rule_meta,
                 'arms':{'greedy':{'answer':greedy_answer,'final_answer':(teacher.response.content if sample.dataset in OPEN_DATASETS else boxed_final_answer(teacher.response.content) if raw_final_answer(teacher.response.content) else ''),'calls':[teacher_call],'usage':self._usage([teacher_call])},
                         'vote_no_rewrite':{**self._selection_record(vote_selection,open_task=sample.dataset in OPEN_DATASETS),'calls':vote_calls,'usage':self._usage(vote_calls)},
                         'select_no_memory':{**self._selection_record(nomem_selection,open_task=sample.dataset in OPEN_DATASETS),'calls':nomem_calls,'usage':self._usage(nomem_calls)},

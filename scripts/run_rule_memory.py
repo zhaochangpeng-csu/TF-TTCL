@@ -25,13 +25,15 @@ def main():
     p.add_argument('--store',choices=['text','evidence'],required=True);p.add_argument('--query',choices=['text','image_text'],required=True)
     p.add_argument('--phase',choices=['smoke','calibration','evaluation'],required=True)
     p.add_argument('--threshold-file',type=Path);p.add_argument('--embedding-device',choices=['cpu','cuda'],default='cuda')
-    p.add_argument('--rewrite-mode',choices=['baseline','text','image','both'],default='baseline')
+    p.add_argument('--rewrite-mode',choices=['baseline','none','text','image','both'],default='baseline')
     p.add_argument('--open-partition',choices=['top_half','cosine_0_5'],default='top_half')
     p.add_argument('--disable-threshold',action='store_true');p.add_argument('--disable-verifier',action='store_true')
     p.add_argument('--rule-style',choices=['v1','contrastive_v2'],default='v1')
     p.add_argument('--max-injected-per-kind',type=int,default=None)
     p.add_argument('--verifier-style',choices=['v1','method_transfer_v2'],default='v1')
     p.add_argument('--evidence-injection',choices=['full','text_only','bounded_image'],default='full')
+    p.add_argument('--min-positive-support',type=int,default=1)
+    p.add_argument('--inject-gate',choices=['always','disagreement'],default='always')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -58,5 +60,6 @@ def main():
                      threshold_sha256=threshold_sha,context_fits=budget,
                      use_threshold=not a.disable_threshold,use_verifier=not a.disable_verifier,
                      rule_style=a.rule_style,max_injected_per_kind=a.max_injected_per_kind,
-                     verifier_style=a.verifier_style,evidence_injection=a.evidence_injection).run()
+                     verifier_style=a.verifier_style,evidence_injection=a.evidence_injection,
+                     min_positive_support=a.min_positive_support,inject_gate=a.inject_gate).run()
 if __name__=='__main__':main()

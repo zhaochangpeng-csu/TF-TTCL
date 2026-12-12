@@ -28,14 +28,37 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     if store.verify_against_predictions(root/'predictions.jsonl')!=0 or len(events)!=count:
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
-               'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
+               'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,
+               'injection_gated_confident':0,'write_gated_low_consensus':0,
+               'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
+    inject_gate=m.get('rule_inject_gate','always')
+    min_support=m.get('rule_min_positive_support',1)
+    open_dataset=m['dataset'] in ('textvqa','docvqa')
     for i,row in enumerate(rows):
         if row['sample_index']!=i or row['sample_id']!=m['ordered_ids'][i] or row['labels_read'] is not False: raise ValueError('Incorrect prediction order')
         if set(row['arms'])!=set(ARMS): raise ValueError('Missing experimental arm')
         existing=[r for r in rules if r.sample_index<i]
         if row['memory_size_before']!=len(existing): raise ValueError('Online memory size mismatch')
         lookup={r.rule_id:r for r in existing};records=row['rule_memory']['records']
-        if {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
+        gated_confident=bool(row['rule_memory'].get('injection_gated_confident',False))
+        if gated_confident:
+            if inject_gate!='disagreement': raise ValueError('Unexpected injection_gated_confident when gate is disabled')
+            if records or row['rule_memory']['injected_evidence_hashes']: raise ValueError('Confident gated sample must not retrieve or inject rules')
+            nm=row['arms']['select_no_memory']
+            if open_dataset:
+                sims=nm.get('similarity_ranking') or []
+                if not sims or any(float(s)<0.5 for _,s in sims): raise ValueError('Open confident gate triggered below 0.5 similarity')
+            else:
+                if nm.get('reason')!='all_same_positive_rule': raise ValueError('Closed confident gate triggered without unanimity')
+            if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
+            summaries['injection_gated_confident']+=1
+        elif {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
+        if row['rule_memory'].get('write_gated_low_consensus'):
+            if min_support<=1 or row['written_rules']: raise ValueError('Invalid consensus write gate state')
+            fl=row['arms']['tf_ttcl_mm_direct']
+            actual_support=(1+sum(1 for _,s in (fl.get('similarity_ranking') or []) if float(s)>=0.5)) if open_dataset else len(fl.get('positive_roles',[]))
+            if actual_support>=min_support: raise ValueError('Write gate triggered despite sufficient support')
+            summaries['write_gated_low_consensus']+=1
         for kind in ('positive','negative'):
             sub=[x for x in records if x['kind']==kind]
             if [x['rank_in_kind'] for x in sub]!=list(range(1,len(sub)+1)): raise ValueError('Invalid rule ranking')
@@ -120,7 +143,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if m.get('require_complete_candidates') and resp.finish_reason!='stop': raise ValueError('Incomplete candidate generation')
                 if not math.isclose(strict_generation_ppl(resp),call['ppl'],rel_tol=1e-9): raise ValueError('PPL mismatch')
                 expected=list(row['image_hashes']);role=call['role']
-                if m['rewrite_mode']!='baseline' and arm in ('select_no_memory','tf_ttcl_mm_direct') and role.startswith('student_'):
+                if m['rewrite_mode'] not in ('baseline','none') and arm in ('select_no_memory','tf_ttcl_mm_direct') and role.startswith('student_'):
                     expected=[row['rewrites'][int(role.split('_')[1])-1]['image_hash']]
                 if arm=='tf_ttcl_mm_direct': expected+=evidence
                 if call['image_hashes']!=expected: raise ValueError('Candidate images do not match current input and retrieved evidence')
