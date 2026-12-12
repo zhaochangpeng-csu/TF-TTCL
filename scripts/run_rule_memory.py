@@ -38,12 +38,18 @@ def main():
     p.add_argument('--adjudicate',choices=['none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap'],default='none')
     p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule'],default='none')
     p.add_argument('--write-scope',choices=['all','hard_only','unanimous_only'],default='all')
+    p.add_argument('--vlm-name',default='Qwen/Qwen2.5-VL-7B-Instruct')
+    p.add_argument('--vlm-revision',default='cc594898137f460bfe9f0759e9844b3ce807cfb5')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
     samples=load_samples(a.inference,a.images,a.dataset,a.count)
-    source_hash=sha(a.inference);model='Qwen/Qwen2.5-VL-7B-Instruct';backend=OpenAIVLMClient(a.url,model)
-    if model not in [x.id for x in backend.client.models.list().data]: raise ValueError('Expected frozen VLM is not served')
+    source_hash=sha(a.inference);model=a.vlm_name;backend=OpenAIVLMClient(a.url,model)
+    if model not in [x.id for x in backend.client.models.list().data]: raise ValueError('Expected frozen VLM is not served: '+model)
+    vlm_rev=a.vlm_revision
+    if vlm_rev=='auto':
+        manifest_sha=a.vlm_model/'model-sha256.txt'
+        vlm_rev=sha(manifest_sha if manifest_sha.is_file() else (a.vlm_model/'config.json'))
     import torch
     sys.path.insert(0,str(a.official_code))
     from src.models.qwen3_vl_embedding import Qwen3VLEmbedder
@@ -58,7 +64,7 @@ def main():
     ids=tuple(f'{s.dataset}:{s.sample_id}' for s in samples)
     threshold=load_frozen_threshold(a.threshold_file) if a.threshold_file else FrozenThreshold(-1.0,a.query,ids,'0'*64)
     threshold_sha=sha(a.threshold_file) if a.threshold_file else ''
-    RuleMemoryRunner(backend,candidate,samples,a.output,source_hash,'cc594898137f460bfe9f0759e9844b3ce807cfb5',candidate_revision,
+    RuleMemoryRunner(backend,candidate,samples,a.output,source_hash,vlm_rev,candidate_revision,
                      rewrite_mode=a.rewrite_mode,open_partition=a.open_partition,rule_embedder=rule_embedder,
                      rule_store=a.store,query_mode=a.query,phase=a.phase,threshold=threshold,
                      threshold_sha256=threshold_sha,context_fits=budget,

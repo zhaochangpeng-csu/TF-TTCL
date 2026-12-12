@@ -1,4 +1,4 @@
-"""Conservative Qwen2.5-VL request budgeting including actual image tokens."""
+"""Conservative multimodal VLM request budgeting including actual image tokens."""
 from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
@@ -15,9 +15,27 @@ class QwenContextBudget:
         messages=[]
         if system: messages.append({'role':'system','content':[{'type':'text','text':system}]})
         messages.append({'role':'user','content':[{'type':'image','image':x} for x in images]+[{'type':'text','text':user}]})
-        inputs=self.processor.apply_chat_template(messages,add_generation_prompt=True,tokenize=True,
-                                                  return_dict=True,return_tensors='pt')
-        return int(inputs['input_ids'].shape[-1])
+        try:
+            inputs=self.processor.apply_chat_template(messages,add_generation_prompt=True,tokenize=True,
+                                                      return_dict=True,return_tensors='pt')
+            return int(inputs['input_ids'].shape[-1])
+        except Exception:
+            # Fallback for HF multimodal processors (e.g. InternVLForConditionalGeneration) expecting PIL images separately
+            from PIL import Image
+            prompt_messages=[]
+            if system: prompt_messages.append({'role':'system','content':[{'type':'text','text':system}]})
+            prompt_messages.append({'role':'user','content':[{'type':'image'} for _ in images]+[{'type':'text','text':user}]})
+            prompt=self.processor.apply_chat_template(prompt_messages,add_generation_prompt=True,tokenize=False)
+            if images:
+                pil_imgs=[Image.open(x).convert('RGB') for x in images]
+                try:
+                    inputs=self.processor(text=prompt,images=pil_imgs,return_tensors='pt')
+                    return int(inputs['input_ids'].shape[-1])
+                finally:
+                    for im in pil_imgs:
+                        im.close()
+            inputs=self.processor(text=prompt,return_tensors='pt')
+            return int(inputs['input_ids'].shape[-1])
 
     def __call__(self, system: str, user: str, images: Sequence[str], max_tokens: int) -> bool:
         if max_tokens<=0: raise ValueError('Invalid output token allowance')
