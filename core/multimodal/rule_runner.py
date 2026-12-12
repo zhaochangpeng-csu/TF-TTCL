@@ -656,7 +656,7 @@ class RuleMemoryRunner(DirectRunner):
                 v2_image,v2_image_hash=sample.image_paths[0],image_sha(sample.image_paths[0])
                 extra_sys=''
             v2_teacher,v2_teacher_call=self._candidate(
-                'v2_teacher',sample,sample.question,self.teacher_system+extra_sys,50,index,False,[v2_image]
+                'v2_teacher',sample,sample.question,self.teacher_system+extra_sys,50,index,True,[v2_image]
             )
             v2_cands=[v2_teacher]; v2_calls=[v2_teacher_call]
             for number in range(1,5):
