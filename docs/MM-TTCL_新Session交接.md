@@ -1,15 +1,21 @@
 # MM-TTCL 新 Session 交接说明
 
-整理日期：2026-12-11（北京时间）  
+整理日期：2026-12-12（北京时间）  
 用途：新 session 开始后先读本文件，再核对实时状态。详细协议、逐题记录和审计以链接报告为准。
 
 ## 1. 当前工作状态
 
 - MM-TTCL 独立工作区：/Users/zhaochangpeng/TTT/TF-TTCL-MM-TTCL，分支 MM-TTCL。
-- 基线为纯文本复现 main 的 4e9465b8c058d11b4dacdabe3227996bd8a35387。最后一个已记录提交是 1a9708451c2b4bdaf4cceebb24ca6a456bcdf5ca（Report multi-page DocVQA exploration），已推送至用户 remote zcp/MM-TTCL。
-- 上次检查时该工作区只有两个未跟踪 Finder 文件：.DS_Store、docs/.DS_Store；保留，不要加入提交。本地提交与 zcp/MM-TTCL 同步。
+- 基线为纯文本复现 main 的 4e9465b8c058d11b4dacdabe3227996bd8a35387。最新提交已推送至 `zcp/MM-TTCL`（详见 `git log -n 5`）。
+- 上次检查时该工作区未跟踪文件为 `.DS_Store`、`docs/.DS_Store`、`docs/MM-TTCL_计划.md`；保留，不要加入提交。
 - 原研究工作区 /Users/zhaochangpeng/TTT/TF-TTCL 位于 research/evimem-ttcl、ab7aa1f，有两份已修改脚本和两份未跟踪网络说明 docx。严禁覆盖、清理、提交或格式化这些内容。
-- 最新实验记录是模块 4 跨数据集误差分析（ScienceQA/TextVQA/MathVista 选择题）及单模块改进 1（`contrastive_v2` 负规则对比总结 + 去单题实体化 + Top-2 注入上限）在 ScienceQA 独立 50+50 上的配对验证（v2 相对 v1 四配置一致正向且 0 退化：`78/80/82/82% → 82/84/82/84%`，调用与输入 token 降 10–15%，但仍低于基线 88% 与 Greedy 90%），全部审计、离线评分与显存释放均已完成。实际服务器任务、显存、网络状态会变化；新 session 开始时必须重新检查，不能仅凭本说明认定当前没有任务运行。
+- **最新阶段成果（2026-12-12）**：
+  - 完成 **改进 2（`method_transfer_v2` 验证器 + `evidence(text_only)` 解耦验证注入）** 在 ScienceQA、TextVQA、MathVista 选择题全部三组 50+50 独立切分上的配对验证（ScienceQA `text_only` 双查询均优于 `bounded_image` 且省 3.1 万–4.8 万 token；TextVQA `evidence_text` 从 66.2% 提升 **+6.0 pp** 至 72.2%、规则拒绝降至 1–7 条；MathVista 选择题打破 0 注入并较纯文本库高 **+4 pp**）。
+  - 完成 **改进 3（`ACG-MM-TTCL`：非对称置信门控 + 语义验证改写／`none` 消融）** 在三组 50+50 独立切分上的完整配对验证：
+    - **ScienceQA**：四流全部跃升至 **88.0%（44/50，较 v1 +6 至 +10 pp、较 v3 +4 至 +6 pp）**，`acg_none_text` 较基线节省 **38% 调用与输入 token**；
+    - **TextVQA**：完整版 `acg_text_image_text` 达到 **86.2%（相对基线 68.2% +18.0 pp [9/0/41]、相对 Greedy 78.2% +8.0 pp [4/0/46]、相对 Vote 82.2% +4.0 pp [2/0/48]，零退化且输入 token 低于基线、较 v3 降 56%）**；轻量 `acg_none` 达 **82.2%** 且省 **61% 输入 token**；
+    - **MathVista 选择题**：`acg_none_image_text` 达 **78.0%（+2 pp vs 基线与 Greedy）** 且节省 **51% 调用、68% 输入 token、56% 延迟**。
+  - 针对变差题共性补充无超参 **置信单调接受门控（`--accept-gate monotonic`）**，并在海光生成三套全新完全独立无标签 **`heldout100` 留出集（ScienceQA/TextVQA/MathVista MC 各 100 题，共 300 题）**；TextVQA v5 校准已全部通过并冻结三阈值，**TextVQA `heldout100` 四流主表评测**（`/data/cp-experiments/mm-ttcl-v5-heldout100-textvqa-20261212`）已在容器内以 `nohup` 启动（完成后自动清理 vLLM 并释放全部 8 张 HCU）。当前因本机至 `10.211.1.28:22` 网络／VPN 超时暂停远端查看，网络恢复后即可立即评分并推进 MathVista MC 与 ScienceQA `heldout100`。
 - docs/mm_ttcl_progress.md 是按时间追加的日志。顶部“进行中”等早期状态已过时；以最末尾日期记录、对应 docs/results 报告和 Git 提交为准。
 - 进度说明用中文。每个可审阅里程碑提交后只推 zcp：git push -u zcp MM-TTCL。不要推 origin，不要强推。
 
@@ -73,6 +79,8 @@ MM-TTCL 代码含直接移植运行器、闭题选择、答案抽取、真实 PP
 | MathVista 选择题 Tutor 改写50题 | 20题三流 smoke 全通过；50题配对：`text (seed=1)` 37/50、`image` 42/50、`both` 38/50（对比直接移植 40/50，Greedy 均 36/50）；`text (seed=0)` 第 4 题贪心复读达 1024 上限中止未评分。 | 仅2–5选项且已接触 testmini；`text` 为 `seed=1` 非同种子重跑（`vote_no_rewrite` 为 36/50 vs `seed=0` 38/50）；回退率 34.0%／51.5%／46.0%；样本量小不显著，仅供探索。见 docs/results/mm_ttcl_mathvista_mc_rewrite_dev50.md |
 | 规则库 MathVista 选择题独立50题 | 20题 smoke、50题校准冻结四阈值、7流50题评测均 0 截断通过；Greedy 38/50、原题投票 40/50、直接移植 38/50；四规则配置与去验证均为 39/50，去阈值 38/50。 | 评测期注入极稀疏（`evidence` 两流 0 注入，`text` 两流仅 2/1 条注入）；仅2–5选项且已接触 testmini，小样本不显著，仅供探索。见 docs/results/mm_ttcl_rule_mathvista_mc_dev50.md |
 | 规则库改进 1（`contrastive_v2` + Top-2）ScienceQA 独立50题 | 20题 smoke、50题校准与4流评测全 0 截断通过；四规则配置由 v1 的 78/80/82/82% 提升至 82/84/82/84%（5改好/0变差），调用与 token 降 10–15%。 | 仍低于同批直接移植 88% 与 Greedy 90%；未改动无验证改写与证据库验证提示；50题训练子集探索。见 docs/results/mm_ttcl_rule_v2_scienceqa_dev50.md |
+| 规则库改进 2（`method_transfer_v2` + `text_only` 解耦证据）三数据集独立50题 | ScienceQA `text_only` 84%/82% 严格优于 `bounded_image` 82%/80%（少 3.1 万–4.8 万 token）；TextVQA `evidence_text` 66.2%→72.2%（+6.0 pp）、`evidence_image_text` 74.2%→76.2%（+2.0 pp）、规则拒绝降至 1–7 条；MathVista MC 打破 0 注入（0/0→8/4）且 `evidence(text_only)` 78% 高于纯文本库 74%（+4 pp）。 | 前置无验证 `baseline` 改写掉点与高置信题覆盖仍未消除；50题探索结果。见 `docs/results/mm_ttcl_rule_v3_{scienceqa,textvqa,mathvista_mc}_dev50.md` |
+| 改进 3（`ACG-MM-TTCL` 非对称置信门控 + 语义验证改写／`none`）三数据集独立50题 | ScienceQA 四流全达 88%（+4 至 +10 pp vs v1–v3，省 38% 调用与 token）；TextVQA 完整版 `acg_text_image_text` 达 **86.2%**（+18.0 pp vs 基线、+8.0 pp vs Greedy、+4.0 pp vs Vote，0 退化且 token 低于基线）；MathVista MC `acg_none_image_text` 达 **78%**（+2 pp vs 基线与 Greedy，省 51% 调用、68% 输入 token）。 | 50题探索集尚需扩量统计检验；已构建三数据集全新 `heldout100` 留出集并补充无超参 `--accept-gate monotonic` 启动扩量验证。见 `docs/results/mm_ttcl_rule_v4_acg_{scienceqa,textvqa,mathvista_mc}_dev50.md` |
 | DocVQA 单页20题 | smoke与两种划分配对完成；完整流程 Top-half 1/20、cosine 2/20；Greedy 两流均0/20。 | 已查看验证集；长回答转短答案适配和官方评分一致性未经核实。见 docs/results/mm_ttcl_docvqa_partition20.md |
 | DocVQA 多页20题 | 完整保留3–44页；两流审计通过，Greedy均0/20，完整方法均1/20；按 ID 过滤重评分海光复核一致。 | 两流共0截断，但答案抽取/格式适配严重限制解释；此前及初版曾读入全80答案文件（重评分仍读取字节校验哈希），非未接触留出集。见 docs/results/mm_ttcl_docvqa_multipage_partition20.md |
 
