@@ -30,9 +30,11 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
                'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,
                'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,
+               'adjudication_runs':0,'adjudication_switched':0,'adjudication_confirmed':0,'adjudication_disagreed':0,
                'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
     inject_gate=m.get('rule_inject_gate','always')
     accept_gate=m.get('rule_accept_gate','always')
+    adjudicate=m.get('rule_adjudicate','none')
     min_support=m.get('rule_min_positive_support',1)
     open_dataset=m['dataset'] in ('textvqa','docvqa')
     for i,row in enumerate(rows):
@@ -53,7 +55,25 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if nm.get('reason')!='all_same_positive_rule': raise ValueError('Closed confident gate triggered without unanimity')
             if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
             summaries['injection_gated_confident']+=1
+        elif adjudicate=='contrastive_swap_nomem':
+            if records: raise ValueError('Memoryless adjudication ablation must not retrieve rules')
         elif {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
+        adj=row['rule_memory'].get('adjudication')
+        if adj is not None:
+            if adjudicate=='none': raise ValueError('Unexpected adjudication metadata when adjudicate is disabled')
+            summaries['adjudication_runs']+=1
+            adj_calls=[c for c in row['arms']['tf_ttcl_mm_direct']['calls'] if c.get('purpose') in ('adjudicate_forward','adjudicate_swapped')]
+            for ac in adj_calls:
+                if ac.get('image_hashes')!=[row['image_hashes'][0]]: raise ValueError('Adjudication call image hash mismatch')
+            if adj.get('switched'):
+                if adj.get('forward_choice')!='challenger' or adj.get('swapped_choice')!='challenger':
+                    raise ValueError('Adjudication switched without order-swap consensus')
+                summaries['adjudication_switched']+=1
+            else:
+                if row['arms']['tf_ttcl_mm_direct']['final_answer']!=row['arms']['select_no_memory']['final_answer']:
+                    raise ValueError('Non-switched adjudication altered final answer')
+                if adj.get('status')=='confirmed_incumbent': summaries['adjudication_confirmed']+=1
+                else: summaries['adjudication_disagreed']+=1
         accept_fallback=bool(row['rule_memory'].get('accept_gated_fallback',False))
         if accept_fallback:
             if accept_gate!='monotonic': raise ValueError('Unexpected accept_gated_fallback when accept_gate is disabled')

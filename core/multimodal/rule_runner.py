@@ -29,6 +29,25 @@ VERIFIER_STYLES=('v1','method_transfer_v2')
 EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
+ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem')
+ADJUDICATE_SYSTEM=(
+    'You are a strict visual and mathematical verifier. '
+    'Re-examine the image carefully to verify all visual details, labels, numbers, text, and geometry directly from the image—'
+    'do not blindly trust claims made by either candidate. '
+    'Compare Candidate A and Candidate B step by step, find the concrete visual, arithmetic, or logical error in the weaker candidate, '
+    'and check both candidates against any verified task experience or pitfalls if provided. '
+    'Select the single candidate that is strictly better grounded in the image and logically sound. Return JSON only.'
+)
+ADJUDICATE_SCHEMA={
+    'type':'object',
+    'properties':{
+        'winner':{'type':'string','enum':['A','B']},
+        'flaw_in_loser':{'type':'string'},
+        'reason':{'type':'string'},
+    },
+    'required':['winner','flaw_in_loser','reason'],
+    'additionalProperties':False,
+}
 VERIFIER_SCHEMA={'type':'object','properties':{'applicable':{'type':'boolean'},'reason':{'type':'string'}},
                  'required':['applicable','reason'],'additionalProperties':False}
 RULE_SYSTEM=('Summarize one general reasoning rule from the supplied candidate reasoning. '
@@ -69,7 +88,7 @@ class RuleMemoryRunner(DirectRunner):
                  rule_style: str = 'v1', max_injected_per_kind: int | None = None,
                  verifier_style: str = 'v1', evidence_injection: str = 'full',
                  min_positive_support: int = 1, inject_gate: str = 'always',
-                 accept_gate: str = 'always', **kwargs):
+                 accept_gate: str = 'always', adjudicate: str = 'none', **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -87,6 +106,10 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('Invalid inject gate: '+str(inject_gate))
         if accept_gate not in ACCEPT_GATES:
             raise ValueError('Invalid accept gate: '+str(accept_gate))
+        if adjudicate not in ADJUDICATE_MODES:
+            raise ValueError('Invalid adjudicate mode: '+str(adjudicate))
+        if adjudicate != 'none' and rule_store == 'evidence' and evidence_injection != 'text_only':
+            raise ValueError('adjudicate with evidence store requires text_only evidence_injection')
         cli=Path(__file__).resolve().parents[2]/'scripts/run_rule_memory.py'
         self.code_sha=_digest({'direct_source_sha256':self.code_sha,'rule_cli_sha256':hashlib.sha256(cli.read_bytes()).hexdigest()})
         if rule_store not in ('text','evidence') or query_mode not in ('text','image_text'):
@@ -123,6 +146,8 @@ class RuleMemoryRunner(DirectRunner):
             identity['inject_gate']=inject_gate
         if accept_gate != 'always':
             identity['accept_gate']=accept_gate
+        if adjudicate != 'none':
+            identity['adjudicate']=adjudicate
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -132,8 +157,10 @@ class RuleMemoryRunner(DirectRunner):
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
         self.min_positive_support=min_positive_support; self.inject_gate=inject_gate
-        self.accept_gate=accept_gate
-        if accept_gate != 'always':
+        self.accept_gate=accept_gate; self.adjudicate=adjudicate
+        if adjudicate != 'none':
+            version='condition-rule-v6-contrastive-adjudication'
+        elif accept_gate != 'always':
             version='condition-rule-v5-monotonic-acg'
         elif min_positive_support != 1 or inject_gate != 'always':
             version='condition-rule-v4-confidence-gated'
@@ -150,7 +177,7 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_style':rule_style,'rule_max_injected_per_kind':max_injected_per_kind,
                             'rule_verifier_style':verifier_style,'rule_evidence_injection':evidence_injection,
                             'rule_min_positive_support':min_positive_support,'rule_inject_gate':inject_gate,
-                            'rule_accept_gate':accept_gate,
+                            'rule_accept_gate':accept_gate,'rule_adjudicate':adjudicate,
                             'rule_embedding_revision':getattr(rule_embedder,'revision',None),
                             'rule_embedding_code_revision':getattr(rule_embedder,'code_revision',None),
                             'rule_embedding_dtype':getattr(rule_embedder,'dtype',None),
@@ -331,9 +358,102 @@ class RuleMemoryRunner(DirectRunner):
         nomem_key=(cls._positive_support(nomem_sel,dataset), -int(nomem_sel.reason=='tied_cluster_min_ppl'), -nomem_sel.positive.ppl)
         return full_key > nomem_key
 
-    def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict],bool]:
+    @staticmethod
+    def _top2_challenger(nomem_candidates: Sequence, nomem_selection, dataset: str):
+        incumbent = nomem_selection.positive
+        if dataset in OPEN_DATASETS:
+            key_fn = lambda c: ' '.join(c.response.content.strip().lower().split())
+            inc_key = key_fn(incumbent)
+            inc_cluster = [c for c in nomem_candidates if key_fn(c) == inc_key]
+            groups: dict[str, list] = {}
+            for c in nomem_candidates:
+                k = key_fn(c)
+                if k != inc_key:
+                    groups.setdefault(k, []).append(c)
+        else:
+            inc_key = incumbent.answer
+            inc_cluster = [c for c in nomem_candidates if c.answer == inc_key]
+            groups = {}
+            for c in nomem_candidates:
+                if c.answer != inc_key:
+                    groups.setdefault(c.answer, []).append(c)
+            valid_groups = {k: v for k, v in groups.items() if not k.startswith('__unparsed_')}
+            if valid_groups:
+                groups = valid_groups
+        if not groups:
+            return None, (), tuple(c.role for c in inc_cluster)
+        best_cluster = min(groups.values(), key=lambda grp: (-len(grp), min(c.ppl for c in grp)))
+        challenger = min(best_cluster, key=lambda c: c.ppl)
+        return challenger, tuple(c.role for c in best_cluster), tuple(c.role for c in inc_cluster)
+
+    def _adjudicate_pair(self, sample: MultimodalSample, index: int, incumbent, challenger, rule_text: str):
+        question = format_question(sample.question, sample.choices, sample.metadata)
+        rule_block = ('\n\nVerified task experience & pitfalls:\n' + rule_text) if rule_text else ''
+        pairs = (
+            ('adjudicate_forward', 71, incumbent.response.content, challenger.response.content, 'incumbent', 'challenger'),
+            ('adjudicate_swapped', 72, challenger.response.content, incumbent.response.content, 'challenger', 'incumbent'),
+        )
+        calls = []
+        choices: dict[str, str | None] = {}
+        flaws: list[str] = []
+        for purpose, seed_off, sol_a, sol_b, a_label, b_label in pairs:
+            user = (
+                f'Question:\n{question}{rule_block}\n\n'
+                f'--- Candidate A ---\n{sol_a}\n\n'
+                f'--- Candidate B ---\n{sol_b}\n\n'
+                'Verify directly against the image and choose the strictly better candidate (A or B).'
+            )
+            if not self.context_fits(ADJUDICATE_SYSTEM, user, (sample.image_paths[0],), 320):
+                choices[purpose] = None
+                continue
+            call = self._call(
+                ADJUDICATE_SYSTEM, user, (sample.image_paths[0],),
+                SamplingConfig(temperature=0.0, max_tokens=320, seed=self.seed + 100 * index + seed_off,
+                               output_schema=ADJUDICATE_SCHEMA),
+            )
+            call['purpose'] = purpose
+            calls.append(call)
+            try:
+                verdict = json.loads(call['response']['content'])
+                w = verdict.get('winner')
+                if w not in ('A', 'B'):
+                    choices[purpose] = None
+                else:
+                    choices[purpose] = a_label if w == 'A' else b_label
+                    flaw = str(verdict.get('flaw_in_loser', '')).strip()
+                    if flaw:
+                        flaws.append(flaw)
+            except (ValueError, TypeError, AttributeError):
+                choices[purpose] = None
+        fwd = choices.get('adjudicate_forward')
+        swp = choices.get('adjudicate_swapped')
+        switched = (fwd == 'challenger' and swp == 'challenger')
+        confirmed_incumbent = (fwd == 'incumbent' and swp == 'incumbent')
+        unanimous = switched or confirmed_incumbent
+        status = ('switched_to_challenger' if switched else
+                  'confirmed_incumbent' if confirmed_incumbent else
+                  'disagreed_keep_incumbent')
+        flaw_summary = flaws[0] if (unanimous and flaws) else ''
+        meta = {
+            'mode': self.adjudicate,
+            'incumbent_role': incumbent.role,
+            'challenger_role': challenger.role,
+            'incumbent_answer': incumbent.answer,
+            'challenger_answer': challenger.answer,
+            'forward_choice': fwd,
+            'swapped_choice': swp,
+            'switched': switched,
+            'unanimous': unanimous,
+            'status': status,
+            'rules_conditioned': bool(rule_text),
+            'flaw_in_loser': flaw_summary,
+        }
+        return switched, unanimous, flaw_summary, meta, calls
+
+    def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict],
+                   *, adjudication_unanimous: bool = False, adjudication_flaw: str = '') -> tuple[list[RuleEntry],list[dict],list[dict],bool]:
         if not selection.summarize_positive: return [],[],[],False
-        if self._positive_support(selection, sample.dataset) < self.min_positive_support:
+        if (not adjudication_unanimous) and self._positive_support(selection, sample.dataset) < self.min_positive_support:
             return [],[],[],True
         candidates=[('positive',selection.positive)]
         if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
@@ -346,10 +466,12 @@ class RuleMemoryRunner(DirectRunner):
                           +'\nRule kind: positive\nSelected positive candidate full reasoning: '+candidate.response.content)
                 else:
                     sys_prompt=RULE_SYSTEM_NEG_V2
+                    flaw_hint=('\nVerified error identified in negative candidate: '+adjudication_flaw) if adjudication_flaw else ''
                     user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
                           +'\nRule kind: negative (mistake to avoid)'
                           +'\nPreferred positive reasoning (for contrast): '+selection.positive.response.content
-                          +'\nNegative candidate reasoning (identify the mistake to avoid): '+candidate.response.content)
+                          +'\nNegative candidate reasoning (identify the mistake to avoid): '+candidate.response.content
+                          +flaw_hint)
             else:
                 sys_prompt=RULE_SYSTEM
                 user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
@@ -432,9 +554,34 @@ class RuleMemoryRunner(DirectRunner):
         current_inputs=[(sample.image_paths[0],format_question(sample.question,sample.choices,sample.metadata))]+[(path,format_question(variant,sample.choices,sample.metadata)) for path,variant in zip(student_images,variants)]
         injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem))
         accept_gated_fallback=False; rejected_full_meta=None
+        adjudication_meta=None; adj_unanimous=False; adj_flaw=''
         if injection_gated:
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection
+        elif self.adjudicate!='none':
+            if self.adjudicate=='contrastive_swap':
+                rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
+            else:
+                rule_text,history,records,verification_calls='',[],[],[]
+            challenger,chal_roles,inc_roles=self._top2_challenger(nomem,nomem_selection,sample.dataset)
+            if challenger is not None:
+                from .tf_ttcl_direct_selection import DirectSelection
+                switched,adj_unanimous,adj_flaw,adjudication_meta,adj_calls=self._adjudicate_pair(
+                    sample,index,nomem_selection.positive,challenger,rule_text
+                )
+                if switched:
+                    full_selection=DirectSelection(
+                        positive=challenger,negative=nomem_selection.positive,
+                        positive_roles=chal_roles,negative_roles=inc_roles,
+                        reason='adjudicated_challenger_swap_consensus',
+                        summarize_positive=True,summarize_negative=True,
+                        similarity_ranking=nomem_selection.similarity_ranking,
+                    )
+                else:
+                    full_selection=nomem_selection
+                full=list(nomem); full_calls=[*nomem_calls,*verification_calls,*adj_calls]
+            else:
+                full=list(nomem); full_calls=[*nomem_calls,*verification_calls]; full_selection=nomem_selection
         else:
             rule_text,history,records,verification_calls=self._rules_for_sample(sample,index,current_inputs)
             if rule_text:
@@ -459,7 +606,14 @@ class RuleMemoryRunner(DirectRunner):
                     candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
-        written,summary_calls,errors,write_gated=self._new_rules(sample,index,full_selection,full_calls);full_calls.extend(summary_calls)
+        if self.adjudicate=='contrastive_swap_nomem':
+            written,summary_calls,errors,write_gated=[],[],[],False
+        else:
+            written,summary_calls,errors,write_gated=self._new_rules(
+                sample,index,full_selection,full_calls,
+                adjudication_unanimous=adj_unanimous,adjudication_flaw=adj_flaw,
+            )
+            full_calls.extend(summary_calls)
         greedy_answer='' if teacher.answer.startswith('__unparsed_') else teacher.answer
         rule_meta={'store':self.rule_store_mode,'query_mode':self.query_mode,
                    'phase':self.phase,'records':records,'injected_evidence_hashes':[r['image_hash'] for r in records if r['injected'] and 'image_hash' in r],
@@ -470,6 +624,8 @@ class RuleMemoryRunner(DirectRunner):
             rule_meta['accept_gated_fallback']=accept_gated_fallback
             if rejected_full_meta is not None:
                 rule_meta['rejected_full_meta']=rejected_full_meta
+        if self.adjudicate!='none':
+            rule_meta['adjudication']=adjudication_meta
         if self.min_positive_support>1:
             rule_meta['write_gated_low_consensus']=write_gated
             rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)
