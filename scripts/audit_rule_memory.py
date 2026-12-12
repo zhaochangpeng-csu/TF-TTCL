@@ -29,7 +29,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
         raise ValueError('Rule transaction mismatch')
     summaries={'samples':count,'labels_read':False,'rule_count':len(rules),'verification_true':0,'verification_false':0,
                'verification_unknown':0,'verification_bypassed':0,'injected':0,'injection_capped':0,
-               'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,'write_gated_easy':0,
+               'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,'write_gated_easy':0,'write_gated_uncertain':0,
                'adjudication_runs':0,'adjudication_switched':0,'adjudication_confirmed':0,'adjudication_disagreed':0,
                'pool10_runs':0,'pool10_switched':0,'pool10_enhanced_image':0,
                'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
@@ -105,6 +105,15 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             else:
                 if nm.get('reason')!='all_same_positive_rule': raise ValueError('Hard-only easy write gate triggered without unanimity')
             summaries['write_gated_easy']+=1
+        if row['rule_memory'].get('write_gated_uncertain'):
+            if write_scope!='unanimous_only' or row['written_rules']: raise ValueError('Invalid unanimous_only write gate state')
+            nm=row['arms']['select_no_memory']
+            if open_dataset:
+                cand_texts={' '.join(c['response']['content'].strip().lower().split()) for c in nm.get('calls',[]) if 'role' in c}
+                if len(cand_texts)==1: raise ValueError('Unanimous-only uncertain write gate triggered on unanimous sample')
+            else:
+                if nm.get('reason')=='all_same_positive_rule': raise ValueError('Unanimous-only uncertain write gate triggered on unanimous sample')
+            summaries['write_gated_uncertain']+=1
         if row['rule_memory'].get('write_gated_low_consensus'):
             if min_support<=1 or row['written_rules']: raise ValueError('Invalid consensus write gate state')
             fl=row['arms']['tf_ttcl_mm_direct']

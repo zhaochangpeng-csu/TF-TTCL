@@ -31,7 +31,7 @@ INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
 ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
 FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule')
-WRITE_SCOPES=('all','hard_only')
+WRITE_SCOPES=('all','hard_only','unanimous_only')
 VISUAL_GROUNDING_CLOSED=(
     'Before answering, carefully inspect the image and explicitly list the exact visible numbers, labels, '
     'axes, text, or geometric relationships directly from the image; then solve step by step and double-check '
@@ -800,11 +800,15 @@ class RuleMemoryRunner(DirectRunner):
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
         write_gated_easy=False
+        write_gated_uncertain=False
         if self.adjudicate=='contrastive_swap_nomem' or self.fusion in ('pool10_sc','pool10_visual_only'):
             written,summary_calls,errors,write_gated=[],[],[],False
         elif self.write_scope=='hard_only' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem):
             written,summary_calls,errors,write_gated=[],[],[],False
             write_gated_easy=True
+        elif self.write_scope=='unanimous_only' and not self._is_nomem_confident(nomem_selection,sample.dataset,nomem):
+            written,summary_calls,errors,write_gated=[],[],[],False
+            write_gated_uncertain=True
         else:
             written,summary_calls,errors,write_gated=self._new_rules(
                 sample,index,full_selection,full_calls,
@@ -827,6 +831,7 @@ class RuleMemoryRunner(DirectRunner):
             rule_meta['pool10']=pool10_meta
         if self.write_scope!='all':
             rule_meta['write_gated_easy']=write_gated_easy
+            rule_meta['write_gated_uncertain']=write_gated_uncertain
         if self.min_positive_support>1:
             rule_meta['write_gated_low_consensus']=write_gated
             rule_meta['positive_support']=self._positive_support(full_selection,sample.dataset)

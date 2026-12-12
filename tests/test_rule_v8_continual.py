@@ -161,6 +161,47 @@ class RuleV8ContinualTests(unittest.TestCase):
             self.assertEqual(rep["pool10_enhanced_image"], 0)
             self.assertEqual(rep["pool10_runs"], 3)
 
+    def test_v82_unanimous_only_high_purity_write_and_audit(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            imgs = []
+            for i in range(2):
+                p = root / f"img_{i}.png"
+                Image.new("RGB", (200, 200), (100 + i * 10, 120, 140)).save(p)
+                imgs.append(str(p))
+            samples = [
+                MultimodalSample("30", "scienceqa_img", "Which beaker has higher concentration?", (imgs[0],), ("Left", "Right")),
+                MultimodalSample("31", "scienceqa_img", "Compare particle density in two containers.", (imgs[1],), ("A", "B")),
+            ]
+            backend = FakeV8Backend()
+            ids = tuple(f"scienceqa_img:{s.sample_id}" for s in samples)
+            th = FrozenThreshold(-1.0, "image_text", ids, "0" * 64)
+            out = root / "run_v82"
+            RuleMemoryRunner(
+                backend, FakeTextEmbedder(), samples, out, "src", "vlm-rev", "emb-rev",
+                rewrite_mode="none", rule_embedder=FakeRuleEmbedder(), rule_store="evidence",
+                query_mode="image_text", phase="calibration", threshold=th, threshold_sha256="",
+                context_fits=lambda *a, **k: True, rule_style="visual_checklist_v3",
+                max_injected_per_kind=1, verifier_style="method_transfer_v2",
+                evidence_injection="text_only", min_positive_support=5,
+                inject_gate="disagreement", accept_gate="always",
+                fusion="pool10_hard_rule", write_scope="unanimous_only",
+            ).run()
+            rows = [json.loads(l) for l in (out / "predictions.jsonl").read_text().splitlines()]
+            # Sample 0: unanimous 5/5 -> writes 1 positive high-purity rule!
+            self.assertEqual(len(rows[0]["written_rules"]), 1)
+            self.assertEqual(rows[0]["written_rules"][0]["kind"], "positive")
+            self.assertFalse(rows[0]["rule_memory"]["write_gated_uncertain"])
+            # Sample 1: disagreement -> receives sample 0's pure positive rule, writes 0 noisy rules!
+            self.assertEqual(rows[1]["memory_size_before"], 1)
+            self.assertTrue(rows[1]["rule_memory"]["pool10"]["rules_conditioned"])
+            self.assertTrue(rows[1]["rule_memory"]["write_gated_uncertain"])
+            self.assertEqual(len(rows[1]["written_rules"]), 0)
+            rep = audit(out, 2)
+            self.assertEqual(rep["write_gated_uncertain"], 1)
+            self.assertEqual(rep["rule_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
