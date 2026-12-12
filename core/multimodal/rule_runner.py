@@ -30,7 +30,7 @@ EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
 ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
-FUSION_MODES=('none','pool10_visual_rule','pool10_sc')
+FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc')
 VISUAL_GROUNDING_CLOSED=(
     'Before answering, carefully inspect the image and explicitly list the exact visible numbers, labels, '
     'axes, text, or geometric relationships directly from the image; then solve step by step and double-check '
@@ -650,6 +650,11 @@ class RuleMemoryRunner(DirectRunner):
                 v2_image,v2_image_hash=self._enhanced_image_view(sample,index)
                 v2_hint=VISUAL_GROUNDING_OPEN if sample.dataset in OPEN_DATASETS else VISUAL_GROUNDING_CLOSED
                 extra_sys=('\n'+v2_hint) + (('\n'+rule_text) if rule_text else '')
+            elif self.fusion=='pool10_visual_only':
+                rule_text,history,records,verification_calls='',[],[],[]
+                v2_image,v2_image_hash=self._enhanced_image_view(sample,index)
+                v2_hint=VISUAL_GROUNDING_OPEN if sample.dataset in OPEN_DATASETS else VISUAL_GROUNDING_CLOSED
+                extra_sys='\n'+v2_hint
             else:
                 from .rule_memory import image_sha
                 rule_text,history,records,verification_calls='',[],[],[]
@@ -728,7 +733,7 @@ class RuleMemoryRunner(DirectRunner):
                     candidate,call=self._candidate(f'student_{number}',sample,variant,self.student_system,number+1,index,True,[student_images[number-1]])
                     full.append(candidate);full_calls.append(call)
                 full_selection=self._select(full,sample.dataset)
-        if self.adjudicate=='contrastive_swap_nomem' or self.fusion=='pool10_sc':
+        if self.adjudicate=='contrastive_swap_nomem' or self.fusion in ('pool10_sc','pool10_visual_only'):
             written,summary_calls,errors,write_gated=[],[],[],False
         else:
             written,summary_calls,errors,write_gated=self._new_rules(

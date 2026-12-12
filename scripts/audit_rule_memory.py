@@ -57,7 +57,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if nm.get('reason')!='all_same_positive_rule': raise ValueError('Closed confident gate triggered without unanimity')
             if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
             summaries['injection_gated_confident']+=1
-        elif adjudicate=='contrastive_swap_nomem' or fusion=='pool10_sc':
+        elif adjudicate=='contrastive_swap_nomem' or fusion in ('pool10_sc','pool10_visual_only'):
             if records: raise ValueError('Memoryless ablation must not retrieve rules')
         elif {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
         pool10=row['rule_memory'].get('pool10')
