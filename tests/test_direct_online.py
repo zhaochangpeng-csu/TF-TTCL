@@ -231,6 +231,43 @@ class OnlineTests(unittest.TestCase):
                 two=DirectRunner(Backend(),Embedder(),[sample],root/'out','in','model','embed')
             self.assertNotEqual(one.config_sha,two.config_sha)
 
+    def test_sampled_candidate_length_retries_deterministically(self):
+        class FlakySampledBackend(Backend):
+            def __init__(self, fail_times: int):
+                super().__init__()
+                self.fail_times = fail_times
+                self.sampled_seeds = []
+                self.failed_so_far = 0
+            def generate(self, system, user, images, sampling):
+                result = super().generate(system, user, images, sampling)
+                if sampling.request_logprobs and sampling.temperature > 0:
+                    self.sampled_seeds.append(sampling.seed)
+                    if self.failed_so_far < self.fail_times:
+                        self.failed_so_far += 1
+                        result.finish_reason = 'length'
+                return result
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'scienceqa_img', 'Q?', (str(image),), ('x', 'y'))
+            backend = FlakySampledBackend(fail_times=1)
+            DirectRunner(backend, Embedder(), [sample], root / 'ok', 'input', 'model', 'embed').run()
+            self.assertEqual(backend.sampled_seeds[1] - backend.sampled_seeds[0], 1_000_003)
+            raw_calls = [json.loads(line) for line in (root / 'ok/raw_calls.jsonl').read_text().splitlines()]
+            self.assertEqual(sum(1 for c in raw_calls if c['response']['finish_reason'] == 'length'), 1)
+            pred = json.loads((root / 'ok/predictions.jsonl').read_text().splitlines()[0])
+            retried = [c for c in pred['arms']['vote_no_rewrite']['calls'] if c.get('length_retry_attempts') == 1]
+            self.assertEqual(len(retried), 1)
+            self.assertEqual(retried[0]['response']['finish_reason'], 'stop')
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')
+            sample = MultimodalSample('1', 'scienceqa_img', 'Q?', (str(image),), ('x', 'y'))
+            backend = FlakySampledBackend(fail_times=5)
+            with self.assertRaisesRegex(ValueError, 'did not finish normally'):
+                DirectRunner(backend, Embedder(), [sample], root / 'fail', 'input', 'model', 'embed').run()
+            self.assertEqual(len(backend.sampled_seeds), 3)
+
     def test_missing_ppl_stops_and_records_failure(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); image = root / 'image.png'; image.write_bytes(b'img')

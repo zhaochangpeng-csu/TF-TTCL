@@ -327,18 +327,29 @@ class DirectRunner:
                    system: str, offset: int, index: int, sampled: bool,
                    image_paths=None) -> tuple[ScoredCandidate, dict]:
         user = format_question(question, sample.choices, sample.metadata)
-        sampling = SamplingConfig(temperature=0.7 if sampled else 0.0,
-                                  top_p=0.9 if sampled else None,
-                                  max_tokens=self.candidate_max_tokens, seed=self.seed + 100 * index + offset,
-                                  request_logprobs=True)
-        call = self._call(system, user, sample.image_paths if image_paths is None else image_paths, sampling)
         from .schema import GenerationResponse
-        response = GenerationResponse(**call["response"])
-        if response.finish_reason != 'stop':
-            raise ValueError(f'Candidate {role} sample {index} did not finish normally: '
-                             f'finish_reason={response.finish_reason!r}, '
-                             f'completion_tokens={response.completion_tokens}, '
-                             f'limit={self.candidate_max_tokens}')
+        max_retries = 2 if sampled else 0
+        call = None
+        response = None
+        for attempt in range(max_retries + 1):
+            sampling = SamplingConfig(
+                temperature=0.7 if sampled else 0.0,
+                top_p=0.9 if sampled else None,
+                max_tokens=self.candidate_max_tokens,
+                seed=self.seed + 100 * index + offset + (1_000_003 * attempt if sampled else 0),
+                request_logprobs=True,
+            )
+            call = self._call(system, user, sample.image_paths if image_paths is None else image_paths, sampling)
+            response = GenerationResponse(**call["response"])
+            if response.finish_reason == 'stop':
+                if attempt > 0:
+                    call["length_retry_attempts"] = attempt
+                break
+            if not (sampled and response.finish_reason == 'length' and attempt < max_retries):
+                raise ValueError(f'Candidate {role} sample {index} did not finish normally: '
+                                 f'finish_reason={response.finish_reason!r}, '
+                                 f'completion_tokens={response.completion_tokens}, '
+                                 f'limit={self.candidate_max_tokens}')
         raw_answer = raw_final_answer(response.content)
         plain_answer = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", raw_answer)
         answer = (response.content if response.content.strip() else "") if sample.dataset in OPEN_DATASETS else (
