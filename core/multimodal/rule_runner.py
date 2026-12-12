@@ -307,9 +307,12 @@ class RuleMemoryRunner(DirectRunner):
         return len(selection.positive_roles)
 
     @staticmethod
-    def _is_nomem_confident(selection, dataset: str) -> bool:
+    def _is_nomem_confident(selection, dataset: str, nomem_candidates: Sequence | None = None) -> bool:
         if dataset in OPEN_DATASETS:
-            return bool(selection.similarity_ranking) and all(score >= 0.5 for _, score in selection.similarity_ranking)
+            if nomem_candidates:
+                texts = {' '.join(c.response.content.strip().lower().split()) for c in nomem_candidates}
+                return len(texts) == 1
+            return bool(selection.similarity_ranking) and all(score >= 0.999 for _, score in selection.similarity_ranking)
         return selection.reason == 'all_same_positive_rule'
 
     def _new_rules(self, sample: MultimodalSample, index: int, selection, calls: Sequence[dict]) -> tuple[list[RuleEntry],list[dict],list[dict],bool]:
@@ -411,7 +414,7 @@ class RuleMemoryRunner(DirectRunner):
                 nomem.append(candidate);nomem_calls.append(call)
             nomem_selection=self._select(nomem,sample.dataset)
         current_inputs=[(sample.image_paths[0],format_question(sample.question,sample.choices,sample.metadata))]+[(path,format_question(variant,sample.choices,sample.metadata)) for path,variant in zip(student_images,variants)]
-        injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset))
+        injection_gated=(self.inject_gate=='disagreement' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem))
         if injection_gated:
             rule_text,history,records,verification_calls='',[],[],[]
             full=list(nomem); full_calls=list(nomem_calls); full_selection=nomem_selection

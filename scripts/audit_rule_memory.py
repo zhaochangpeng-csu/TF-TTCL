@@ -46,8 +46,8 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
             if records or row['rule_memory']['injected_evidence_hashes']: raise ValueError('Confident gated sample must not retrieve or inject rules')
             nm=row['arms']['select_no_memory']
             if open_dataset:
-                sims=nm.get('similarity_ranking') or []
-                if not sims or any(float(s)<0.5 for _,s in sims): raise ValueError('Open confident gate triggered below 0.5 similarity')
+                cand_texts={' '.join(c['response']['content'].strip().lower().split()) for c in nm.get('calls',[]) if 'role' in c}
+                if len(cand_texts)!=1: raise ValueError('Open confident gate triggered without candidate unanimity')
             else:
                 if nm.get('reason')!='all_same_positive_rule': raise ValueError('Closed confident gate triggered without unanimity')
             if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
