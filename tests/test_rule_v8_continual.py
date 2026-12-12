@@ -89,9 +89,11 @@ class FakeV8Backend:
             else:
                 ans = "B" if "[VISUAL VERIFICATION CHECKLIST]" in system else "A"
 
+        # Give v2 candidates strictly lower PPL (-0.05 vs -0.1) so selected representative is a v2_* role!
+        lp = [-0.05, -0.05, -0.05, -0.05] if is_v2 else [-0.1, -0.1, -0.1, -0.1]
         return GenerationResponse(
             f"Step-by-step reasoning for {ans}.\nFinal answer: \\boxed{{{ans}}}",
-            completion_tokens=4, logprobs=[-0.1, -0.1, -0.1, -0.1], finish_reason="stop",
+            completion_tokens=4, logprobs=lp, finish_reason="stop",
         )
 
 
@@ -138,6 +140,7 @@ class RuleV8ContinualTests(unittest.TestCase):
             self.assertFalse(rows[1]["rule_memory"]["pool10"]["rules_conditioned"])
             self.assertEqual(rows[1]["arms"]["tf_ttcl_mm_direct"]["answer"], "b")
             self.assertEqual(len(rows[1]["written_rules"]), 2)
+            self.assertTrue(any(wr["source_role"].startswith("v2_") for wr in rows[1]["written_rules"]))
             self.assertFalse(any(VISUAL_GROUNDING_CLOSED in c["system"] for c in backend.calls))
 
             # Sample 2: hard, 5-5 tie -> positive_support=5 < 6 -> write_gated_low_consensus -> 0 rules written!

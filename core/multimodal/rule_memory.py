@@ -13,6 +13,10 @@ from typing import Any, Callable, Sequence
 KINDS = ('positive', 'negative')
 STORES = ('text', 'evidence')
 QUERY_MODES = ('text', 'image_text')
+VALID_SOURCE_ROLES = (
+    'teacher', 'student_1', 'student_2', 'student_3', 'student_4',
+    'v2_teacher', 'v2_student_1', 'v2_student_2', 'v2_student_3', 'v2_student_4',
+)
 
 
 def _paragraph(value: str) -> str:
@@ -90,7 +94,7 @@ class RuleEntry:
             raise ValueError('Invalid rule identity')
         if not self.text.startswith('适用条件：') or '；规则：' not in self.text or '\n' in self.text or '?' in self.text or '？' in self.text:
             raise ValueError('Rule must be a single condition plus instruction paragraph')
-        if self.source_role not in ('teacher','student_1','student_2','student_3','student_4'):
+        if self.source_role not in VALID_SOURCE_ROLES:
             raise ValueError('Invalid candidate source role')
         if not self.vector or any(not math.isfinite(x) for x in self.vector) or not any(self.vector):
             raise ValueError('Rule vector must be finite and nonzero')
@@ -123,7 +127,7 @@ def create_rule(*, rule_id: str, kind: str, sample_index: int, condition: str, i
     """Use actual selected candidate evidence, and never store the source question."""
     if store not in STORES or kind not in KINDS or sample_index<0 or not rule_id:
         raise ValueError('Invalid rule identity or store')
-    if candidate_call.get('role') != source_role or source_role not in ('teacher','student_1','student_2','student_3','student_4'):
+    if candidate_call.get('role') != source_role or source_role not in VALID_SOURCE_ROLES:
         raise ValueError('Rule source differs from selected candidate')
     text=f"适用条件：{_paragraph(condition)}；规则：{_paragraph(instruction)}"
     assert_no_source_question(text,original_question)

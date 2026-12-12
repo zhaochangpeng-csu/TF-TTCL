@@ -80,21 +80,22 @@ RULE_SYSTEM_NEG_V2=(
     'Do not use question marks. Return JSON only.'
 )
 RULE_SYSTEM_POS_V3=(
-    'Compare the preferred positive reasoning against any competing erroneous reasoning from a hard visual problem. '
-    'Distill ONE concrete, step-by-step visual verification checklist that transfers to similar diagrams, maps, '
-    'charts, or scientific/mathematical figures. Focus on WHAT visual features to inspect explicitly '
-    '(e.g., counts, scales, axes, orientations, distances, labels, geometric relations) and HOW to verify them '
-    'before answering. Do not mention problem-specific vertex letters, specific numbers, specific OCR words, '
-    'specific answer choices, dataset labels, or the original question. Do not use question marks. Return JSON only.'
+    'Summarize ONE concrete, actionable visual verification strategy from the winning reasoning that transfers to '
+    'similar diagrams, maps, charts, or scientific/mathematical figures. '
+    'In "condition", state the general visual task or diagram type (e.g., comparing magnetic forces, comparing solution '
+    'concentrations, solving right triangles, reading bar charts). '
+    'In "rule", write a concrete step-by-step visual inspection instruction telling what visual features to count, '
+    'measure, or compare directly on the image before answering. '
+    'Do not mention problem-specific numbers, vertex letters, OCR words, specific answer choices, or the original question. '
+    'Do not use question marks. Return JSON only.'
 )
 RULE_SYSTEM_NEG_V3=(
-    'Compare the preferred positive reasoning with the erroneous minority reasoning on a hard visual problem. '
-    'Identify ONE concrete visual misreading, spatial or counting mistake, or reasoning pitfall that caused '
-    'the minority to fail and must be explicitly AVOIDED on similar diagrams or figures. '
-    'Give a general visual task condition and an explicit pitfall-avoidance check. '
-    'Never summarize a true positive fact as a negative rule. Do not mention problem-specific vertex letters, '
-    'specific numbers, specific OCR words, specific answer choices, dataset labels, or the original question. '
-    'Do not use question marks. Return JSON only.'
+    'Compare the winning reasoning with the erroneous minority reasoning on a visual problem. '
+    'In "condition", state the general visual task or diagram type. '
+    'In "rule", write ONE explicit pitfall-avoidance instruction starting with "Avoid " that warns against the exact '
+    'visual misreading, spatial or counting mistake, or logic error made by the minority. '
+    'Never summarize a true positive fact as a pitfall. Do not mention problem-specific numbers, vertex letters, '
+    'OCR words, specific answer choices, or the original question. Do not use question marks. Return JSON only.'
 )
 RULE_STYLES=('v1','contrastive_v2','visual_checklist_v3')
 RULE_SCHEMA={'type':'object','properties':{'condition':{'type':'string'},'rule':{'type':'string'}},
@@ -579,22 +580,23 @@ class RuleMemoryRunner(DirectRunner):
         if selection.summarize_negative and selection.negative is not None: candidates.append(('negative',selection.negative))
         rules=[]; summaries=[]; errors=[]
         for ordinal,(kind,candidate) in enumerate(candidates):
+            summary_max_tokens=256 if self.rule_style=='visual_checklist_v3' else 160
             if self.rule_style=='visual_checklist_v3':
                 if kind=='positive':
                     sys_prompt=RULE_SYSTEM_POS_V3
-                    neg_ctx=('\nCompeting erroneous reasoning (for contrast): '+selection.negative.response.content) if selection.negative is not None else ''
-                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
-                          +'\nRule kind: positive (visual verification checklist)'
-                          +'\nPreferred positive candidate full reasoning: '+candidate.response.content
-                          +neg_ctx)
+                    neg_ctx=('\nErroneous minority reasoning (for contrast):\n'+selection.negative.response.content) if selection.negative is not None else ''
+                    user=('Task context (do not copy):\n'+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nWinning reasoning:\n'+candidate.response.content
+                          +neg_ctx
+                          +'\nWrite JSON with keys "condition" (general diagram/task type) and "rule" (actionable visual check).')
                 else:
                     sys_prompt=RULE_SYSTEM_NEG_V3
                     flaw_hint=('\nVerified error identified in negative candidate: '+adjudication_flaw) if adjudication_flaw else ''
-                    user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
-                          +'\nRule kind: negative (visual/reasoning pitfall to avoid)'
-                          +'\nPreferred positive reasoning (for contrast): '+selection.positive.response.content
-                          +'\nErroneous minority reasoning (identify the mistake to avoid): '+candidate.response.content
-                          +flaw_hint)
+                    user=('Task context (do not copy):\n'+format_question(sample.question,sample.choices,sample.metadata)
+                          +'\nWinning reasoning:\n'+selection.positive.response.content
+                          +'\nErroneous minority reasoning:\n'+candidate.response.content
+                          +flaw_hint
+                          +'\nWrite JSON with keys "condition" (general diagram/task type) and "rule" (pitfall starting with "Avoid ").')
             elif self.rule_style=='contrastive_v2':
                 if kind=='positive':
                     sys_prompt=RULE_SYSTEM_POS_V2
@@ -612,11 +614,15 @@ class RuleMemoryRunner(DirectRunner):
                 sys_prompt=RULE_SYSTEM
                 user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
                       +'\nRule kind: '+kind+'\nSelected candidate full reasoning: '+candidate.response.content)
-            call=self._call(sys_prompt,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=160,
+            call=self._call(sys_prompt,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=summary_max_tokens,
                             seed=self.seed+100*index+20+ordinal,output_schema=RULE_SCHEMA))
             call['purpose']='rule_summary';call['kind']=kind;summaries.append(call)
             try:
                 result=json.loads(call['response']['content']); condition=result['condition']; instruction=result['rule']
+                if self.rule_style=='visual_checklist_v3':
+                    low_ins=' '.join(str(instruction).strip().lower().split())
+                    if len(low_ins)<15 or low_ins.startswith(('positive','negative')):
+                        raise ValueError('Degenerate or echoed visual checklist rule')
                 # Embed the exact paragraph that is persisted and matched.
                 from .rule_memory import _paragraph, assert_no_source_question, assert_no_specific_question_literal
                 text=f'适用条件：{_paragraph(condition)}；规则：{_paragraph(instruction)}'
