@@ -21,7 +21,7 @@ def main():
     for field in ('inference','images','output','embedding','rule-model','official-code','vlm-model'):
         p.add_argument('--'+field,type=Path,required=True)
     p.add_argument('--url',required=True);p.add_argument('--dataset',choices=['scienceqa_img','textvqa','docvqa','mathvista_mc'],required=True)
-    p.add_argument('--count',type=int,choices=[2,20,50,100,400],required=True)
+    p.add_argument('--count',type=int,choices=[2,20,50,100,200,400],required=True)
     p.add_argument('--store',choices=['text','evidence'],required=True);p.add_argument('--query',choices=['text','image_text'],required=True)
     p.add_argument('--phase',choices=['smoke','calibration','evaluation'],required=True)
     p.add_argument('--threshold-file',type=Path);p.add_argument('--embedding-device',choices=['cpu','cuda'],default='cuda')

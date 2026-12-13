@@ -12,7 +12,9 @@ out="$runroot/results"
 old=/data/cp-experiments/tf-ttcl-hygon-20261124
 assets=/data/cp-experiments/mm-ttcl-assets-20261210
 deps=/data/cp-experiments/mm-ttcl-mathvista-20261210/deps
-splits=/data/cp-experiments/mm-ttcl-continual-scienceqa-20261212
+splits="${MM_TTCL_SPLITS_DIR:-/data/cp-experiments/mm-ttcl-continual-scienceqa-20261212}"
+eval_count="${MM_TTCL_EVAL_COUNT:-100}"
+eval4_mode="${MM_TTCL_EVAL4_ARM:-unanimous_shuf}"
 mkdir -p "$out" "$out/thresholds"
 cd "$project"
 
@@ -136,12 +138,17 @@ for i in "${!pids[@]}"; do
   echo "${names[$i]} passed"
 done
 
-echo "=== PHASE 2: EVALUATION (4 parallel) ==="
+echo "=== PHASE 2: EVALUATION (4 parallel, N=$eval_count) ==="
+if [[ "$eval4_mode" == hard_shuf ]]; then
+  eval4_spec="eval_hard_pool10_shuffled:evaluation_shuffled:${eval_count}:evaluation:hard_pool10:hard_pool10"
+else
+  eval4_spec="eval_unanimous_pool10_shuffled:evaluation_shuffled:${eval_count}:evaluation:unanimous_pool10:unanimous_pool10"
+fi
 eval_specs=(
-  "eval_sc10:evaluation:100:smoke:sc10:none"
-  "eval_hard_pool10_recurrent:evaluation:100:evaluation:hard_pool10:hard_pool10"
-  "eval_unanimous_pool10_recurrent:evaluation:100:evaluation:unanimous_pool10:unanimous_pool10"
-  "eval_unanimous_pool10_shuffled:evaluation_shuffled:100:evaluation:unanimous_pool10:unanimous_pool10"
+  "eval_sc10:evaluation:${eval_count}:smoke:sc10:none"
+  "eval_hard_pool10_recurrent:evaluation:${eval_count}:evaluation:hard_pool10:hard_pool10"
+  "eval_unanimous_pool10_recurrent:evaluation:${eval_count}:evaluation:unanimous_pool10:unanimous_pool10"
+  "$eval4_spec"
 )
 pids=(); names=()
 for i in "${!eval_specs[@]}"; do

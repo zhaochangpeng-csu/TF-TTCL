@@ -158,7 +158,15 @@ def prepare_mathvista_continual(source: Path, out: Path, exclude_paths: list[Pat
     )
 
 
-def prepare_scienceqa_continual(source: Path, img_root: Path, out: Path, exclude_paths: list[Path], seed: int) -> None:
+def prepare_scienceqa_continual(
+    source: Path,
+    img_root: Path,
+    out: Path,
+    exclude_paths: list[Path],
+    seed: int,
+    eval_per_domain: int = 25,
+    reuse_calibration: Path | None = None,
+) -> None:
     if out.exists():
         raise FileExistsError(out)
     excluded_ids, excluded_hashes = load_exclusions(exclude_paths, img_root=img_root)
@@ -224,20 +232,43 @@ def prepare_scienceqa_continual(source: Path, img_root: Path, out: Path, exclude
             "answer_type": "text",
         })
 
-    cal_counts = (13, 13, 12, 12)
-    eval_n = 25
     cal_items, eval_items = [], []
-    for sk, cn in zip(target_skills, cal_counts):
-        items = buckets[sk]
-        if len(items) < cn + eval_n:
-            raise ValueError(f"Skill {sk} has only {len(items)} disjoint items (need {cn + eval_n})")
-        cal_items.extend(items[:cn])
-        eval_items.extend(items[cn : cn + eval_n])
+    if reuse_calibration is not None:
+        cal_manifest = json.loads((reuse_calibration / "manifest.json").read_text(encoding="utf-8"))
+        cal_meta = cal_manifest["splits"]["calibration"]
+        cal_rows = [json.loads(l) for l in (reuse_calibration / "calibration/inference.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+        for row, dom in zip(cal_rows, cal_meta["domains"]):
+            reject_labels(row)
+            img_b = (reuse_calibration / "calibration/images" / Path(row["image"]).name).read_bytes()
+            cal_items.append({
+                "id": str(row["id"]),
+                "question": str(row["question"]),
+                "choices": list(row["choices"]),
+                "image_bytes": img_b,
+                "image_sha256": sha256_bytes(img_b),
+                "domain": dom,
+                "source_name": "",
+                "answer_type": str(row.get("answer_type") or "text"),
+            })
+        for sk in target_skills:
+            items = buckets[sk]
+            if len(items) < eval_per_domain:
+                raise ValueError(f"Skill {sk} has only {len(items)} disjoint items (need {eval_per_domain})")
+            eval_items.extend(items[:eval_per_domain])
+    else:
+        cal_counts = (13, 13, 12, 12)
+        for sk, cn in zip(target_skills, cal_counts):
+            items = buckets[sk]
+            if len(items) < cn + eval_per_domain:
+                raise ValueError(f"Skill {sk} has only {len(items)} disjoint items (need {cn + eval_per_domain})")
+            cal_items.extend(items[:cn])
+            eval_items.extend(items[cn : cn + eval_per_domain])
 
     _write_continual_splits(
         out, "scienceqa_img", cal_items, eval_items,
         excluded_ids, excluded_hashes, target_skills, seed,
         bucket_counts={s: len(buckets[s]) for s in target_skills},
+        cal_already_excluded=(reuse_calibration is not None),
     )
 
 
@@ -251,6 +282,7 @@ def _write_continual_splits(
     domain_order: tuple[str, ...],
     seed: int,
     bucket_counts: dict[str, int],
+    cal_already_excluded: bool = False,
 ) -> None:
     shuffled_eval = list(eval_items)
     random.Random(seed).shuffle(shuffled_eval)
@@ -301,8 +333,10 @@ def _write_continual_splits(
     ev_h_set = set(splits_meta["evaluation"]["image_sha256"])
     assert not (cal_id_set & ev_id_set), "Calibration/evaluation ID overlap!"
     assert not (cal_h_set & ev_h_set), "Calibration/evaluation image hash overlap!"
-    assert not ((cal_id_set | ev_id_set) & excluded_ids), "Excluded ID overlap!"
-    assert not ((cal_h_set | ev_h_set) & excluded_hashes), "Excluded image hash overlap!"
+    check_ids = ev_id_set if cal_already_excluded else (cal_id_set | ev_id_set)
+    check_h = ev_h_set if cal_already_excluded else (cal_h_set | ev_h_set)
+    assert not (check_ids & excluded_ids), "Excluded ID overlap!"
+    assert not (check_h & excluded_hashes), "Excluded image hash overlap!"
 
     manifest = {
         "dataset": dataset,
@@ -338,13 +372,18 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--exclude", type=Path, nargs="*", default=[])
     p.add_argument("--seed", type=int, default=20261212)
+    p.add_argument("--eval-per-domain", type=int, default=25)
+    p.add_argument("--reuse-calibration", type=Path, default=None)
     a = p.parse_args()
     if a.dataset == "mathvista_mc":
         prepare_mathvista_continual(a.source, a.out, a.exclude, a.seed)
     else:
         if a.img_root is None:
             raise ValueError("--img-root is required for scienceqa_img")
-        prepare_scienceqa_continual(a.source, a.img_root, a.out, a.exclude, a.seed)
+        prepare_scienceqa_continual(
+            a.source, a.img_root, a.out, a.exclude, a.seed,
+            eval_per_domain=a.eval_per_domain, reuse_calibration=a.reuse_calibration,
+        )
 
 
 if __name__ == "__main__":
