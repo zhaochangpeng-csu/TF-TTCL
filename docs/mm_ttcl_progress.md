@@ -358,3 +358,10 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
      - **微观机制突破（`3B` 自验证器奉承坍塌 / Verifier Sycophancy）**：`3B` 校准阶段 `unanimous` 接受率达 `96.8%`（`182/188`）、阈值坍塌至 `0.1585`（`hard` `0.1647`），评测阶段 `unanimous` 验证器 `65/65` **100% 放行、0 拒判**。
      - **精确容量相变**：`hard_rec − SC@10` 精确单调翻正（**`-3.0 pp` [3B, 负向滚雪球] → `0.0 pp` [7B, 临界点] → `+6.0 pp` [8B, 正反馈闭环]**），`hard` 循环 − 打乱同样单调翻正（**`-3.0 pp → +1.0 pp → +4.0 pp`**）；高纯度 `unanimous_rec − SC@10` 全域严格非负并单调上升（**`0.0 pp` [3B, 彻底阻断中毒并在溶液浓度上 `+24.0 pp`] → `+2.0 pp` [7B, `2/0` 零退化] → `+4.0 pp` [8B, `6/2`]**），`unanimous − hard` 呈现精确交叉（**`+3.0 pp → +2.0 pp → -2.0 pp`**）。判别达标模型（`7B + 8B`, `N = 200`）上 `unanimous_rec` 与 `hard_rec` 均相对 `SC@10` 提升 **`+3.00 pp`**（后半段 `+3.85 pp [5/1]` 与 `+5.77 pp [8/2]`）。
 - 完整三模型汇总报告见 `docs/results/mm_ttcl_crossmodel_3backbones.md`。
+
+### 2026-12-13：因果干预消融 — 跨尺度解耦验证器（`Qwen2.5-VL-3B` Solver + `Qwen3-VL-8B` Verifier，commit `85ab1f5`）
+
+- 新增 opt-in 解耦验证器支持（`--verifier-url` / `--verifier-model` / `--verifier-name` / `--verifier-revision`，纳入阈值身份与加密级 `audit_rule_memory.py` 核验，海光容器 115 项全量单测 `OK`），并在海光 8 卡上并行完成 `cal50 × 2 → eval100 × 4` 完整 2×2 因果干预（`/data/cp-experiments/mm-ttcl-decoupled-3b8b-sqa-20261213`，全部退出码 `0`、0 截断、HCU 0–7 归 `0%`）。
+- **核心因果结论（证伪单一验证器瓶颈，确立三阶段内生相变机理）**：
+  1. 仅将 Verifier 从 `3B` 换为 `8B` 即**彻底治愈 `3B` 奉承坍塌**：`cal50` 接受率从 `96.8% → 7.1%`（`unanimous`）与 `58.4% → 9.4%`（`hard`），冻结阈值从 `0.1585 / 0.1647` 恢复至 **`0.5576 / 0.5721`**，`eval100` `unanimous_rec` 验证拒判率从 `0% (0/65)` 升至 **`64.5% (49/76)`**，`hard_rec` 输入 Token 节省 **24.6%**，磁极最难技能回升 `+4` 至 `+8 pp`，并消除 `hard_only` 的 `-3.0 pp` 循环滚雪球中毒（`hard_rec` `63% → 64%`，循环 − 打乱 `-3.0 → 0.0 pp`）。
+  2. **然而仅修复验证器仍不足以将 `3B` 推过 `SC@10`（`66.0%`）**：`unanimous_decoupled_rec` `63.0%`（`2/5`）、`hard_decoupled_rec` `64.0%`（`8/10`）。逐题溯源证实 `3B` 同时受限于 **Stage 1 规则抽象残缺**（如 `idx=18` 遗漏磁力与距离反比方向、`idx=69` 从 5/5 错题总结错误启发式）与 **Stage 3 规则执行力**，从而从因果上证实 `3B → 7B → 8B-NextGen` 是真正的**基座能力内生相变**。详见 `docs/results/mm_ttcl_crossmodel_3backbones.md` 第 4 节。
