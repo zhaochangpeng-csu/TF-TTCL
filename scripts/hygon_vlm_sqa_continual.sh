@@ -18,7 +18,7 @@ cd "$project"
 
 export MM_TTCL_SOURCE_ID="base-crossmodel-sqa-continual"
 export MM_TTCL_CONTEXT_LIMIT="$max_model_len"
-export MM_TTCL_CANDIDATE_MAX_TOKENS=1024
+export MM_TTCL_CANDIDATE_MAX_TOKENS="${MM_TTCL_CANDIDATE_MAX_TOKENS:-1024}"
 export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
 export PYTHONPATH="$assets/Qwen3-VL-Embedding-repo:$assets/qwen-vl-utils-client:$deps:$project"
 
