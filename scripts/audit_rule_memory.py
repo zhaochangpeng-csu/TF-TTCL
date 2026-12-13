@@ -141,6 +141,8 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 vc=verify_calls.get(rule.rule_id)
                 if vc is None or vc.get('image_hashes')!=[row['image_hashes'][0],rule.image_hash]:
                     raise ValueError('Evidence verification call missing historical image')
+                if m.get('rule_verifier_model') and vc.get('model')!=m['rule_verifier_model']:
+                    raise ValueError('Decoupled verifier model mismatch in verification call')
             if x['reason']=='injection_cap': summaries['injection_capped']+=1
             summaries['context_truncated']+=int(x['context_truncated']); summaries['injected']+=int(x['injected'])
             if x['injected']:

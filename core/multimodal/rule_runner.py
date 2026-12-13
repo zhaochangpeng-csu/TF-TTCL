@@ -118,7 +118,9 @@ class RuleMemoryRunner(DirectRunner):
                  verifier_style: str = 'v1', evidence_injection: str = 'full',
                  min_positive_support: int = 1, inject_gate: str = 'always',
                  accept_gate: str = 'always', adjudicate: str = 'none',
-                 fusion: str = 'none', write_scope: str = 'all', **kwargs):
+                 fusion: str = 'none', write_scope: str = 'all',
+                 verifier_backend=None, verifier_context_fits=None,
+                 verifier_model_revision: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -189,11 +191,16 @@ class RuleMemoryRunner(DirectRunner):
             identity['fusion']=fusion
         if write_scope != 'all':
             identity['write_scope']=write_scope
+        if verifier_backend is not None:
+            identity['verifier_model']=str(verifier_backend.model_name)
+            identity['verifier_revision']=str(verifier_model_revision or '')
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
         self.rule_embedder=rule_embedder; self.rule_store_mode=rule_store; self.query_mode=query_mode
         self.phase=phase; self.threshold=threshold; self.context_fits=context_fits
+        self.verifier_backend=verifier_backend
+        self.verifier_context_fits=verifier_context_fits or context_fits
         self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
@@ -231,6 +238,9 @@ class RuleMemoryRunner(DirectRunner):
                             'rule_query_instruction':getattr(rule_embedder,'instruction',None),
                             'context_budget_margin':getattr(context_fits,'margin',None),
                             'rule_threshold_identity':identity})
+        if verifier_backend is not None:
+            self.config['rule_verifier_model']=str(verifier_backend.model_name)
+            self.config['rule_verifier_revision']=str(verifier_model_revision or '')
         self.config_sha=_digest(self.config)
         self.store=OnlineRuleStore(self.output/'rules.sqlite',self.config_sha)
         self.rules: list[RuleEntry]=[]
@@ -353,10 +363,11 @@ class RuleMemoryRunner(DirectRunner):
                 else:
                     text+='\nImage 1 is the current image; image 2 and this trajectory are historical evidence: '+rule.trajectory
                 images.append(rule.image_path)
-            if not self.context_fits(verifier_sys,text,images,160):
+            if not self.verifier_context_fits(verifier_sys,text,images,160):
                 return None,'context_limit_before_verification'
             call=self._call(verifier_sys,text,images,SamplingConfig(temperature=0.0,max_tokens=160,
-                            seed=self.seed+100*index+40,output_schema=VERIFIER_SCHEMA))
+                            seed=self.seed+100*index+40,output_schema=VERIFIER_SCHEMA),
+                            backend=self.verifier_backend)
             call['rule_id']=rule.rule_id; call['purpose']='rule_applicability'; verification_calls.append(call)
             try:
                 result=json.loads(call['response']['content'])

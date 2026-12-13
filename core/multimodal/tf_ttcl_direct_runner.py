@@ -304,12 +304,15 @@ class DirectRunner:
         return len(rows)
 
     def _call(self, system: str, user: str, images: Sequence[str],
-              sampling: SamplingConfig) -> dict[str, Any]:
+              sampling: SamplingConfig, *, backend=None) -> dict[str, Any]:
+        active_backend = backend or self.backend
         call = {"system": system, "user": user, "image_paths": list(images),
                 "image_hashes": [sha256_file(path) for path in images],
                 "sampling": asdict(sampling)}
+        if backend is not None:
+            call["model"] = active_backend.model_name
         try:
-            response = self.backend.generate(system, user, images, sampling)
+            response = active_backend.generate(system, user, images, sampling)
             call['response'] = asdict(response)
         except Exception as error:
             call['error'] = type(error).__name__ + ': ' + str(error)

@@ -202,6 +202,59 @@ class RuleV8ContinualTests(unittest.TestCase):
             self.assertEqual(rep["write_gated_uncertain"], 1)
             self.assertEqual(rep["rule_count"], 1)
 
+    def test_decoupled_verifier_backend_isolation_and_audit(self):
+        from PIL import Image
+        class FakeStrongVerifier:
+            model_name = "Qwen/Qwen3-VL-8B-Instruct"
+            def __init__(self):
+                self.calls = []
+            def generate(self, system, user, images, sampling):
+                self.calls.append({"system": system, "user": user, "images": list(images)})
+                return GenerationResponse(
+                    json.dumps({"applicable": True, "reason": "strong verifier accepted"}),
+                    completion_tokens=4, logprobs=[-0.05] * 4, finish_reason="stop",
+                )
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            imgs = []
+            for i in range(2):
+                p = root / f"img_{i}.png"
+                Image.new("RGB", (200, 200), (100 + i * 10, 120, 140)).save(p)
+                imgs.append(str(p))
+            samples = [
+                MultimodalSample("40", "scienceqa_img", "Which beaker has higher concentration?", (imgs[0],), ("Left", "Right")),
+                MultimodalSample("41", "scienceqa_img", "Compare particle density in two containers.", (imgs[1],), ("A", "B")),
+            ]
+            solver = FakeV8Backend()
+            verifier = FakeStrongVerifier()
+            ids = tuple(f"scienceqa_img:{s.sample_id}" for s in samples)
+            th = FrozenThreshold(-1.0, "image_text", ids, "0" * 64)
+            out = root / "run_decoupled"
+            RuleMemoryRunner(
+                solver, FakeTextEmbedder(), samples, out, "src", "vlm-3b-rev", "emb-rev",
+                rewrite_mode="none", rule_embedder=FakeRuleEmbedder(), rule_store="evidence",
+                query_mode="image_text", phase="calibration", threshold=th, threshold_sha256="",
+                context_fits=lambda *a, **k: True, rule_style="visual_checklist_v3",
+                max_injected_per_kind=1, verifier_style="method_transfer_v2",
+                evidence_injection="text_only", min_positive_support=5,
+                inject_gate="disagreement", accept_gate="always",
+                fusion="pool10_hard_rule", write_scope="unanimous_only",
+                verifier_backend=verifier, verifier_context_fits=lambda *a, **k: True,
+                verifier_model_revision="vlm-8b-rev",
+            ).run()
+            # Verifier received the rule applicability call; solver did NOT receive any applicability call!
+            self.assertEqual(len(verifier.calls), 1)
+            self.assertFalse(any(c["system"] == VERIFIER_SYSTEM_V2 for c in solver.calls))
+            manifest = json.loads((out / "manifest.json").read_text())
+            self.assertEqual(manifest["rule_verifier_model"], "Qwen/Qwen3-VL-8B-Instruct")
+            self.assertEqual(manifest["rule_verifier_revision"], "vlm-8b-rev")
+            self.assertEqual(manifest["rule_threshold_identity"]["verifier_model"], "Qwen/Qwen3-VL-8B-Instruct")
+            self.assertEqual(manifest["rule_threshold_identity"]["verifier_revision"], "vlm-8b-rev")
+            rep = audit(out, 2)
+            self.assertEqual(rep["verification_true"], 1)
+            self.assertEqual(rep["rule_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

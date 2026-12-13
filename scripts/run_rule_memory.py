@@ -40,6 +40,10 @@ def main():
     p.add_argument('--write-scope',choices=['all','hard_only','unanimous_only'],default='all')
     p.add_argument('--vlm-name',default='Qwen/Qwen2.5-VL-7B-Instruct')
     p.add_argument('--vlm-revision',default='cc594898137f460bfe9f0759e9844b3ce807cfb5')
+    p.add_argument('--verifier-url',default=None)
+    p.add_argument('--verifier-model',type=Path,default=None)
+    p.add_argument('--verifier-name',default=None)
+    p.add_argument('--verifier-revision',default='auto')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -61,6 +65,19 @@ def main():
     candidate=Qwen3TextEmbedder(str(a.embedding),device=a.embedding_device)
     candidate_revision=sha(a.embedding/'model.safetensors')
     budget=QwenContextBudget(str(a.vlm_model),int(os.environ.get('MM_TTCL_CONTEXT_LIMIT','32768')),margin=512)
+    verifier_backend=None; verifier_budget=None; verifier_rev=None
+    if a.verifier_url:
+        if not a.verifier_model or not a.verifier_name:
+            raise ValueError('--verifier-url requires --verifier-model and --verifier-name')
+        verifier_backend=OpenAIVLMClient(a.verifier_url,a.verifier_name)
+        if a.verifier_name not in [x.id for x in verifier_backend.client.models.list().data]:
+            raise ValueError('Expected frozen verifier VLM is not served: '+a.verifier_name)
+        verifier_rev=a.verifier_revision
+        if verifier_rev=='auto':
+            v_manifest=a.verifier_model/'model-sha256.txt'
+            verifier_rev=sha(v_manifest if v_manifest.is_file() else (a.verifier_model/'config.json'))
+        v_limit=int(os.environ.get('MM_TTCL_VERIFIER_CONTEXT_LIMIT',os.environ.get('MM_TTCL_CONTEXT_LIMIT','32768')))
+        verifier_budget=QwenContextBudget(str(a.verifier_model),v_limit,margin=512)
     ids=tuple(f'{s.dataset}:{s.sample_id}' for s in samples)
     threshold=load_frozen_threshold(a.threshold_file) if a.threshold_file else FrozenThreshold(-1.0,a.query,ids,'0'*64)
     threshold_sha=sha(a.threshold_file) if a.threshold_file else ''
@@ -73,5 +90,6 @@ def main():
                      verifier_style=a.verifier_style,evidence_injection=a.evidence_injection,
                      min_positive_support=a.min_positive_support,inject_gate=a.inject_gate,
                      accept_gate=a.accept_gate,adjudicate=a.adjudicate,fusion=a.fusion,
-                     write_scope=a.write_scope).run()
+                     write_scope=a.write_scope,verifier_backend=verifier_backend,
+                     verifier_context_fits=verifier_budget,verifier_model_revision=verifier_rev).run()
 if __name__=='__main__':main()
