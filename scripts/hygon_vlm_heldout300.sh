@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# Cross-model validation Wave 1: OpenGVLab/InternVL3-8B-hf on heldout300 (TextVQA VisOnly + TextVQA/ScienceQA/MathVista SC@10).
+# Cross-model Wave 1: Generic VLM backbone on heldout300 (TextVQA VisOnly + TextVQA/ScienceQA/MathVista SC@10).
 set -euo pipefail
 runroot="${MM_TTCL_RUN_ROOT:?}"
+vlm_dir="${MM_TTCL_VLM_DIR:?}"
+vlm_name="${MM_TTCL_VLM_NAME:?}"
 port_base="${MM_TTCL_PORT_BASE:-20510}"
+max_model_len="${MM_TTCL_CONTEXT_LIMIT:-32768}"
 
 project="$runroot/project"
 out="$runroot/results"
 old=/data/cp-experiments/tf-ttcl-hygon-20261124
 assets=/data/cp-experiments/mm-ttcl-assets-20261210
 deps=/data/cp-experiments/mm-ttcl-mathvista-20261210/deps
-vlm_dir=/data/cp-experiments/models/InternVL3-8B-hf
-vlm_name="OpenGVLab/InternVL3-8B-hf"
 mkdir -p "$out"
 cd "$project"
 
-export MM_TTCL_SOURCE_ID="base-internvl3-heldout300"
-export MM_TTCL_CONTEXT_LIMIT=16384
+export MM_TTCL_SOURCE_ID="base-crossmodel-heldout300"
+export MM_TTCL_CONTEXT_LIMIT="$max_model_len"
 export MM_TTCL_CANDIDATE_MAX_TOKENS=1024
 export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 TOKENIZERS_PARALLELISM=false HF_HUB_OFFLINE=1
 export PYTHONPATH="$assets/Qwen3-VL-Embedding-repo:$assets/qwen-vl-utils-client:$deps:$project"
@@ -72,7 +73,7 @@ worker() (
 
   setsid env HIP_VISIBLE_DEVICES="$device" VLLM_USE_FLASHINFER_SAMPLER=0 vllm serve "$vlm_dir" \
     --served-model-name "$vlm_name" --host 127.0.0.1 --port "$port" --trust-remote-code \
-    --gpu-memory-utilization 0.78 --max-model-len 16384 --limit-mm-per-prompt '{"image":4}' \
+    --gpu-memory-utilization 0.78 --max-model-len "$max_model_len" \
     > "$dir/vllm.log" 2>&1 &
   service_pid=$!
   ready=0
