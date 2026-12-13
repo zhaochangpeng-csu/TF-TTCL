@@ -73,6 +73,8 @@ class OpenAIVLMClient:
             request["top_p"] = sampling.top_p
         if sampling.seed is not None:
             request["seed"] = sampling.seed
+        if sampling.presence_penalty is not None:
+            request["presence_penalty"] = sampling.presence_penalty
         if sampling.request_logprobs:
             request.update({"logprobs": True, "top_logprobs": 1})
         if sampling.output_schema is not None:

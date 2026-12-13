@@ -329,18 +329,20 @@ class DirectRunner:
         user = format_question(question, sample.choices, sample.metadata)
         from .schema import GenerationResponse
         greedy_retry = os.environ.get("MM_TTCL_GREEDY_LENGTH_RETRY") == "1"
-        max_retries = 2 if (sampled or greedy_retry) else 0
+        max_retries = 4 if greedy_retry else (2 if sampled else 0)
         call = None
         response = None
         for attempt in range(max_retries + 1):
-            use_temp = 0.7 if sampled else (0.3 if attempt > 0 else 0.0)
+            use_temp = 0.7 if (sampled or attempt > 0) else 0.0
             use_top_p = 0.9 if (sampled or attempt > 0) else None
+            use_pp = (1.5 if attempt >= 2 else 1.0) if (greedy_retry and attempt > 0) else None
             sampling = SamplingConfig(
                 temperature=use_temp,
                 top_p=use_top_p,
                 max_tokens=self.candidate_max_tokens,
                 seed=self.seed + 100 * index + offset + (1_000_003 * attempt if attempt > 0 else 0),
                 request_logprobs=True,
+                presence_penalty=use_pp,
             )
             call = self._call(system, user, sample.image_paths if image_paths is None else image_paths, sampling)
             response = GenerationResponse(**call["response"])
@@ -349,6 +351,8 @@ class DirectRunner:
                     call["length_retry_attempts"] = attempt
                     if not sampled:
                         call["greedy_length_fallback_temp"] = use_temp
+                    if use_pp is not None:
+                        call["retry_presence_penalty"] = use_pp
                 break
             if not ((sampled or greedy_retry) and response.finish_reason == 'length' and attempt < max_retries):
                 raise ValueError(f'Candidate {role} sample {index} did not finish normally: '

@@ -40,6 +40,7 @@ class SamplingConfig:
     seed: int | None = None
     request_logprobs: bool = False
     output_schema: dict[str, Any] | None = None
+    presence_penalty: float | None = None
 
 
 @dataclass
