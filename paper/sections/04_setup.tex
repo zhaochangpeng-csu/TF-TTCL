@@ -5,7 +5,7 @@
 To chart self-evolution across model scale and architectural generation under identical inference infrastructure, we evaluate three open-weight VLMs served via \textsc{vLLM}~\citep{kwon2023vllm} on an 8-HCU server (32K context window, \texttt{candidate\_max\_tokens=1024}, $T{=}0.7$ for stochastic candidates, $T{=}0.0$ for greedy, verification, and rule summarization):
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item \textbf{\textsc{Qwen2.5-VL-3B-Instruct}}~\citep{bai2025qwen25vl} (low-capacity regime);
-  \item \textbf{\textsc{Qwen2.5-VL-7B-Instruct}}~\citep{bai2025qwen25vl} (mid-capacity / phase-boundary regime);
+  \item \textbf{\textsc{Qwen2.5-VL-7B-Instruct}}~\citep{bai2025qwen25vl} (mid-capacity / capability-threshold regime);
   \item \textbf{\textsc{Qwen3-VL-8B-Instruct}}~\citep{qwen2025qwen3vl} (next-generation sharper reasoning regime).
 \end{itemize}
 All rule embeddings use frozen \textsc{Qwen3-VL-Embedding-2B} and candidate clustering uses frozen \textsc{Qwen3-Embedding-0.6B}. We also attempted a non-Qwen family preflight with \textsc{InternVL3-8B-hf}, which failed at model loading under our hardware's \texttt{vllm\_hcu 0.11.0} build due to a missing \texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} architectural mapping; we document this transparently in Appendix~\ref{app:transparency} and discuss cross-family generalization in Section~\ref{sec:limitations}.

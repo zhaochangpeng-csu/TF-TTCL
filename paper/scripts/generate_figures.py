@@ -111,7 +111,7 @@ def make_fig1_phase_transition() -> None:
     ax2.plot(x2, hard_vs_sc10, "-o", color=C_VERM, linewidth=2.4, markersize=8,
              label="Contrastive hard_rec − SC@10", zorder=4)
     ax2.plot(x2, unan_vs_sc10, "-s", color=C_TEAL, linewidth=2.4, markersize=7.5,
-             label="High-Purity unan_rec − SC@10", zorder=4)
+             label="High-Reliability unan_rec − SC@10", zorder=4)
     ax2.plot(x2, hard_rec_shuf, "--^", color=C_PURPLE, linewidth=1.9, markersize=7,
              label="Order Effect (hard Rec − Shuf)", zorder=3)
 
@@ -135,7 +135,7 @@ def make_fig1_phase_transition() -> None:
     ax2.set_ylabel("Continual Memory Gain (pp)")
     ax2.set_xlim(-0.38, 2.38)
     ax2.set_ylim(-4.8, 9.5)
-    ax2.set_title("(b) Online Self-Evolution Phase Transition (SQA Continual)")
+    ax2.set_title("(b) Online Self-Evolution Regime Shift (SQA Continual)")
     ax2.legend(loc="lower right", frameon=True, fontsize=8.3)
 
     save_fig(fig, "fig1_phase_transition")
@@ -174,7 +174,7 @@ def make_fig2_consensus_purity() -> None:
     ax1.set_xticklabels(groups, fontsize=8.8)
     ax1.set_ylabel("True Pseudo-Label Accuracy (%)")
     ax1.set_ylim(25, 105)
-    ax1.set_title("(a) Universal Label-Free Consensus-Purity Law")
+    ax1.set_title("(a) Universal Label-Free Consensus-Reliability Gap")
     ax1.legend(loc="lower left", frameon=True)
 
     # Panel (b): Diagnostic Evolution on Qwen2.5-VL-7B heldout300 (N=300)
@@ -361,7 +361,7 @@ def make_fig4_scaled_n600_and_order() -> None:
     ax2.set_xlim(-0.4, 12.4)
     ax2.set_title("(b) 4/4 Order Causality Proof (Recurrent > Shuffled)")
     ax2.text(0.98, 0.95,
-             "Self-Reinforcing Purity Lift (8B):\n"
+             "Self-Reinforcing Write Accuracy (8B):\n"
              "eval100: 60.9% (shuf) → 70.0% (rec)\n"
              "eval200: 52.3% (shuf) → 59.5% (rec)",
              transform=ax2.transAxes, ha="right", va="top", fontsize=7.9, color=C_DARK,

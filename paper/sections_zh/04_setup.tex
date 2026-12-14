@@ -2,10 +2,10 @@
 \label{sec:setup}
 
 \paragraph{评测底座与推理服务配置。}
-为在同一基础设施下系统刻画跨尺度与跨代自进化相变规律，我们在 8 卡海光 HCU 服务器上通过 \textsc{vLLM}~\citep{kwon2023vllm} 部署三款开源 VLM 底座（上下文上限 32K，\texttt{candidate\_max\_tokens=1024}，随机候选 $T{=}0.7$，贪心/验证/摘要 $T{=}0.0$）：
+为在同一基础设施下系统刻画跨尺度与跨代自进化能力阈值规律，我们在 8 卡海光 HCU 服务器上通过 \textsc{vLLM}~\citep{kwon2023vllm} 部署三款开源 VLM 底座（上下文上限 32K，\texttt{candidate\_max\_tokens=1024}，随机候选 $T{=}0.7$，贪心/验证/摘要 $T{=}0.0$）：
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item \textbf{\textsc{Qwen2.5-VL-3B-Instruct}}~\citep{bai2025qwen25vl}（低容量区间）；
-  \item \textbf{\textsc{Qwen2.5-VL-7B-Instruct}}~\citep{bai2025qwen25vl}（中等容量 / 相变临界区间）；
+  \item \textbf{\textsc{Qwen2.5-VL-7B-Instruct}}~\citep{bai2025qwen25vl}（中等容量 / 能力临界区间）；
   \item \textbf{\textsc{Qwen3-VL-8B-Instruct}}~\citep{qwen2025qwen3vl}（新一代高锐度推理区间）。
 \end{itemize}
 规则向量检索统一采用冻结 \textsc{Qwen3-VL-Embedding-2B}，候选划分采用冻结 \textsc{Qwen3-Embedding-0.6B}。我们亦对非 Qwen 家族的 \textsc{InternVL3-8B-hf} 进行了预检，因当前硬件容器的 \texttt{vllm\_hcu 0.11.0} 尚未映射 \texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} 架构而无法加载；详见附录~\ref{app:transparency} 与第~\ref{sec:limitations}~节讨论。

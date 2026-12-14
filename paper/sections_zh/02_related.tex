@@ -2,7 +2,7 @@
 \label{sec:related}
 
 \paragraph{自进化与经验学习智能体。}
-越来越多研究为冻结语言智能体配备跨任务演进的非参数记忆。\textsc{Reflexion}~\citep{shinn2023reflexion} 与 \textsc{Self-Refine}~\citep{madaan2023selfrefine} 借助环境反馈或自我反思在单任务内迭代纠错；\textsc{Voyager}~\citep{wang2024voyager} 在 Minecraft 中依赖程序化验证持续沉淀可执行技能库。跨任务层面，\textsc{ExpeL}~\citep{zhao2024expel} 从训练轨迹中提炼通用自然语言洞见；\textsc{Agent Workflow Memory}（\textsc{AWM}；\citealt{wang2025awm}）在离线与在线场景下归纳可复用网页工作流；\textsc{Dynamic Cheatsheet}~\citep{suzgun2025dynamiccheatsheet} 维护随推理流演进的文本策略备忘录；\tfttcl{}~\citep{zheng2026tfttcl} 提出免权重更新的「探索--反思--引导」对比规则循环。然而，已有工作要么在经验收集期依赖外部验证器/真值奖励，要么仅限于纯文本与前沿闭源模型，鲜有对开源多模态模型容量相变边界的系统刻画。与此同时，\citet{huang2024selfcorrect} 警示无外部信号的内在自纠错易致性能退化。本文面向\emph{无真值多模态}自进化填补了这一空白：阐明直接移植坍塌机理、刻画容量--纯度--流长相变定律，并通过因果干预揭示三阶段乘积瓶颈。
+越来越多研究为冻结语言智能体配备跨任务演进的非参数记忆。\textsc{Reflexion}~\citep{shinn2023reflexion} 与 \textsc{Self-Refine}~\citep{madaan2023selfrefine} 借助环境反馈或自我反思在单任务内迭代纠错；\textsc{Voyager}~\citep{wang2024voyager} 在 Minecraft 中依赖程序化验证持续沉淀可执行技能库。跨任务层面，\textsc{ExpeL}~\citep{zhao2024expel} 从训练轨迹中提炼通用自然语言洞见；\textsc{Agent Workflow Memory}（\textsc{AWM}；\citealt{wang2025awm}）在离线与在线场景下归纳可复用网页工作流；\textsc{Dynamic Cheatsheet}~\citep{suzgun2025dynamiccheatsheet} 维护随推理流演进的文本策略备忘录；\tfttcl{}~\citep{zheng2026tfttcl} 提出免权重更新的「探索--反思--引导」对比规则循环。然而，已有工作要么在经验收集期依赖外部验证器/真值奖励，要么仅限于纯文本与前沿闭源模型，鲜有对开源多模态模型能力阈值边界的系统刻画。与此同时，\citet{huang2024selfcorrect} 警示无外部信号的内在自纠错易致性能退化。本文面向\emph{无真值多模态}自进化填补了这一空白：阐明直接移植坍塌机理、刻画能力--可靠性--流长自进化规律，并通过因果干预揭示三阶段乘积瓶颈。
 
 \paragraph{测试时计算扩展与自洽采样。}
 测试时计算扩展通过将更多采样或验证算力分配给难题来提升推理上限~\citep{wang2023selfconsistency,snell2025scaling}。尽管自洽多数投票（\textsc{SC@$K$}）对较弱或高熵模型通常有效，但其与高锐度新一代 VLM 以及持续记忆间的交互尚缺乏系统研究。本文在三个尺度上设立严格同算力的无记忆自适应 \textsc{SC@10} 对照，揭示了 \textsc{Qwen3-VL-8B} 上的\emph{盲目扩展符号翻转}，并证明在线验证记忆恰能在此处突破无记忆天花板。

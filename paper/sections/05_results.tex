@@ -1,7 +1,7 @@
 \section{Experimental Results}
 \label{sec:results}
 
-We present our empirical findings across five progressively deeper studies totaling $N{=}2{,}100$ audited evaluations: (1)~direct-transfer collapse and the blind test-time scaling sign-flip on held-out i.i.d.\ streams (\S\ref{sec:res_iid}); (2)~the universal label-free consensus-purity law and three-scale continual phase transition (\S\ref{sec:res_phase}); (3)~causal intervention proving the three-stage multiplicative bottleneck (\S\ref{sec:res_causal}); (4)~scaled long-horizon continual evaluation and 4/4 order causality across $N{=}600$ paired streams (\S\ref{sec:res_n600}); and (5)~the heterogeneous domain safety boundary (\S\ref{sec:res_hetero}).
+We present our empirical findings across five progressively deeper studies totaling $N{=}2{,}100$ audited evaluations: (1)~direct-transfer collapse and the blind test-time scaling sign-flip on held-out i.i.d.\ streams (\S\ref{sec:res_iid}); (2)~the universal label-free consensus-reliability law and three-scale continual regime shift (\S\ref{sec:res_phase}); (3)~causal intervention proving the three-stage multiplicative bottleneck (\S\ref{sec:res_causal}); (4)~scaled long-horizon continual evaluation and 4/4 order causality across $N{=}600$ paired streams (\S\ref{sec:res_n600}); and (5)~the heterogeneous domain safety boundary (\S\ref{sec:res_hetero}).
 
 \subsection{Direct-Transfer Collapse, \mmttcl{} Recovery, and Blind Scaling Sign-Flip (\texttt{heldout300}, $N{=}900$)}
 \label{sec:res_iid}
@@ -42,21 +42,21 @@ Crucially, strict compute-matched factor decomposition reveals a sharp task-moda
 \paragraph{Cross-Scale Blind Scaling Sign-Flip ($N{=}900$).}
 Extending \texttt{heldout300} across all three backbones uncovers a striking phenomenon (Figure~\ref{fig:phase_transition}a and Figure~\ref{fig:consensus_purity}b): \textbf{blind test-time sampling (\textsc{SC@10} $-$ Greedy) flips sign monotonically with backbone sharpness}. On \textsc{Qwen2.5-VL-3B}, \textsc{SC@10} boosts 3-benchmark accuracy by \textbf{$+3.90\pp$} ($70.60\% \to 74.50\%$, $18/6$, $p{=}0.0227$, CI $[+0.90,+7.03]$; \textsc{MathVista-MC} $+12.0\pp$, $13/1$, $p{=}0.0018$). On \textsc{Qwen2.5-VL-7B}, \textsc{SC@10} still gains $+2.84\pp$ ($83.03\% \to 85.87\%$). Yet on the sharper next-generation \textsc{Qwen3-VL-8B} ($83.3\%$ unanimous rate vs.\ $57.0\%$ on 3B), \textsc{SC@10} \emph{degrades} accuracy by \textbf{$-2.13\pp$} ($84.13\% \to 82.00\%$), dropping $-5.0\pp$ vs.\ \textsc{SC@5} on \textsc{MathVista-MC} ($0/5$, $p{=}0.0625$, CI $[-10,-1]$). Conversely, lossless high-res \textsc{VisOnly} stays non-negative across all three scales ($+0.30 / +3.20 / +0.30\pp$ vs.\ \textsc{SC@10}).
 
-\subsection{Universal Consensus-Purity Law and Three-Scale Continual Phase Transition ($N{=}300$)}
+\subsection{Universal Consensus--Reliability Principle and Three-Scale Continual Regime Shift ($N{=}300$)}
 \label{sec:res_phase}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_consensus_purity.pdf}
-  \caption{\textbf{Universal Label-Free Consensus-Purity Law and Calibration Diagnostics.}
+  \caption{\textbf{Universal Label-Free Consensus--Reliability Principle and Direct-Transfer Recovery.}
   \textbf{(a)} Without ground-truth labels, $5/5$ unanimous pseudo-labels consistently reach $82.4\%\text{--}85.9\%$ accuracy across all three backbones ($84.90\%$ pooled across $N{=}600$), outperforming disagreement majorities by $+24.8\pp$ (3B) $\to$ $+32.4\pp$ (7B) $\to$ $+40.5\pp$ (8B).
-  \textbf{(b)} Independent zero-label \texttt{cal50} calibration cleanly separates backbone regimes: 3B suffers verifier sycophancy collapse ($\theta_{\text{cal}} \approx 0.16$, $96.8\%$ acceptance), 7B restores discriminability ($\theta_{\text{cal}} \approx 0.61\text{--}0.64$), and 8B achieves high sharpness ($F_1 \approx 0.77$).}
+  \textbf{(b)} Progressive recovery on held-out i.i.d.\ \texttt{heldout300} (\textsc{Qwen2.5-VL-7B}, $N{=}300$): direct \tfttcl{} transfer collapses to $78.90\%$ ($-5.13\pp$ vs.\ \textsc{SC@5}, $p{=}0.017$), whereas \mmttcl{} \texttt{v7.1} recovers $+6.80\pp$ ($85.70\%$, $p{=}0.0005$) and modality-adaptive fusion reaches $86.93\%$ with $-61\%$ calls.}
   \label{fig:consensus_purity}
 \end{figure}
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Three-Scale Continual Phase Transition on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}300$, Complete $2{\times}2$ Matrix).} As backbone capacity grows from 3B to 8B, \texttt{hard\_only} transitions from $-3.0\pp$ poisoning to $+6.0\pp$ leap (late half $+11.54\pp$), while \texttt{unanimous\_only} remains globally non-negative ($0.0 \to +2.0 \to +4.0\pp$).}
+\caption{\textbf{Three-Scale Continual Regime Shift on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}300$, Complete $2{\times}2$ Matrix).} As backbone capacity grows from 3B to 8B, \texttt{hard\_only} transitions from $-3.0\pp$ poisoning to $+6.0\pp$ leap (late half $+11.54\pp$), while \texttt{unanimous\_only} remains globally non-negative ($0.0 \to +2.0 \to +4.0\pp$).}
 \label{tab:phase_transition}
 \small
 \resizebox{\textwidth}{!}{%
@@ -65,16 +65,16 @@ Extending \texttt{heldout300} across all three backbones uncovers a striking phe
 \textbf{Mechanism / Metric (\texttt{eval100})} & \textbf{Qwen2.5-VL-3B} & \textbf{Qwen2.5-VL-7B} & \textbf{Qwen3-VL-8B} & \textbf{3-Model ($N{=}300$)} & \textbf{7B+8B ($N{=}200$)} \\
 \midrule
 Greedy / \textsc{SC@5} / \textsc{SC@10} (\%) & 64.0 / 65.0 / 66.0 & 72.0 / 70.0 / 72.0 & 77.0 / 79.0 / 77.0 & 71.0 / 71.3 / 71.7 & 74.5 / 74.5 / 74.5 \\
-Consensus-Purity Gap (5/5 vs.\ Disagr.) & $+24.8\pp$ & $+32.4\pp$ & $+40.5\pp$ & $+30.6\pp$ & $+36.1\pp$ \\
+Consensus--Reliability Gap (5/5 vs.\ Disagr.) & $+24.8\pp$ & $+32.4\pp$ & $+40.5\pp$ & $+30.6\pp$ & $+36.1\pp$ \\
 \texttt{cal50} Threshold $\theta_{\text{cal}}$ (\texttt{hard} / \texttt{unan}) & \textbf{0.165 / 0.159} & 0.643 / 0.614 & 0.655 / 0.566 & --- & --- \\
 Self-Verifier State (\texttt{cal50} $F_1$) & \textbf{100\% Sycophancy} & Discr.\ (0.36 / 0.65) & Sharp (\textbf{0.77 / 0.77}) & --- & --- \\
 \midrule
-\texttt{hard\_rec} Write Purity (\%) & 58.7 (54/92) & 60.0 (15/25) & \textbf{70.0} (14/20) & --- & --- \\
+\texttt{hard\_rec} Write Accuracy (\%) & 58.7 (54/92) & 60.0 (15/25) & \textbf{70.0} (14/20) & --- & --- \\
 \texttt{hard\_rec} Acc.\ (vs.\ \textsc{SC@10}) & 63.0 (\textbf{$-3.0$}) & 72.0 ($0.0$) & \textbf{83.0 ($\mathbf{+6.0}$)} & 72.7 ($+1.0$) & \textbf{77.5 ($+3.0$)} \\
 \texttt{hard\_rec} Late Half (vs.\ \textsc{SC@10}) & 55.8 (\textbf{$-9.6$}) & 71.2 ($+1.9$) & \textbf{86.5 ($\mathbf{+11.5}$)} & 71.2 ($+1.3$) & \textbf{77.9 ($+5.8$)} \\
 \texttt{hard} Order Effect (Rec $-$ Shuf) & \textbf{$-3.0\pp$} & $+1.0\pp$ & \textbf{$+4.0\pp$} (7/3) & $+0.7\pp$ & $+2.5\pp$ \\
 \midrule
-\texttt{unanimous\_rec} Write Purity (\%) & \textbf{82.4} (28/34) & \textbf{83.6} (51/61) & \textbf{85.9} (67/78) & \textbf{83.9} & \textbf{84.8} \\
+\texttt{unanimous\_rec} Write Accuracy (\%) & \textbf{82.4} (28/34) & \textbf{83.6} (51/61) & \textbf{85.9} (67/78) & \textbf{83.9} & \textbf{84.8} \\
 \texttt{unanimous\_rec} Acc.\ (vs.\ \textsc{SC@10}) & \textbf{66.0 ($0.0$)} & \textbf{74.0 ($+2.0$, 2/0)} & \textbf{81.0 ($+4.0$, 6/2)} & \textbf{73.7 ($+2.0$)} & \textbf{77.5 ($+3.0$)} \\
 Crossover (\texttt{unan\_rec} $-$ \texttt{hard\_rec}) & $\mathbf{+3.0\pp}$ & $\mathbf{+2.0\pp}$ & $\mathbf{-2.0\pp}$ & $+1.0\pp$ & $0.0\pp$ \\
 \bottomrule
@@ -85,10 +85,10 @@ Crossover (\texttt{unan\_rec} $-$ \texttt{hard\_rec}) & $\mathbf{+3.0\pp}$ & $\m
 Moving to high-recurrence \textsc{ScienceQA} Hard-Skill Continual streams ($N{=}300$, Table~\ref{tab:phase_transition} and Figure~\ref{fig:phase_transition}b, Figure~\ref{fig:consensus_purity}) exposes the exact mechanics governing oracle-free self-evolution:
 
 \begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Universal Label-Free Consensus-Purity Law.} Across every backbone, initial $5/5$ unanimous predictions attain $82.4\%\text{--}85.9\%$ ground-truth accuracy (pooled $83.89\%$ on $N{=}300$; $86.2\%$ on 7B \textsc{ScienceQA}+\textsc{MathVista}), whereas disagreement queries solved by \textsc{SC@10} sit near random binary accuracy ($57.6\%$, $50.0\%$, $45.5\%$). As backbone capability increases, unanimous coverage rises ($34\% \to 68\% \to 78\%$) and the purity cliff widens monotonically: \textbf{$+24.8 \to +32.4 \to +40.5\pp$}.
+  \item \textbf{Universal Label-Free Consensus--Reliability Principle.} Across every backbone, initial $5/5$ unanimous predictions attain $82.4\%\text{--}85.9\%$ ground-truth accuracy (pooled $83.89\%$ on $N{=}300$; $86.2\%$ on 7B \textsc{ScienceQA}+\textsc{MathVista}), whereas disagreement queries solved by \textsc{SC@10} sit near random binary accuracy ($57.6\%$, $50.0\%$, $45.5\%$). As backbone capability increases, unanimous coverage rises ($34\% \to 68\% \to 78\%$) and the accuracy gap widens monotonically: \textbf{$+24.8 \to +32.4 \to +40.5\pp$}.
   \item \textbf{Verifier Sycophancy Collapse at 3B.} On \textsc{Qwen2.5-VL-3B}, the self-verifier cannot reliably reject non-transferable rules: on \texttt{cal50}, it accepts $182/188$ ($96.8\%$) unanimous candidates and $388/664$ ($58.4\%$) hard candidates, collapsing frozen thresholds to $\theta_{\text{cal}}{=}0.1585 / 0.1647$; on \texttt{eval100}, \texttt{unanimous\_rec} records \textbf{$65/65 = 100.0\%$ pass-through and $0$ rejections}. Above 7B, discriminability recovers ($\theta_{\text{cal}}{=}0.61\text{--}0.64$), reaching $F_1{=}0.77$ on \textsc{Qwen3-VL-8B}.
-  \item \textbf{Contrastive \texttt{hard\_only} Phase Transition vs.\ Global Safety of \texttt{unanimous\_only}.} On 3B, noisy \texttt{hard\_only} writes ($58.7\%$ purity) combine with a sycophantic verifier to trigger \emph{malignant error snowballing}: \texttt{hard\_rec} falls to $63.0\%$ ($-3.0\pp$ vs.\ \textsc{SC@10}, late half plunging to $55.77\%$, $-9.61\pp$) and trails \texttt{hard\_shuf} by $-3.0\pp$. On 7B, \texttt{hard\_rec} sits at the $0.0\pp$ critical tipping point ($72.0\%$), whereas on \textsc{Qwen3-VL-8B}---precisely where blind \textsc{SC@10} fails---\texttt{hard\_rec} surges to \textbf{$83.0\%$} (\textbf{$+6.0\pp$ vs.\ \textsc{SC@10}}, $9/3$, 95\% CI $[0,+13]$; late half \textbf{$86.54\%$}, $+11.54\pp$) and beats \texttt{hard\_shuf} by $+4.0\pp$ ($7/3$), triggering \emph{self-reinforcing purity lift} ($60.9\% \to 70.0\%$).
-  By contrast, high-purity \texttt{unanimous\_only} write gating ($82.4\%\text{--}85.9\%$ purity) is \textbf{globally non-negative} across every scale ($0.0 \to +2.0 \to +4.0\pp$ vs.\ \textsc{SC@10}): even under 3B's $100\%$ verifier sycophancy, it completely blocks $-3.0\pp$ poisoning and delivers a dramatic \textbf{$+24.0\pp$} leap ($60\% \to 84\%$) on \emph{Compare concentrations of solutions}; on 7B it achieves $2/0$ zero-regression gain over \textsc{SC@10} ($+4.0\pp$, $4/0$, CI $[+1,+8]$ over \textsc{SC@5}). The difference $\texttt{unanimous\_rec} - \texttt{hard\_rec}$ exhibits a clean capacity crossover: \textbf{$+3.0\pp$ (3B) $\to$ $+2.0\pp$ (7B) $\to$ $-2.0\pp$ (8B)}.
+  \item \textbf{Contrastive \texttt{hard\_only} Regime Shift vs.\ Global Safety of \texttt{unanimous\_only}.} On 3B, noisy \texttt{hard\_only} writes ($58.7\%$ reliability) combine with a sycophantic verifier to trigger \emph{malignant error snowballing}: \texttt{hard\_rec} falls to $63.0\%$ ($-3.0\pp$ vs.\ \textsc{SC@10}, late half plunging to $55.77\%$, $-9.61\pp$) and trails \texttt{hard\_shuf} by $-3.0\pp$. On 7B, \texttt{hard\_rec} sits at the $0.0\pp$ critical tipping point ($72.0\%$), whereas on \textsc{Qwen3-VL-8B}---precisely where blind \textsc{SC@10} fails---\texttt{hard\_rec} surges to \textbf{$83.0\%$} (\textbf{$+6.0\pp$ vs.\ \textsc{SC@10}}, $9/3$, 95\% CI $[0,+13]$; late half \textbf{$86.54\%$}, $+11.54\pp$) and beats \texttt{hard\_shuf} by $+4.0\pp$ ($7/3$), triggering \emph{self-reinforcing write-accuracy lift} ($60.9\% \to 70.0\%$).
+  By contrast, high-reliability \texttt{unanimous\_only} write gating ($82.4\%\text{--}85.9\%$ reliability) is \textbf{globally non-negative} across every scale ($0.0 \to +2.0 \to +4.0\pp$ vs.\ \textsc{SC@10}): even under 3B's $100\%$ verifier sycophancy, it completely blocks $-3.0\pp$ poisoning and delivers a dramatic \textbf{$+24.0\pp$} leap ($60\% \to 84\%$) on \emph{Compare concentrations of solutions}; on 7B it achieves $2/0$ zero-regression gain over \textsc{SC@10} ($+4.0\pp$, $4/0$, CI $[+1,+8]$ over \textsc{SC@5}). The difference $\texttt{unanimous\_rec} - \texttt{hard\_rec}$ exhibits a clean capacity crossover: \textbf{$+3.0\pp$ (3B) $\to$ $+2.0\pp$ (7B) $\to$ $-2.0\pp$ (8B)}.
 \end{enumerate}
 
 \subsection{Causal Intervention: \texttt{3B Solver + 8B Verifier} Proves a Three-Stage Multiplicative Bottleneck ($N{=}400$)}
@@ -141,7 +141,7 @@ This causally proves our \textbf{Three-Stage Multiplicative Bottleneck Law}:
   \text{Self-Evolution Gain} \;\propto\; \underbrace{\text{Abstraction Quality}}_{\text{Stage 1 (Summarizer)}} \;\times\; \underbrace{\text{Transfer Discriminability}}_{\text{Stage 2 (Verifier)}} \;\times\; \underbrace{\text{Rule Execution Fidelity}}_{\text{Stage 3 (Solver)}}.
   \label{eq:bottleneck}
 \end{equation}
-Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but cannot unlock positive continual scaling while Stages 1 and 3 remain below capacity. Thus, the $3\text{B} \to 7\text{B} \to 8\text{B}$ transition is a genuine intrinsic phase transition of the foundation agent rather than a mere threshold artifact.
+Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but cannot unlock positive continual scaling while Stages 1 and 3 remain below capacity. Thus, the $3\text{B} \to 7\text{B} \to 8\text{B}$ transition is a genuine intrinsic regime shift of the foundation agent rather than a mere threshold artifact.
 
 \subsection{Scaled Long-Horizon Continual Self-Evolution and 4/4 Order Causality ($N{=}600$)}
 \label{sec:res_n600}
@@ -151,7 +151,7 @@ Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but c
   \includegraphics[width=\textwidth]{figures/fig4_scaled_n600_and_order.pdf}
   \caption{\textbf{Grand Pooled Continual Results ($N{=}600$) and 4/4 Order Causality Proof.}
   \textbf{(a)} Across $N{=}600$ paired 7B+8B continual evaluations, \texttt{v8.1 hard\_rec} ($78.67\%$) beats Greedy ($+4.67\pp$, $p{=}0.00050$) and \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$) and surpasses stateless \textsc{SC@10} by $+2.00\pp$ ($24/12$). On the hardest visual skill (\emph{Identify magnets}, $N{=}150$), \mmttcl{} surges $+9.33\pp$ over \textsc{SC@10} ($p{=}0.0066$) and $+15.33\pp$ over Greedy ($p{=}0.00019$).
-  \textbf{(b)} Across all 4 independent streams ($2$ models $\times$ $2$ horizons), \textsc{Recurrent} strictly beats \textsc{Shuffled} ($4/4$ wins; pooled $+2.50\pp$, $28/13$, $p{=}0.0275$, 95\% CI $[+0.50,+4.50]$), accompanied by self-reinforcing purity lift on 8B.}
+  \textbf{(b)} Across all 4 independent streams ($2$ models $\times$ $2$ horizons), \textsc{Recurrent} strictly beats \textsc{Shuffled} ($4/4$ wins; pooled $+2.50\pp$, $28/13$, $p{=}0.0275$, 95\% CI $[+0.50,+4.50]$), accompanied by self-reinforcing write-accuracy lift on 8B.}
   \label{fig:scaled_n600}
 \end{figure}
 
@@ -190,11 +190,11 @@ Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but c
 }
 \end{table}
 
-To verify statistical power and test how \textbf{stream horizon} interacts with capacity and purity, we constructed a brand-new disjoint extension \texttt{eval200} ($4{\times}50{=}200$ items, doubling per-skill horizon from $25 \to 50$, recursively excluding all $3{,}212$ prior IDs and $2{,}804$ prior image hashes) and ran both \textsc{Qwen2.5-VL-7B} and \textsc{Qwen3-VL-8B} using exact reproduced \texttt{cal50} thresholds, pooling with \texttt{eval100} into \textbf{$N{=}600$ paired evaluations} (Table~\ref{tab:scaled_n600}, Figure~\ref{fig:scaled_n600}).
+To verify statistical power and test how \textbf{stream horizon} interacts with capacity and reliability, we constructed a brand-new disjoint extension \texttt{eval200} ($4{\times}50{=}200$ items, doubling per-skill horizon from $25 \to 50$, recursively excluding all $3{,}212$ prior IDs and $2{,}804$ prior image hashes) and ran both \textsc{Qwen2.5-VL-7B} and \textsc{Qwen3-VL-8B} using exact reproduced \texttt{cal50} thresholds, pooling with \texttt{eval100} into \textbf{$N{=}600$ paired evaluations} (Table~\ref{tab:scaled_n600}, Figure~\ref{fig:scaled_n600}).
 
 Four decisive findings emerge:
 \begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Horizon--Purity Interaction Unlocks 7B Contrastive Memory.} When per-skill horizon doubles from 25 to 50 items on \texttt{eval200}, 7B's \texttt{hard\_rec} accumulates richer contrastive evidence ($62$ verified injections) and its write purity climbs from $60.0\% \to 66.3\%$. Consequently, 7B \texttt{hard\_rec} overtakes both stateless \textsc{SC@10} ($79.5\%$ vs.\ $78.5\%$) and \texttt{unanimous\_rec} ($77.0\%$), becoming 7B's highest-performing pooled arm ($77.00\%$ over $N{=}300$). Meanwhile, on 8B \texttt{eval200}, \texttt{unanimous\_rec} reaches $80.0\%$ ($+6.5\pp$ vs.\ greedy, $14/1$, $p{=}0.0010$) and \texttt{hard\_rec} reaches $79.0\%$ ($+2.5\pp$ over \texttt{hard\_shuf}, repeating its self-reinforcing purity lift: $52.3\% \to 59.5\%$).
+  \item \textbf{Horizon--Reliability Interaction Unlocks 7B Contrastive Memory.} When per-skill horizon doubles from 25 to 50 items on \texttt{eval200}, 7B's \texttt{hard\_rec} accumulates richer contrastive evidence ($62$ verified injections) and its write accuracy climbs from $60.0\% \to 66.3\%$. Consequently, 7B \texttt{hard\_rec} overtakes both stateless \textsc{SC@10} ($79.5\%$ vs.\ $78.5\%$) and \texttt{unanimous\_rec} ($77.0\%$), becoming 7B's highest-performing pooled arm ($77.00\%$ over $N{=}300$). Meanwhile, on 8B \texttt{eval200}, \texttt{unanimous\_rec} reaches $80.0\%$ ($+6.5\pp$ vs.\ greedy, $14/1$, $p{=}0.0010$) and \texttt{hard\_rec} reaches $79.0\%$ ($+2.5\pp$ over \texttt{hard\_shuf}, repeating its self-reinforcing write-accuracy lift: $52.3\% \to 59.5\%$).
   \item \textbf{Single Fixed Algorithm Wins Across Generations ($N{=}600$).} Across all $N{=}600$ paired evaluations, the single fixed algorithm \texttt{v8.1 hard\_rec} ($78.67\%$) significantly beats Greedy by \textbf{$+4.67\pp$} ($45/17$, $p{=}0.00050$, CI $[+2.17,+7.33]$) and \textsc{SC@5} by \textbf{$+2.67\pp$} ($28/12$, $p{=}0.0166$, CI $[+0.67,+4.67]$), while beating compute-matched stateless \textsc{SC@10} by \textbf{$+2.00\pp$} ($24/12$, $2{:}1$ win-loss ratio, CI $[0.00,+4.00]$; on 8B $N{=}300$: \textbf{$+3.33\pp$}, $17/7$, CI $[+0.33,+6.67]$ strictly above zero).
   \item \textbf{Irrefutable 4/4 Order Causality ($p{=}0.0275$).} Across all four independent streams (7B \texttt{eval100} $+3.0\pp$, 7B \texttt{eval200} $+1.5\pp$, 8B \texttt{eval100} $+4.0\pp$, 8B \texttt{eval200} $+2.5\pp$), \textsc{Recurrent} strictly beats \textsc{Shuffled} on the \emph{exact same items}: pooled \textbf{$78.17\%$ vs.\ $75.67\%$ ($+2.50\pp$, $28/13$, $p{=}0.0275$, 95\% CI $[+0.50,+4.50]$)}. This rules out prompt or compute artifacts and proves causal online cross-problem transfer.
   \item \textbf{Massive Gains on the Hardest Visual Reasoning Skill ($p{=}0.0066$).} On \emph{Identify magnets that attract or repel} ($N{=}150$ across 7B+8B), where base accuracy is lowest ($41.33\%$ greedy, $47.33\%$ \textsc{SC@10}), \texttt{unanimous\_rec} leaps to \textbf{$56.67\%$} (\textbf{$+9.33\pp$ vs.\ \textsc{SC@10}}, $19/5$, $p{=}0.0066$, CI $[+3.33,+16.00]$; \textbf{$+15.33\pp$ vs.\ Greedy}, $30/7$, $p{=}0.00019$), and \texttt{hard\_rec} reaches \textbf{$55.33\%$} ($+8.00\pp$ vs.\ \textsc{SC@10}, $p{=}0.0227$).

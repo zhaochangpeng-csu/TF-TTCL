@@ -35,14 +35,14 @@ For disagreement queries ($c_t{<}5$), \mmttcl{} generates a second 5-candidate v
   \item \textbf{Closed-Form Visual Reasoning (\textsc{ScienceQA}, \textsc{MathVista-MC}):} Under \texttt{pool10\_hard\_rule}, the solver keeps the native image $I_t$ and native system prompt intact, injecting verified rules $\{u_j\}$ \emph{only} when at least one rule passes $\mathcal{V}$. When $\mathcal{V}$ rejects all candidates, \texttt{pool10\_hard\_rule} reduces seed-for-seed identically to compute-matched stateless \textbf{Adaptive \textsc{SC@10}}, guaranteeing lossless native fallback on heterogeneous streams.
 \end{itemize}
 
-\paragraph{4. Visual Checklist Synthesis and Consensus-Purity Write Gating.}
+\paragraph{4. Visual Checklist Synthesis and Consensus-Gated Reliable Memory Writing.}
 After solving query $t$, a summarizer distills reusable visual inspection rules using \texttt{visual\_checklist\_v3}: positive rules specify concrete step-by-step visual features to count, measure, or compare on the image; negative rules contrast the winning majority trace against the erroneous minority trace and begin with an explicit pitfall warning (``\texttt{Avoid ...}'').
 
-Crucially, because no ground-truth label exists, \textbf{which stream items are allowed to write to $\mathcal{R}_t$} governs memory purity. We systematically compare three label-free write scopes:
+Crucially, because no ground-truth label exists, \textbf{which stream items are allowed to write to $\mathcal{R}_t$} governs memory reliability. We systematically compare three label-free write scopes:
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item \texttt{all}: writes from all sufficiently supported queries (support $\ge m$, mixing unanimous and disagreement writes);
   \item \texttt{hard\_only} (\texttt{v8.1}): writes contrastive positive + negative checklist pairs \emph{only} from disagreement queries ($c_t{<}5$) resolved with strong 10-candidate consensus ($\ge 6/10$);
-  \item \texttt{unanimous\_only} (\texttt{v8.2}): writes positive visual checklists \emph{only} from initial $5/5$ unanimous queries ($c_t{=}5$), completely walling off low-purity disagreement pseudo-labels from contaminating $\mathcal{R}_t$.
+  \item \texttt{unanimous\_only} (\texttt{v8.2}): writes positive visual checklists \emph{only} from initial $5/5$ unanimous queries ($c_t{=}5$), completely walling off low-reliability disagreement pseudo-labels from contaminating $\mathcal{R}_t$.
 \end{itemize}
 
 \subsection{Zero-Label Calibration (\texttt{cal50}) and Cryptographic Auditability}
