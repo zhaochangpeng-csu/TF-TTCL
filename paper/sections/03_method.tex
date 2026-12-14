@@ -1,79 +1,60 @@
 \section{Method: Multimodal Test-Time Continual Learning (\mmttcl{})}
 \label{sec:method}
 
-We formalize oracle-free multimodal test-time continual learning as a sequential decision problem over a stream of multimodal queries $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$, where $I_t$ is an image, $q_t$ is a natural-language question (with optional choices), and \textbf{no ground-truth answer $y_t^*$ or external reward is ever observed}. A frozen Vision-Language Model $\mathcal{M}_\theta$ maintains an evolving, strictly causal non-parametric rule memory $\mathcal{R}_t$ populated solely from past stream items $\{1,\dots,t{-}1\}$.
+We formulate oracle-free multimodal test-time continual learning over a query stream $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$, where $I_t$ is an image, $q_t$ is a question, and \textbf{no ground-truth label $y_t^*$ or external reward is ever observed}. A frozen VLM $\mathcal{M}_\theta$ maintains a strictly causal rule memory $\mathcal{R}_t$ populated solely from past queries $\{1,\dots,t{-}1\}$.
 
 \subsection{Why Naive Text-Only Self-Evolution Collapses on VLMs}
-Porting text-only \tfttcl{}~\citep{zheng2026tfttcl} directly to VLMs fails along four coupled axes that we empirically verify in Section~\ref{sec:results}:
-\begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Visual-Anchor Distortion via Text Rewriting.} Text-only semantic query augmentation paraphrases visual references, severing alignment with image coordinates, OCR strings, and diagram labels.
-  \item \textbf{Cross-Image Context Interference.} Injecting retrieved historical images $I_j$ ($j{<}t$) alongside the current query image $I_t$ into a single 7B VLM context causes cross-image object leakage and token explosion ($4.44\text{M}$--$5.74\text{M}$ input tokens per 300 queries).
-  \item \textbf{Unconditional Memory Disruption.} Injecting imperfect memory into queries where the backbone already exhibits $5/5$ unanimous consensus overrides correct answers more often than it helps.
-  \item \textbf{Noisy Pseudo-Label Contamination.} Without ground-truth labels, distilling rules indiscriminately from low-consensus disagreement queries injects near-random ($\sim 50\%$ accuracy) pseudo-labels into $\mathcal{R}_t$, seeding compounding error cascades on recurrent streams.
-\end{enumerate}
+Direct transfer of \tfttcl{}~\citep{zheng2026tfttcl} fails along four coupled axes (verified in Section~\ref{sec:results}):
+(1)~\emph{Visual-Anchor Distortion}: text rewriting paraphrases visual references, breaking OCR/diagram grounding;
+(2)~\emph{Cross-Image Interference}: injecting retrieved historical images $I_j$ alongside $I_t$ into a 7B context causes cross-image object leakage and token explosion ($4.44\text{M}\text{--}5.74\text{M}$ input tokens per 300 queries);
+(3)~\emph{Unconditional Disruption}: injecting noisy memory into $5/5$ unanimous queries overturns correct answers;
+(4)~\emph{Pseudo-Label Contamination}: writing indiscriminately from disagreement queries floods $\mathcal{R}_t$ with $\sim 50\%$ accurate pseudo-labels, seeding error cascades.
 
 \subsection{Core Architecture of \mmttcl{}}
-To resolve all four failure modes while preserving strict oracle-free online causality, \mmttcl{} organizes frozen VLM inference into five coordinated agentic components (Algorithm~\ref{alg:mmttcl}):
+\mmttcl{} coordinates five modular agentic mechanisms (Algorithm~\ref{alg:mmttcl}):
 
 \paragraph{1. Initial Consensus Probe and Asymmetric Confidence Gating (ACG).}
-For each arriving query $(I_t, q_t)$, a 5-candidate ensemble (\texttt{teacher} + 4 stochastic \texttt{students}, $T{=}0.7$, deterministic per-sample seeds) produces initial answers $\{a_t^{(1)},\dots,a_t^{(5)}\}$ and real token-level perplexity scores. Let $c_t \in \{1,\dots,5\}$ denote the vote count of the initial plurality answer $\hat{a}_t^{(5)}$.
-Under \textbf{Disagreement Read Gating}, if $c_t{=}5$ (unanimous consensus), the agent \emph{bypasses} memory retrieval, verification, and second-round re-solving entirely, directly outputting $\hat{a}_t^{(5)}$ (saving $39\%$--$61\%$ inference calls and eliminating over-correction on confident queries). Only disagreement queries ($c_t{<}5$) trigger retrieval and second-stage reasoning. In lightweight \texttt{ACG-Lite} mode, an additional \emph{monotonic acceptance gate} retains the memory-conditioned prediction only when its consensus support strictly improves or ties with lower perplexity.
+A 5-candidate ensemble (\texttt{teacher} + 4 \texttt{students}, $T{=}0.7$, deterministic per-sample seeds) generates initial answers $\{a_t^{(1:5)}\}$ and token-level perplexity (PPL), yielding plurality answer $\hat{a}_t^{(5)}$ with support $c_t \in \{1,\dots,5\}$. Under \textbf{Disagreement Read Gating}, unanimous queries ($c_t{=}5$) bypass retrieval, verification, and second-stage solving (saving $39\%\text{--}61\%$ calls); only disagreement queries ($c_t{<}5$) invoke memory. Lightweight \texttt{ACG-Lite} adds a monotonic gate accepting updates only when consensus improves (or ties with lower PPL).
 
 \paragraph{2. Decoupled Multimodal Verification and Text-Only Injection (\textsc{EviVerify-TextInject}).}
-Each stored memory entry $r_j \in \mathcal{R}_t$ contains a concise structured rule text $u_j = \text{``Condition: } \kappa_j;\ \text{Rule: } \rho_j\text{''}$, its dense embedding $\mathbf{e}_j \in \mathbb{R}^d$ (encoded via frozen \textsc{Qwen3-VL-Embedding-2B}), its polarity $k_j \in \{\texttt{positive}, \texttt{negative}\}$, and its grounded historical visual evidence $(I_j, \tau_j)$ (image path, SHA-256 digest, and winning reasoning trace). Crucially, \emph{source questions $q_j$ and specific OCR literals are deterministically scrubbed and forbidden from storage}.
-
-At query $t$ (when $c_t{<}5$), \mmttcl{} retrieves up to top-$K$ historical entries ($j{<}t$) whose cosine similarity $\cos(\mathbf{e}(I_t, q_t), \mathbf{e}_j)$ exceeds a \textbf{frozen zero-label threshold} $\theta_{\text{cal}}$ (calibrated strictly on a disjoint calibration stream; Section~\ref{sec:cal50}). We then decouple verification from solving:
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Multimodal Method-Transfer Verification (\texttt{method\_transfer\_v2}):} A frozen VLM verifier $\mathcal{V}$ (either self-verified $\mathcal{V}{=}\mathcal{M}_\theta$ or decoupled $\mathcal{V}{=}\mathcal{M}_\phi$) inspects \emph{both} the current image $I_t$ and the retrieved historical evidence $(I_j, \tau_j, u_j)$ to judge whether the \emph{reasoning procedure} transfers to $(I_t, q_t)$ and is coherent with $(I_j, \tau_j)$---explicitly instructing $\mathcal{V}$ \emph{not} to demand matching entities, numbers, or OCR strings across images.
-  \item \textbf{Clean Text-Only Visual Checklist Injection:} Only verified rule texts $\{u_j\}$ (at most 1 positive and 1 negative rule per query) are injected into the solver context alongside $I_t$ \emph{without} historical images $I_j$ or raw trajectories $\tau_j$. This preserves full multimodal grounding during verification while completely eliminating cross-image interference during solving.
-\end{itemize}
+Each entry $r_j \in \mathcal{R}_t$ stores a structured rule $u_j$ (\texttt{Condition + Rule}), its \textsc{Qwen3-VL-Embedding-2B} vector $\mathbf{e}_j$, polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, and historical visual evidence $(I_j, \tau_j)$ (image path, SHA-256, winning trace), while deterministically scrubbing source questions $q_j$, question marks, and explicit OCR literals. For $c_t{<}5$, \mmttcl{} retrieves top-$K$ past rules ($j{<}t$) exceeding frozen threshold $\theta_{\text{cal}}$ and decouples verification from solving:
+(i)~\emph{Method-Transfer Verification (\texttt{method\_transfer\_v2})}: verifier $\mathcal{V}$ ($\mathcal{M}_\theta$ by default, or decoupled $\mathcal{M}_\phi$) inspects $(I_t, q_t, I_j, \tau_j, u_j)$ to verify whether the \emph{reasoning procedure} transfers and is grounded---explicitly forbidding entity/OCR matching across images;
+(ii)~\emph{Text-Only Injection}: only verified rule texts $\{u_j\}$ (at most 1 positive, 1 negative) enter the solver alongside $I_t$, \emph{excluding} $I_j$ and $\tau_j$ to eliminate cross-image interference.
 
 \paragraph{3. Modality-Adaptive Multi-View Pool-10 Fusion.}
-For disagreement queries ($c_t{<}5$), \mmttcl{} generates a second 5-candidate view $\{a_t^{(6)},\dots,a_t^{(10)}\}$ and fuses all 10 candidates via consensus voting (\texttt{pool10}):
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{OCR-Dense Visual Tasks (\textsc{TextVQA}):} The second view re-inspects a lossless $1.5\times$ high-resolution sharpened rendering $\tilde{I}_t$ of $I_t$ (\textsc{VisOnly} / \texttt{pool10\_visual\_rule}), directly targeting small-text perception bottlenecks.
-  \item \textbf{Closed-Form Visual Reasoning (\textsc{ScienceQA}, \textsc{MathVista-MC}):} Under \texttt{pool10\_hard\_rule}, the solver keeps the native image $I_t$ and native system prompt intact, injecting verified rules $\{u_j\}$ \emph{only} when at least one rule passes $\mathcal{V}$. When $\mathcal{V}$ rejects all candidates, \texttt{pool10\_hard\_rule} reduces seed-for-seed identically to compute-matched stateless \textbf{Adaptive \textsc{SC@10}}, guaranteeing lossless native fallback on heterogeneous streams.
-\end{itemize}
+For $c_t{<}5$, \mmttcl{} draws a second 5-candidate view $\{a_t^{(6:10)}\}$ and fuses all 10 candidates via consensus voting (\texttt{pool10}): OCR-dense tasks (\textsc{TextVQA}) re-inspect a lossless $1.5\times$ sharpened rendering $\tilde{I}_t$ (\textsc{VisOnly}); closed-form reasoning tasks (\textsc{ScienceQA}, \textsc{MathVista-MC}) retain native $I_t$ and native system prompts under \texttt{pool10\_hard\_rule}, reducing seed-for-seed identically to compute-matched stateless \textbf{Adaptive \textsc{SC@10}} whenever $\mathcal{U}_t{=}\emptyset$ (guaranteeing lossless fallback).
 
-\paragraph{4. Visual Checklist Synthesis and Consensus-Gated Reliable Memory Writing.}
-After solving query $t$, a summarizer distills reusable visual inspection rules using \texttt{visual\_checklist\_v3}: positive rules specify concrete step-by-step visual features to count, measure, or compare on the image; negative rules contrast the winning majority trace against the erroneous minority trace and begin with an explicit pitfall warning (``\texttt{Avoid ...}'').
+\paragraph{4. Visual Checklists and Consensus-Gated Writes.}
+Using \texttt{visual\_checklist\_v3}, positive rules specify concrete visual features to count, measure, or compare; negative rules contrast majority vs.\ minority traces starting with ``\texttt{Avoid ...}''. We compare three label-free write scopes: \texttt{all} (all supported items), \texttt{hard\_only} (\texttt{v8.1}: contrastive pairs from resolved disagreement items with $c_t^{(10)} \ge 6$), and \texttt{unanimous\_only} (\texttt{v8.2}: positive checklists solely from $5/5$ unanimous items).
 
-Crucially, because no ground-truth label exists, \textbf{which stream items are allowed to write to $\mathcal{R}_t$} governs memory reliability. We systematically compare three label-free write scopes:
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \texttt{all}: writes from all sufficiently supported queries (support $\ge m$, mixing unanimous and disagreement writes);
-  \item \texttt{hard\_only} (\texttt{v8.1}): writes contrastive positive + negative checklist pairs \emph{only} from disagreement queries ($c_t{<}5$) resolved with strong 10-candidate consensus ($\ge 6/10$);
-  \item \texttt{unanimous\_only} (\texttt{v8.2}): writes positive visual checklists \emph{only} from initial $5/5$ unanimous queries ($c_t{=}5$), completely walling off low-reliability disagreement pseudo-labels from contaminating $\mathcal{R}_t$.
-\end{itemize}
-
-\subsection{Zero-Label Calibration (\texttt{cal50}) and Cryptographic Auditability}
+\subsection{Zero-Label Calibration (\texttt{cal50}) and Auditability}
 \label{sec:cal50}
-To avoid any test-set hyperparameter leakage, similarity threshold $\theta_{\text{cal}}$ is frozen strictly once on a disjoint 50-item calibration stream (\texttt{cal50}) using \emph{only} verifier acceptance consistency (maximizing $F_1$ between cosine similarity thresholding and the frozen verifier's binary transfer decisions on \texttt{cal50}---with \textbf{zero access to benchmark labels}). Crucially, as we demonstrate in Section~\ref{sec:results}, the zero-label \texttt{cal50} statistics themselves (frozen threshold $\theta_{\text{cal}}$, verifier pass-through rate, and calibration $F_1$) serve as an accurate \emph{label-free diagnostic} of backbone capacity and verifier sycophancy.
-
-Every run is audited offline by \texttt{scripts/audit\_rule\_memory.py}, enforcing: (i) zero overlap between calibration IDs/image SHA-256 hashes and evaluation streams; (ii) strict causal monotonicity ($j < t$ for every retrieved rule); (iii) zero question marks or source-question/literal repetition in stored rules or traces; (iv) exact SHA-256 provenance of every threshold file and evidence image; and (v) verified \texttt{finish\_reason=="stop"} with zero candidate or context truncations.
+Similarity threshold $\theta_{\text{cal}}$ is frozen once on a disjoint 50-item calibration stream (\texttt{cal50}) by maximizing $F_1$ between cosine thresholding and $\mathcal{V}$'s binary decisions---with \textbf{zero label access}. As Section~\ref{sec:results} shows, \texttt{cal50} statistics ($\theta_{\text{cal}}$, acceptance rate, $F_1$) directly diagnose backbone capacity and sycophancy. Every run is audited offline by \texttt{scripts/audit\_rule\_memory.py} for disjoint ID/image SHA-256 hashes, causal monotonicity ($j<t$), question/literal scrubbing, and zero truncations (\texttt{finish\_reason=="stop"}).
 
 \begin{algorithm}[t]
-\caption{\mmttcl{}: Oracle-Free Multimodal Test-Time Continual Learning}
+\caption{\mmttcl{}: Oracle-Free Multimodal Continual Learning}
 \label{alg:mmttcl}
+\footnotesize
 \begin{algorithmic}[1]
-\REQUIRE Frozen VLM solver $\mathcal{M}_\theta$, verifier $\mathcal{V}$ (default $\mathcal{M}_\theta$), embedder $E$, write scope $W \in \{\texttt{hard\_only}, \texttt{unanimous\_only}\}$, disjoint frozen threshold $\theta_{\text{cal}}$ (from \texttt{cal50}), stream $\{(I_t, q_t)\}_{t=1}^T$.
-\STATE Initialize causal rule memory $\mathcal{R}_1 \leftarrow \emptyset$.
+\REQUIRE Solver $\mathcal{M}_\theta$, verifier $\mathcal{V}$, embedder $E$, write scope $W$, frozen $\theta_{\text{cal}}$ (\texttt{cal50}), stream $\{(I_t, q_t)\}_{t=1}^T$.
+\STATE $\mathcal{R}_1 \leftarrow \emptyset$.
 \FOR{$t = 1, \dots, T$}
-  \STATE Sample 5 initial candidates $\{a_t^{(1:5)}, \tau_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$; compute consensus count $c_t$ and plurality $\hat{a}_t^{(5)}$.
+  \STATE Sample $\{a_t^{(1:5)}, \tau_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$; get plurality $\hat{a}_t^{(5)}$, support $c_t$.
   \IF{$c_t = 5$}
-    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \COMMENT{Asymmetric Confidence Gate: skip retrieval \& second-stage solve}
+    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \COMMENT{ACG: skip retrieval/re-solve}
     \IF{$W = \texttt{unanimous\_only}$}
-      \STATE Synthesize positive checklist $u_t^+$ via \texttt{visual\_checklist\_v3}; scrub literals/questions; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^+, I_t, \tau_t^+)\}$.
+      \STATE Summarize positive $u_t^+$; scrub literals; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^+, I_t, \tau_t^+)\}$.
     \ELSE
       \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$.
     \ENDIF
   \ELSE
-    \STATE Retrieve top-$K$ rules $r_j \in \mathcal{R}_t$ ($j < t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
-    \STATE Verify transfer with multimodal evidence: $\mathcal{U}_t \leftarrow \{u_j : \mathcal{V}(I_t, q_t, I_j, \tau_j, u_j) = \texttt{True}\}$ (cap 1 pos, 1 neg).
-    \STATE Form second view $\tilde{I}_t$ ($1.5\times$ sharpened for OCR; native $I_t$ for reasoning) and inject \emph{text-only} $\mathcal{U}_t$.
-    \STATE Sample 5 second-view candidates $\{a_t^{(6:10)}, \tau_t^{(6:10)}\} \sim \mathcal{M}_\theta(\tilde{I}_t, q_t, \mathcal{U}_t)$ \COMMENT{Lossless SC@10 fallback if $\mathcal{U}_t = \emptyset$}.
-    \STATE Fuse all 10 candidates via consensus voting $\to$ final prediction $\hat{y}_t$ with support $c_t^{(10)}$.
+    \STATE Retrieve $r_j \in \mathcal{R}_t$ ($j<t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
+    \STATE Verify with evidence: $\mathcal{U}_t \leftarrow \{u_j : \mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)\}$ (cap 1 pos/1 neg).
+    \STATE Set view $\tilde{I}_t$ ($1.5\times$ OCR or native $I_t$); inject text-only $\mathcal{U}_t$.
+    \STATE Sample $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(\tilde{I}_t, q_t, \mathcal{U}_t)$ \COMMENT{SC@10 if $\mathcal{U}_t=\emptyset$}.
+    \STATE 10-candidate vote $\to \hat{y}_t$ (support $c_t^{(10)}$).
     \IF{$W = \texttt{hard\_only}$ \textbf{and} $c_t^{(10)} \ge 6$}
-      \STATE Synthesize contrastive checklists $(u_t^+, u_t^-)$ from majority vs.\ minority traces; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^\pm, I_t, \tau_t^\pm)\}$.
+      \STATE Summarize contrastive $(u_t^+, u_t^-)$; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^\pm, I_t, \tau_t^\pm)\}$.
     \ELSE
       \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$.
     \ENDIF

@@ -1,29 +1,32 @@
-\documentclass[11pt]{article}
+%%%%%%%% ICML 2026 中文同步排版文件（XeLaTeX） %%%%%%%%%%%%%%%%%
 
-% 适用于本地 macOS/Linux 与 Overleaf XeLaTeX 的标准中文学术论文配置
-\usepackage[margin=1in]{geometry}
-\usepackage[UTF8,fontset=fandol]{ctex}
-\usepackage{amsmath,amssymb,amsfonts}
+\documentclass{article}
+
+% ICML 2026 推荐宏包与中文支持（保留 ICML 原始标题与双栏版式）
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
-\usepackage{xcolor}
 \usepackage{enumitem}
-\usepackage{algorithm}
-\usepackage{algorithmic}
-\usepackage{natbib}
 \usepackage{hyperref}
 
-\definecolor{darkblue}{rgb}{0.0,0.2,0.5}
-\hypersetup{
-    colorlinks=true,
-    linkcolor=darkblue,
-    citecolor=darkblue,
-    urlcolor=darkblue,
-}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
 
-% 中文环境下的算法与图表标题定制
+% 使用官方 ICML 2026 双栏模板
+\usepackage{icml2026}
+
+% 中文支持（heading=false 保留 ICML 原始 10pt/11pt 章节标题版式）
+\usepackage[UTF8,fontset=fandol,heading=false]{ctex}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+
+% 中文本地化标题名称
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\refname}{参考文献}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
 \floatname{algorithm}{算法}
 \renewcommand{\algorithmicrequire}{\textbf{输入：}}
 \renewcommand{\algorithmicensure}{\textbf{输出：}}
@@ -34,24 +37,30 @@
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
 
-\title{\textbf{无真值自进化何时奏效？\\
-多模态测试时持续学习的失效诊断与机理突破}}
-
-\author{
-  匿名作者（中文同步版）\\
-  \texttt{对应英文投稿稿件：main.tex}
-}
-\date{}
+\icmltitlerunning{无真值自进化何时奏效？多模态测试时持续学习的失效诊断与机理突破}
 
 \begin{document}
-\maketitle
+
+\twocolumn[
+  \icmltitle{无真值自进化何时奏效？\\
+    多模态测试时持续学习的失效诊断与机理突破}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{匿名作者（ICML 2026 中文同步版）}{anon}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{anon}{匿名研究机构（对应英文投稿稿件：main.tex）}
+  \icmlcorrespondingauthor{匿名作者}{anonymous@example.com}
+
+  \icmlkeywords{自进化智能体, 测试时持续学习, 多模态推理, 视觉语言模型, ICML}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
 
 \begin{abstract}
-自进化基础模型智能体（Self-Evolving Foundation-Model Agents）旨在让冻结模型在测试时不断将历史轨迹提炼为可复用经验记忆，从而在不更新权重、不依赖外部真值标签（Oracle-Free）的条件下实现持续进化。然而在多模态推理中，直接将纯文本经验进化框架（\tfttcl{}）移植至视觉-语言模型（VLM）会触发严重的\textbf{自进化坍塌}：在严格零泄漏的三基准独立留出集（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}；$N{=}300$）上，直接移植使 \textsc{Qwen2.5-VL-7B} 相对无记忆 5 采样自洽（\textsc{SC@5}）显著掉点 $-5.13\pp$（$p{=}0.017$），同时将模型调用量推高至 $3.3\times$。本文提出 \mmttcl{}（\textbf{多模态测试时持续学习}），一套严格无真值、加密级审计的多模态自进化智能体框架，融合了解耦式多模态证据验证与纯文本规则注入（\textsc{EviVerify-TextInject}）、共识门控高可靠写入、模态自适应多视图融合以及独立开发集零标签阈值冻结机制。通过在三个跨尺度与跨代开源 VLM 底座（\textsc{Qwen2.5-VL-3B}、\textsc{Qwen2.5-VL-7B} 与 \textsc{Qwen3-VL-8B}）上开展累计 $N{=}2{,}100$ 个严格零泄漏模型-样本评测点，我们系统揭示并证实了支配无真值自进化的\textbf{能力--可靠性--流长自进化运行规律（Capability--Reliability--Horizon Scaling Regimes）}：
-（1）\textbf{盲目测试时扩展的符号翻转}：无引导采样 \textsc{SC@10} 相对贪心解码的增益随基座锐度单调下降并翻负（3B 上 $+3.90\pp$、7B 上 $+2.84\pp$、\textsc{Qwen3-VL-8B} 上跌至 $-2.13\pp$），而在线验证规则记忆恰在盲目采样失效的强模型上释放最大跃升；
-（2）\textbf{普适无标签共识--可靠性规律与验证器奉承坍塌}：在完全不使用标签的条件下，$5/5$ 全一致伪标签准确率普遍领先分歧多数票 $+30.3\pp$（$84.9\%$ vs.\ $54.6\%$，$N{=}600$）。在低容量（3B）下，自验证器发生\emph{奉承坍塌}（校准通过率 $96.8\%$，评测放行率 $100\%$），导致含噪难题记忆（\texttt{hard\_only}）在循环流中引发 $-3.0\pp$ 恶性中毒；而高可靠一致写入门控（\texttt{unanimous\_only}）可彻底阻断中毒（净增益 $0.0\pp$，在结构化溶液浓度技能上跃升 $+24.0\pp$）；
-（3）\textbf{因果干预确立三阶段乘积瓶颈}：单变量因果干预（仅将 3B 验证器替换为 \textsc{Qwen3-VL-8B}，保持求解器、摘要器与种子完全不变，$N{=}400$）彻底治愈了验证器奉承坍塌（冻结阈值 $0.16 \to 0.56$、输入 Token 降低 $24.6\%$、循环流中毒从 $-3.0 \to 0.0\pp$ 归零），却仍无法突破 \textsc{SC@10} 天花板，从而在因果上证明了\textbf{三阶段乘积瓶颈}（$\text{净增益} \propto \text{抽象质量} \times \text{验证判别力} \times \text{规则执行力}$）；
-（4）\textbf{长程持续流显著胜出与 4/4 顺序因果铁证}：在 7B+8B 联合长程持续流（$N{=}600$）上，单一固定 \mmttcl{} 算法显著超越贪心解码（$+4.67\pp$，$p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp$，$p{=}0.0166$），整体超越同算力无记忆 \textsc{SC@10} 达 $+2.00\pp$（8B 上 $+3.33\pp$，95\% CI $[+0.33,+6.67]$），在最难磁极空间物理技能上跃升 $+9.33\pp$（$p{=}0.0066$），并在全部 4 组独立流上确立\textbf{4/4 顺序因果}（循环流 $>$ 打乱流 $+2.50\pp$，$p{=}0.0275$），同时在异构低迁移流上实现 $0/0$ 无损回退。最后，我们将上述规律凝练为一套完全无标签的 \texttt{cal50} 实践部署指南。
+自进化智能体旨在免梯度更新、无外部标签地将历史轨迹提炼为测试时可复用记忆。然而直接移植纯文本框架（\tfttcl{}）至 VLM 会触发\emph{自进化坍塌}：留出三基准（$N{=}300$）上 \textsc{Qwen2.5-VL-7B} 较 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$）且调用达 $3.3\times$。本文提出 \mmttcl{}，融合解耦多模态验证与纯文本规则注入（\textsc{EviVerify-TextInject}）、共识门控高可靠写入、模态自适应多视图融合与无标签校准。跨 \textsc{Qwen2.5-VL-3B/7B} 与 \textsc{Qwen3-VL-8B} 的 $N{=}2{,}100$ 零泄漏评测刻画了\textbf{能力--可靠性--流长运行规律}：盲目 \textsc{SC@10} 翻负（$+3.90 \to -2.13\pp$），$5/5$ 全一致伪标签领先分歧多数票 $+30.3\pp$（$84.9\%$ vs.\ $54.6\%$）并阻断 3B 奉承中毒；仅将 3B 验证器换为 8B（$N{=}400$）治愈奉承（Token 降 $24.6\%$、中毒归零）却仍低于 \textsc{SC@10}，证实\textbf{三阶段乘积瓶颈}（$\text{抽象}\times\text{验证}\times\text{执行}$）。在 7B+8B 长程流（$N{=}600$）上，\mmttcl{} 显著胜过贪心（$+4.67\pp, p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp, p{=}0.0166$），超越 \textsc{SC@10} $+2.00\pp$（最难物理技能 $+9.33\pp, p{=}0.0066$），确立\textbf{4/4 顺序因果}（$+2.50\pp, p{=}0.0275$）并在异构流上 $0/0$ 无损回退。
 \end{abstract}
 
 \input{sections_zh/01_intro}
@@ -61,11 +70,15 @@
 \input{sections_zh/05_results}
 \input{sections_zh/06_discussion}
 
-\bibliographystyle{plainnat}
-\bibliography{references}
+\section*{社会影响声明（Impact Statement）}
+本文推进了面向多模态基础模型智能体的无真值测试时持续学习研究。通过揭示验证器奉承坍塌与循环流记忆中毒等隐蔽失效机理，并提出完全无标签的独立校准诊断协议以防止在低容量或异构场景下的静默退化，本工作有助于推动更安全、透明且算力高效的自进化人工智能体落地。此外，\mmttcl{} 仅存储经确定性清洗的程序性视觉核对规则，不存储源问题、用户标识且不修改模型权重，相比参数化测试时微调显著降低了隐私记忆风险。
 
-\clearpage
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
 \appendix
+\onecolumn
 \input{sections_zh/07_appendix}
 
 \end{document}

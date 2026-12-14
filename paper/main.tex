@@ -1,55 +1,58 @@
-\documentclass[11pt]{article}
+%%%%%%%% ICML 2026 SUBMISSION FILE %%%%%%%%%%%%%%%%%
 
-% Standard, universally available packages for Overleaf / TeXLive compatibility
-\usepackage[margin=1in]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
+\documentclass{article}
+
+% Recommended packages for ICML 2026
 \usepackage{microtype}
-\usepackage{times}
-\usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
-\usepackage{xcolor}
 \usepackage{enumitem}
-\usepackage{algorithm}
-\usepackage{algorithmic}
-\usepackage{natbib}
 \usepackage{hyperref}
 
-\definecolor{darkblue}{rgb}{0.0,0.2,0.5}
-\hypersetup{
-    colorlinks=true,
-    linkcolor=darkblue,
-    citecolor=darkblue,
-    urlcolor=darkblue,
-}
+% Make hyperref and algorithmic work together cleanly
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Initial blind submission for ICML 2026 review:
+\usepackage{icml2026}
+% For camera-ready / preprint, swap to:
+% \usepackage[preprint]{icml2026}
+% \usepackage[accepted]{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
 
 \newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
 
-\title{\textbf{When Does Oracle-Free Self-Evolution Succeed?\\
-Diagnosing and Unlocking Multimodal Test-Time\\
-Continual Learning}}
-
-\author{
-  Anonymous Authors\\
-  \texttt{Paper under double-blind review}
-}
-\date{}
+\icmltitlerunning{When Does Oracle-Free Self-Evolution Succeed?}
 
 \begin{document}
-\maketitle
+
+\twocolumn[
+  \icmltitle{When Does Oracle-Free Self-Evolution Succeed?\\
+    Diagnosing and Unlocking Multimodal Test-Time Continual Learning}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Anonymous Authors}{anon}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{anon}{Anonymous Institution}
+  \icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
+
+  \icmlkeywords{Self-Evolving Agents, Test-Time Continual Learning, Multimodal Reasoning, Vision-Language Models, ICML}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
 
 \begin{abstract}
-Self-evolving foundation-model agents promise continual improvement at test time by distilling past trajectories into reusable experiential memory---without gradient updates or external ground-truth labels. Yet in multimodal reasoning, naively porting text-only experience-evolution frameworks (\tfttcl) causes severe \emph{self-evolution collapse}: on a strictly held-out 3-benchmark suite (\textsc{TextVQA}, \textsc{ScienceQA}, \textsc{MathVista-MC}; $N{=}300$), direct transfer degrades \textsc{Qwen2.5-VL-7B} by $-5.13\pp$ relative to stateless \textsc{SC@5} ($p{=}0.017$) while tripling inference calls. We present \mmttcl{} (\textbf{Multimodal Test-Time Continual Learning}), an oracle-free self-evolving agent framework combining decoupled multimodal verification with text-only rule injection (\textsc{EviVerify-TextInject}), consensus-gated reliable memory writing, modality-adaptive multi-view fusion, and cryptographically audited zero-label threshold freezing. Through $N{=}2{,}100$ strictly zero-leakage model-sample evaluations across three open Vision-Language Model (VLM) scales and generations (\textsc{Qwen2.5-VL-3B}, \textsc{Qwen2.5-VL-7B}, and \textsc{Qwen3-VL-8B}), we uncover systematic \textbf{Capability--Reliability--Horizon Operating Regimes} governing oracle-free self-evolution:
-(1)~Blind test-time scaling (\textsc{SC@10}) undergoes a \emph{sign-flip} with backbone sharpness ($+3.90\pp$ on 3B, $+2.84\pp$ on 7B, to $-2.13\pp$ on \textsc{Qwen3-VL-8B}), whereas online verified memory unlocks the sharpest gains precisely where blind scaling fails.
-(2)~Without any ground-truth labels, $5/5$ unanimous pseudo-labels universally outperform disagreement majorities by $+30.3\pp$ ($84.9\%$ vs.\ $54.6\%$, $N{=}600$). Below a capacity threshold (3B), self-verifiers suffer \emph{sycophancy collapse} ($96.8\%$ calibration acceptance; $100\%$ evaluation pass-through), causing noisy hard-example memory to poison recurrent streams ($-3.0\pp$); high-reliability unanimous write gating completely blocks poisoning ($0.0\pp$ net, $+24.0\pp$ on structured skills).
-(3)~A single-variable causal intervention replacing only the 3B verifier with \textsc{Qwen3-VL-8B} ($N{=}400$) completely cures sycophancy (threshold $0.16 \to 0.56$, $-24.6\%$ tokens, recurrent poisoning eliminated) yet still cannot surpass \textsc{SC@10}, proving a \textbf{Three-Stage Multiplicative Bottleneck} ($\text{Gain} = \text{Abstraction} \times \text{Verification} \times \text{Execution}$).
-(4)~On scaled long-horizon continual streams ($N{=}600$ paired across 7B and 8B), \mmttcl{} significantly outperforms greedy ($+4.67\pp$, $p{=}0.00050$) and \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$), beats compute-matched stateless \textsc{SC@10} by $+2.00\pp$ overall ($+3.33\pp$ on 8B, 95\% CI $[+0.33,+6.67]$) and $+9.33\pp$ on the hardest spatial-physics skill ($p{=}0.0066$), and establishes \textbf{4/4 order causality} ($\text{Recurrent} > \text{Shuffled}$ by $+2.50\pp$, $p{=}0.0275$) while falling back losslessly ($0/0$) on heterogeneous low-transfer streams. Finally, we distill our findings into an actionable, zero-label calibration recipe for deploying self-evolving multimodal agents safely across capacity regimes.
+Self-evolving agents aim to improve frozen foundation models at test time by distilling trajectories into reusable memory without gradient updates or external labels. Yet naively porting text-only continual learning (\tfttcl{}) to Vision-Language Models causes \emph{self-evolution collapse}: on a held-out 3-benchmark suite ($N{=}300$), \textsc{Qwen2.5-VL-7B} drops $-5.13\pp$ vs.\ stateless \textsc{SC@5} ($p{=}0.017$) at $3.3\times$ calls. We present \mmttcl{}, uniting decoupled multimodal verification with text-only rule injection (\textsc{EviVerify-TextInject}), consensus-gated memory writes, modality-adaptive multi-view fusion, and zero-label calibration. Across $N{=}2{,}100$ zero-leakage evaluations (\textsc{Qwen2.5-VL-3B/7B}, \textsc{Qwen3-VL-8B}), we map \textbf{Capability--Reliability--Horizon Operating Regimes}: blind \textsc{SC@10} flips sign ($+3.90\pp$ on 3B to $-2.13\pp$ on 8B), while $5/5$ unanimous pseudo-labels exceed disagreement majorities by $+30.3\pp$ ($84.9\%$ vs.\ $54.6\%$) and block 3B verifier-sycophancy poisoning. Swapping only the 3B verifier to 8B ($N{=}400$) cures sycophancy ($-24.6\%$ tokens, poisoning eliminated) yet trails \textsc{SC@10}, proving a \textbf{Three-Stage Multiplicative Bottleneck} ($\text{Abstraction}\times\text{Verification}\times\text{Execution}$). On scaled continual streams ($N{=}600$, 7B+8B), \mmttcl{} beats greedy ($+4.67\pp$, $p{=}0.00050$), \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$), and \textsc{SC@10} ($+2.00\pp$; $+9.33\pp$ on hard visual physics, $p{=}0.0066$), establishing \textbf{4/4 order causality} ($+2.50\pp$, $p{=}0.0275$) with lossless $0/0$ fallback on heterogeneous streams.
 \end{abstract}
 
 \input{sections/01_intro}
@@ -59,11 +62,15 @@ Self-evolving foundation-model agents promise continual improvement at test time
 \input{sections/05_results}
 \input{sections/06_discussion}
 
-\bibliographystyle{plainnat}
-\bibliography{references}
+\section*{Impact Statement}
+This paper advances oracle-free test-time continual learning for multimodal foundation-model agents. By exposing failure modes such as verifier sycophancy and memory poisoning---and providing a zero-label calibration protocol that prevents silent degradation on heterogeneous or low-capacity deployments---our work promotes safer, more transparent, and more compute-efficient deployment of self-evolving AI systems. Because \mmttcl{} stores only scrubbed procedural reasoning checklists without source questions, raw user identifiers, or parameter updates, it minimizes memorization risks relative to parametric test-time fine-tuning.
 
-\clearpage
+\bibliography{references}
+\bibliographystyle{icml2026}
+
+\newpage
 \appendix
+\onecolumn
 \input{sections/07_appendix}
 
 \end{document}

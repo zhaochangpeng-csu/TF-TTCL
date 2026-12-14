@@ -92,6 +92,30 @@ Every \mmttcl{} run writes structured JSONL transaction logs that are verified b
 }
 \end{table}
 
+\begin{table}[h]
+\centering
+\caption{\textbf{Heterogeneous Safety Boundary on \textsc{MathVista-MC} Task-Block Continual Stream (\textsc{Qwen2.5-VL-7B}, $N{=}100$).} Because coarse task blocks span visually diverse problem types, the verifier rejects $37/38$ candidates and \texttt{v8.1 hard\_rec} falls back losslessly ($0/0$) to Adaptive \textsc{SC@10} ($75.0\%$).}
+\label{tab:hetero}
+\resizebox{\textwidth}{!}{%
+\small
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{\textsc{MathVista-MC} Task Block ($N{=}25$/block)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\texttt{ACG-Lite}} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{hard\_shuf}} \\
+\midrule
+Geometry Problem Solving & 64.0 & 64.0 & 64.0 & \textbf{76.0} & \textbf{76.0} & \textbf{76.0} \\
+Figure Question Answering & 72.0 & \textbf{76.0} & \textbf{76.0} & 68.0 & 68.0 & 68.0 \\
+Visual Question Answering & 76.0 & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} \\
+Textbook Question Answering & 72.0 & 68.0 & 68.0 & 76.0 & 76.0 & \textbf{84.0} \\
+\midrule
+\textbf{Overall ($N{=}100$)} & 71.0 & 72.0 & 72.0 & \textbf{75.0} & \textbf{75.0} & 77.0$^\dagger$ \\
+Calls / In-Tok (K) & 100 / --- & 500 / --- & 1,095 / 842 & \textbf{690 / 430} & 861 / 520 & 900 / 542 \\
+\bottomrule
+\end{tabular}
+}
+\vspace{2pt}
+\footnotesize{$^\dagger$\texttt{hard\_shuf} injected only $2/100$ rules; its $+2.0\pp$ difference vs.\ \textsc{SC@10} ($4/2$, $p{=}0.688$) reflects order-indexed sampling variance rather than memory gain.}
+\end{table}
+
 \section{Methodological Transparency Notes}
 \label{app:transparency}
 

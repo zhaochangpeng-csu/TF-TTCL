@@ -1,25 +1,22 @@
 \section{无标签部署指南、局限性与结论}
 \label{sec:discussion}
 
-\subsection{面向自进化智能体的无标签 \texttt{cal50} 实践部署指南}
-能力--可靠性--流长自进化规律的一大工程价值在于：智能体\emph{无需任何外部真值标签}，仅凭 50 题独立校准流（\texttt{cal50}）即可自主判断工作区间并选择安全最优的自进化策略：
-
-\begin{enumerate}[leftmargin=*,itemsep=3pt]
-  \item \textbf{流拓扑门控（i.i.d.\ vs.\ 技能循环流）}：在低复现随机 i.i.d.\ 流上关闭在线文本记忆，改用\textbf{模态自适应多视图融合}（OCR 密集任务启用无损 $1.5\times$ 高清 \textsc{VisOnly}；3B--7B 闭集推理启用自适应 \textsc{SC@10}；对盲目采样会稀释主解的新一代高锐度模型坚持贪心或轻验证）；在高复现持续流上激活在线规则记忆。
-  \item \textbf{区间 I：低容量 / 验证器奉承坍塌（$\theta_{\text{cal}} < 0.30$ 或 \texttt{cal50} 通过率 $> 90\%$，如 3B）}：\emph{严禁开启 \texttt{hard\_only} 写入}（会引发 $-3.0\pp$ 恶性滚雪球中毒）；仅开启高可靠 \texttt{unanimous\_only} 写入门控以彻底阻断中毒（$0.0\pp$ 兜底，结构化技能最高 $+24.0\pp$），或同步升级三阶段基座能力而非仅替换验证器。
-  \item \textbf{区间 II：能力临界容量（$\theta_{\text{cal}} \approx 0.50\text{--}0.65$ 且 \texttt{hard} 校准 $F_1 < 0.50$，如 7B）}：短流长（$\le 25$ 题/技能）默认启用 \texttt{unanimous\_only}（$83.6\%$ 可靠性，$2/0$ 零退化 $+2.0\pp$）；当单技能持续流长延伸至 $\ge 50$ 题时，\texttt{hard\_only} 写入准确率跨过门槛（$60.0\% \to 66.3\%$）并反超成为最优臂（\texttt{eval200} 达 $79.5\%$）。
-  \item \textbf{区间 III：高容量 / 高锐度验证（\texttt{hard} 校准 $F_1 \ge 0.70$，如 \textsc{Qwen3-VL-8B}）}：全面解锁 \texttt{hard\_only} 正负对比核对清单记忆。在此区间内盲目 \textsc{SC@10} 失效，而 \texttt{hard\_only} 触发「前期纠错 $\to$ 写入准确率自增强（$+7.2\text{--}9.1\pp$）$\to$ 后半段准确率飙升至 $86.54\%$」的正反馈闭环。
-\end{enumerate}
+\subsection{无标签 \texttt{cal50} 实践部署指南}
+能力--可靠性--流长运行规律的一大实践价值是：智能体\emph{无需真值标签}，凭 50 题独立校准（\texttt{cal50}）即可自诊区间并切换安全策略：
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{流拓扑门控}：低复现 i.i.d.\ 流关闭文本记忆，改用\textbf{模态自适应多视图融合}（OCR 启用 $1.5\times$ \textsc{VisOnly}；3B--7B 推理用自适应 \textsc{SC@10}；高锐度新一代底座避免盲目采样）；高复现持续流开启在线规则记忆。
+  \item \textbf{区间 I（奉承坍塌：$\theta_{\text{cal}} < 0.30$ 或通过率 $>90\%$，如 3B）}：严禁 \texttt{hard\_only} 写入（防 $-3.0\pp$ 中毒）；仅用 \texttt{unanimous\_only}（$0.0\pp$ 兜底，结构化技能 $+24.0\pp$），或同步升级三阶段底座能力而非单换验证器。
+  \item \textbf{区间 II（能力临界：$\theta_{\text{cal}} \approx 0.50\text{--}0.65$ 且 \texttt{hard} $F_1 < 0.50$，如 7B）}：短流长（$\le 25$/技能）默认 \texttt{unanimous\_only}（$83.6\%$ 写入准确率，$2/0$ 零退化 $+2.0\pp$）；长流长（$\ge 50$/技能）解锁 \texttt{hard\_only}（写入准确率升至 $66.3\%$，达 $79.5\%$）。
+  \item \textbf{区间 III（正反馈闭环：\texttt{hard} $F_1 \ge 0.70$，如 8B）}：全面解锁 \texttt{hard\_only} 对比核对清单，触发写入准确率自增强（$+7.2\text{--}9.1\pp$）与最高持续增益（合并 $80.33\%$，后半段 $86.54\%$）。
+\end{itemize}
 
 \subsection{局限性与后续扩展规划}
 \label{sec:limitations}
-我们诚实界定当前研究的四项边界，并为正式终稿预留清晰扩展位：
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{单一模型家族范围}：三款底座覆盖了跨尺度（$3\text{B} \to 7\text{B}$）与跨代架构（\textsc{Qwen2.5-VL} $\to$ \textsc{Qwen3-VL}），但均属 Qwen 家族（\textsc{InternVL3-8B-hf} 因硬件容器 \texttt{vllm\_hcu 0.11.0} 架构支持限制未能加载，见附录~\ref{app:transparency}）。在升级推理栈后补齐第二开源 VLM 家族（如 \textsc{Llama-3.2-Vision}、\textsc{Pixtral} 或 \textsc{InternVL3}）是首要扩展计划（扩展 B）。
-  \item \textbf{单一正向持续学习领域}：尽管我们在三套基准上评测并验证了异构 \textsc{MathVista-MC} 的 $0/0$ 无损回退，目前统计显著的正向持续增益确立于 \textsc{ScienceQA} 困难技能流（$N{=}600$）。将 $2{\times}2$ 循环 vs.\ 打乱协议推广至第二个高复现多模态领域或多步工具/GUI 智能体轨迹（扩展 A）将进一步强化外部效度。
-  \item \textbf{评测口径与数据集说明}：如附录~\ref{app:transparency} 透明披露，\textsc{TextVQA} 采用本地 MMF 软分而非 EvalAI 官方服务器；\textsc{MathVista-MC} 切分虽与全部既有样本按 ID 与图片 SHA-256 严格互斥且 \texttt{labels\_read: false}，但源自 \texttt{testmini}，不宣称官方盲榜成绩。
-  \item \textbf{验证调用开销}：尽管非对称置信门控较直接移植削减了 $39\%\text{--}61\%$ 调用量，分歧题的逐条规则验证仍比无记忆自适应 \textsc{SC@10} 多约 $25\%\text{--}35\%$ 调用，未来可通过批量联合验证与缓存索引进一步摊薄。
-\end{itemize}
+我们诚实披露四项边界：
+（1）\emph{单一模型家族}：三底座跨尺度与跨代但均属 Qwen 家族（\textsc{InternVL3-8B-hf} 受限于 \texttt{vllm\_hcu 0.11.0}，附录~\ref{app:transparency}），补齐非 Qwen 家族为首要扩展（扩展 B）；
+（2）\emph{单一正向持续领域}：已验证 \textsc{MathVista-MC} 异构无损回退，显著正向持续增益目前确立于 \textsc{ScienceQA}（$N{=}600$），推广至第二个高复现多模态或多步 Agent 领域（扩展 A）将进一步增强外部效度；
+（3）\emph{指标与来源说明}：\textsc{TextVQA} 用本地 MMF 软分，\textsc{MathVista-MC} 抽自 \texttt{testmini}（互斥零泄漏，不宣称官方盲榜，附录~\ref{app:transparency}）；
+（4）\emph{验证开销}：ACG 较直接移植省 $39\%\text{--}61\%$ 调用，分歧题验证仍比无记忆 \textsc{SC@10} 多约 $25\%\text{--}35\%$ 调用，后续可通过批量验证进一步压缩。
 
 \subsection{结论}
-本文系统回答了无真值多模态自进化智能体何时失效、何时稳定涨点这一核心问题。通过诊断直接移植 \tfttcl{} 的灾难性坍塌（$-5.13\pp$）、构建加密审计的 \mmttcl{} 框架并在三尺度底座与因果干预上完成 $N{=}2{,}100$ 次零泄漏评测，我们确立了\textbf{能力--可靠性--流长自进化规律}及其底层的\textbf{三阶段乘积瓶颈}，在长程持续流上取得了跨代显著涨点（相对 Greedy $+4.67\pp, p{=}0.00050$；4/4 顺序因果 $+2.50\pp, p{=}0.0275$；最难物理技能 $+9.33\pp, p{=}0.0066$），并提供了可直接落地的无标签 \texttt{cal50} 部署准则。
+本文诊断了无真值多模态自进化坍塌机理（$-5.13\pp$），构建加密审计的 \mmttcl{} 框架，并在 $N{=}2{,}100$ 零泄漏评测上刻画了\textbf{能力--可靠性--流长运行规律}与\textbf{三阶段乘积瓶颈}，在长程持续流上实现显著涨点（vs.\ Greedy $+4.67\pp, p{=}0.00050$；4/4 顺序因果 $+2.50\pp, p{=}0.0275$；最难物理技能 $+9.33\pp, p{=}0.0066$）并提供可落地的无标签部署协议。

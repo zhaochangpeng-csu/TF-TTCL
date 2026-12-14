@@ -1,9 +1,9 @@
-# MM-TTCL Top-Venue Paper Package (English + Synchronized Chinese)
+# MM-TTCL ICML 2026 Paper Package (English + Synchronized Chinese)
 
 **English Title:** *When Does Oracle-Free Self-Evolution Succeed? Diagnosing and Unlocking Multimodal Test-Time Continual Learning*  
 **中文标题：** 《无真值自进化何时奏效？多模态测试时持续学习的失效诊断与机理突破》
 
-This directory contains both the **English top-venue LaTeX manuscript** (`main.tex` -> `main.pdf`) and its **synchronized Chinese manuscript** (`main_zh.tex` -> `main_zh.pdf`), along with reproducible publication-grade vector figures (`PDF` + 300-DPI `PNG`), backed by $N = 2{,}100$ cryptographically audited zero-leakage evaluations on branch `MM-TTCL`.
+Formatted using the official **ICML 2026** two-column LaTeX style (`icml2026.sty`, `icml2026.bst`, strict 8-page main body, mandatory Impact Statement, one-column Appendix). Both English (`main.pdf`, 13 pages total / 8-page main body) and synchronized Chinese (`main_zh.pdf`, 13 pages total) PDFs compile with zero errors and zero overfull tables.
 
 ## Directory Structure
 

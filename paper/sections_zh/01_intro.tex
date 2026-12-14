@@ -1,41 +1,25 @@
 \section{引言}
 \label{sec:intro}
 
-现代人工智能体（AI Agents）的核心愿景之一是实现\textbf{测试时自进化（Test-Time Self-Evolution）}：让参数冻结的基础模型在与任务流持续交互的过程中，自主积累、提炼并复用解题经验——全程无需梯度更新、模型重训或外部真值监督~\citep{shinn2023reflexion,zhao2024expel,wang2025awm,suzgun2025dynamiccheatsheet,zheng2026tfttcl}。尽管非参数经验记忆在拥有外部奖励或程序验证器的纯文本推理与网页导航任务中展现出可观收益，但将\emph{无真值（Oracle-Free）}自进化推向开放\emph{多模态}推理时，其底层机理与失效边界仍远未明晰。在真实多模态流（涵盖细粒度 OCR 识读、科学图示、地图与视觉数学）中，智能体在推理期既无金标答案也无单元测试反馈：每一次记忆写入都必须依赖模型自生伪标签，每一次记忆读取都必须跨不同图像迁移程序性视觉推理规律而不诱发跨图幻觉。
+现代人工智能体的核心目标之一是\emph{测试时自进化}：使冻结基础模型在任务流交互中持续积累、提炼并复用经验，全程免梯度更新与外部真值监督~\citep{shinn2023reflexion,zhao2024expel,wang2025awm,suzgun2025dynamiccheatsheet,zheng2026tfttcl}。尽管非参数记忆在拥有外部奖励的文本推理与网页任务中表现亮眼，但\emph{无真值多模态}自进化的成败边界仍不明晰：在真实视觉流（OCR、科学图示、地图、视觉数学）中，智能体无金标也无单元测试，写入完全依赖自生伪标签，读取必须跨不同图像迁移程序性视觉推理而不诱发跨图幻觉。
 
-当我们将代表性的纯文本免训练测试时持续学习框架 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植到冻结视觉-语言模型 \textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}，并在严格零泄漏的三基准独立留出集（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}；$N{=}300$）上评测时，结果非但没有涨点，反而触发了\textbf{灾难性的自进化坍塌}：直接移植版三库均值暴跌至 $78.90\%$，相对无记忆 5 采样自洽（\textsc{SC@5}，$84.03\%$）显著退化 $-5.13\pp$（$p{=}0.017$），相对单次贪心解码（$83.03\%$）亦落后 $-4.13\pp$，而推理调用次数却飙升至 $3.3\times$（$4{,}959$ vs.\ $1{,}500$）。更发人深省的是，两类常被默认有效的直觉方案在严格对照下同样暴露出深刻边界：（1）在低复现的随机 i.i.d.\ 流上，在线文本规则记忆未能超越同算力无记忆的自适应 \textsc{SC@10}（$85.70\%$ vs.\ $85.87\%$）；（2）在高复现的持续技能流上，同一套在 8B 强底座上暴涨 $+6.0\pp$ 的对比记忆算法，放到 3B 底座上却演变为 $-3.0\pp$ 的\emph{记忆中毒}。
+将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植至 \textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}，在三基准独立留出集（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}；$N{=}300$）上触发了\textbf{灾难性自进化坍塌}：三库均值跌至 $78.90\%$，相对无记忆 \textsc{SC@5}（$84.03\%$）显著掉点 $-5.13\pp$（$p{=}0.017$），相对贪心（$83.03\%$）落后 $-4.13\pp$，调用量却增至 $3.3\times$（$4{,}959$ vs.\ $1{,}500$）。同时，两类常见直觉亦显露严格边界：（1）低复现随机 i.i.d.\ 流上，在线规则未能超越同算力自适应 \textsc{SC@10}（$85.70\%$ vs.\ $85.87\%$）；（2）高复现持续流上，在 8B 暴涨 $+6.0\pp$ 的同一算法在 3B 上却引发 $-3.0\pp$ \emph{记忆中毒}。
 
-\begin{figure}[t]
+\begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig1_phase_transition.pdf}
+  \includegraphics[width=0.86\textwidth]{figures/fig1_phase_transition.pdf}
+  \vspace{-4pt}
   \caption{\textbf{无真值多模态自进化中的能力--可靠性区间跃迁现象。}
-  \textbf{(a)} 在留出 i.i.d.\ 流（$N{=}900$）上，盲目测试时采样（\textsc{SC@10} $-$ Greedy）随基座锐度严格单调下降并发生\emph{符号翻转}（3B $+3.90\pp \to$ 7B $+2.84\pp \to$ \textsc{Qwen3-VL-8B} $-2.13\pp$），而无损 $1.5\times$ 高清重检视图（\textsc{VisOnly}）在三底座上均保持非负正向收益。
-  \textbf{(b)} 在 \textsc{ScienceQA} 困难技能持续流（$N{=}300$）上，含噪对比记忆（\texttt{hard\_only}）随容量从 3B 的恶性中毒（$-3.0\pp$）跨越 7B 临界点（$0.0\pp$）跃迁至 8B 的 $+6.0\pp$ 正反馈爆发（后半段 $+11.54\pp$）；高可靠一致写入（\texttt{unanimous\_only}）全域严格非负（$0.0 \to +2.0 \to +4.0\pp$），与前者构成精确的容量交叉点（$+3.0 \to +2.0 \to -2.0\pp$）。}
+  \textbf{(a)} 留出 i.i.d.\ 流（$N{=}900$）上，盲目采样（\textsc{SC@10} $-$ Greedy）随基座锐度单调翻负（3B $+3.90\pp \to$ 7B $+2.84\pp \to$ 8B $-2.13\pp$），无损 $1.5\times$ 高清重检（\textsc{VisOnly}）全底座非负。
+  \textbf{(b)} \textsc{ScienceQA} 困难技能持续流（$N{=}300$）上，对比记忆（\texttt{hard\_only}）从 3B 中毒（$-3.0\pp$）经 7B 临界点（$0.0\pp$）跃迁至 8B $+6.0\pp$（后半段 $+11.54\pp$）；高可靠 \texttt{unanimous\_only} 全域非负（$0.0 \to +2.0 \to +4.0\pp$），形成精确容量交叉（$+3.0 \to +2.0 \to -2.0\pp$）。}
   \label{fig:phase_transition}
-\end{figure}
+\end{figure*}
 
-上述现象直指本文的核心科学问题：
-\begin{quote}
-\emph{无真值多模态自进化究竟在何种精确条件下从「记忆中毒」跃迁为「稳定持续涨点」？智能体又如何在完全没有外部标签的情况下自主诊断自身所处的工作区间？}
-\end{quote}
+本文聚焦核心问题：\emph{无真值多模态自进化在何种精确条件下从记忆中毒跃迁为稳定涨点，又如何无标签自诊工作区间？}我们提出 \mmttcl{}，并在三款跨代开源 VLM（\textsc{Qwen2.5-VL-3B/7B}、\textsc{Qwen3-VL-8B}；\citealt{bai2025qwen25vl,qwen2025qwen3vl}）上完成 $N{=}2{,}100$ 个加密审计零泄漏评测点，贡献如下：
 
-为严格回答这一问题，本文提出 \mmttcl{}（\textbf{Multimodal Test-Time Continual Learning}）模块化无真值自进化框架，并在跨两代架构的三个开源 VLM 底座（\textsc{Qwen2.5-VL-3B-Instruct}、\textsc{Qwen2.5-VL-7B-Instruct} 与 \textsc{Qwen3-VL-8B-Instruct}；\citealt{bai2025qwen25vl,qwen2025qwen3vl}）上完成了累计 $N{=}2{,}100$ 个加密级审计的模型-样本评测点。全部数据集切分均递归排除既有题目 ID 与图片 SHA-256 哈希，全程不读取标签（\texttt{labels\_read: false}），0 候选截断，100\% 通过在线因果边界校验。
-
-本文的核心贡献概括如下：
-\begin{enumerate}[leftmargin=*,itemsep=3pt]
-  \item \textbf{定位多模态自进化坍塌机理并构建 \mmttcl{} 框架。}
-  我们逐一分离出直接移植坍塌的四大根因——纯文本改写破坏视觉锚点、跨图上下文串扰、对高置信题无条件注入、以及低可靠伪标签写入——并通过\textbf{\textsc{EviVerify-TextInject}}（多模态证据验证与纯文本视觉核对清单注入解耦）、\textbf{非对称置信门控（ACG）}、\textbf{共识门控高可靠写入}与\textbf{模态自适应多视图融合}加以解决。在 \textsc{Qwen2.5-VL-7B}（$N{=}300$）上，统一版 \mmttcl{} 相对直接移植版大涨 $+6.80\pp$（$85.70\%$ vs.\ $78.90\%$，$p{=}0.0005$，95\% CI $[+3.23,+10.57]$）且输入 Token 减少 $43\%$；模态自适应版进一步攀升至 $86.93\%$（调用量减 $61\%$），其中无损 $1.5\times$ 高清视觉重检视图在 OCR 密集的 \textsc{TextVQA} 上实现 $+3.20\pp$ 零退化跃升（$5/0$，CI $[+0.50,+6.70]$）。
-
-  \item \textbf{揭示「能力--可靠性--流长」自进化规律（图~\ref{fig:phase_transition}）。}
-  综合三尺度跨模型（$N{=}1{,}300$）与大规模长程扩展（$N{=}600$）实验，我们发现四条相互耦合的定量规律：
-  （i）\emph{盲目扩展符号翻转}：\textsc{SC@10} $-$ Greedy 从 3B 的 $+3.90\pp$（$p{=}0.0227$）翻转至 \textsc{Qwen3-VL-8B} 的 $-2.13\pp$（\textsc{MathVista-MC} 相对 \textsc{SC@5} 掉 $-5.0\pp$）；
-  （ii）\emph{普适无标签共识--可靠性规律}：$5/5$ 全一致伪标签准确率高达 $84.9\%$，而分歧多数票仅 $54.6\%$（断层 $+30.3\pp$，$N{=}600$），且随基座变强单调拉大（$+24.8 \to +32.4 \to +40.5\pp$）；
-  （iii）\emph{验证器奉承坍塌与正反馈闭环}：3B 自验证器发生奉承坍塌（校准通过率 $96.8\%$，评测 $65/65{=}100\%$ 放行），引发 \texttt{hard\_only} 循环流 $-3.0\pp$ 恶性滚雪球；而 \texttt{unanimous\_only} 写入门控可彻底阻断中毒（$0.0\pp$ 兜底，溶液浓度 $+24.0\pp$）并跨尺度单调上升（$0.0 \to +2.0 \to +4.0\pp$）；
-  （iv）\emph{流长--可靠性交互}：每技能持续流长翻倍（$25 \to 50$ 题）使 7B \texttt{hard\_only} 写入准确率从 $60.0\%$ 跃升至 $66.3\%$，令 7B \texttt{hard\_rec}（$79.5\%$）反超 \textsc{SC@10}（$78.5\%$）与 \texttt{unanimous\_rec}。
-
-  \item \textbf{因果干预严格证实三阶段乘积瓶颈。}
-  为检验 3B 失效是否仅仅源于验证器阈值坍塌，我们实施了单变量因果干预（$N{=}400$）：保持 3B 求解器、3B 摘要器、提示词、向量编码器与随机种子 100\% 不变，\emph{仅}将验证器替换为 \textsc{Qwen3-VL-8B}。结果彻底治愈了奉承坍塌（阈值 $0.16 \to 0.56$、评测拒判率 $0\% \to 64.5\%$、Token 省 $24.6\%$、循环流中毒从 $-3.0 \to 0.0\pp$ 消除），但 3B 仍无法突破 \textsc{SC@10}（$63.0\text{--}64.0\%$ vs.\ $66.0\%$）。逐题轨迹溯源定位到 3B 在规则抽象时遗漏核心物理定律且执行力不足，从而在因果上证明了 $\text{在线规则净增益} \propto \text{规则抽象} \times \text{跨题验证} \times \text{规则执行}$。
-
-  \item \textbf{长程流显著涨点、4/4 顺序因果铁证与无标签部署指南。}
-  在 7B+8B 合并长程持续流（$N{=}600$）上，单一固定算法（\texttt{v8.1 hard\_rec}，$78.67\%$）显著超越贪心解码 $+4.67\pp$（$p{=}0.00050$，CI $[+2.17,+7.33]$）与 \textsc{SC@5} $+2.67\pp$（$p{=}0.0166$，CI $[+0.67,+4.67]$），超越同算力无记忆 \textsc{SC@10} 达 $+2.00\pp$（$24/12$；8B 上达 $+3.33\pp$，CI $[+0.33,+6.67]$），在最难视觉物理技能上跃升 $+9.33\pp$（$p{=}0.0066$）与 $+15.33\pp$（vs.\ 贪心，$p{=}0.00019$）。$2{\times}2$ 循环 vs.\ 打乱对照确立了\textbf{4/4 顺序因果}（$+2.50\pp$，$28/13$，$p{=}0.0275$，CI $[+0.50,+4.50]$），且在异构 \textsc{MathVista-MC} 流上保持 $0/0$ 无损回退（$75.0\%$）。最后，我们给出了基于无标签 \texttt{cal50} 诊断的工程部署准则。
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{诊断坍塌机理并构建 \mmttcl{}。} 定位直接移植四大根因，提出 \textsc{EviVerify-TextInject}、非对称置信门控、共识门控高可靠写入与模态自适应多视图融合。7B \texttt{heldout300}（$N{=}300$）上统一版大涨 $+6.80\pp$（$85.70\%$ vs.\ $78.90\%$，$p{=}0.0005$，CI $[+3.23,+10.57]$；Token 省 $43\%$），模态自适应版达 $86.93\%$（调用省 $61\%$），\textsc{TextVQA} 高清 \textsc{VisOnly} 零退化涨 $+3.20\pp$（$5/0$）。
+  \item \textbf{刻画能力--可靠性--流长运行规律（图~\ref{fig:phase_transition}）。} 综合 $N{=}1{,}300$ 跨模型与 $N{=}600$ 长程评测确立：（i）盲目采样符号翻转（$+3.90 \to -2.13\pp$）；（ii）普适无标签共识--可靠性规律（$5/5$ 全一致 $84.9\%$ vs.\ 分歧 $54.6\%$，断层 $+30.3\pp$，随规模拉大 $+24.8 \to +32.4 \to +40.5\pp$）；（iii）3B 验证器奉承坍塌（校准 $96.8\%$ / 评测 $100\%$ 放行）与 \texttt{unanimous\_only} 全域兜底（$0.0 \to +2.0 \to +4.0\pp$）；（iv）流长翻倍（$25 \to 50$）将 7B \texttt{hard\_only} 写入准确率推升至 $66.3\%$，使 7B \texttt{hard\_rec}（$79.5\%$）反超 \textsc{SC@10}。
+  \item \textbf{因果干预确立三阶段乘积瓶颈。} 仅将 3B 验证器换为 \textsc{Qwen3-VL-8B}（$N{=}400$）彻底治愈奉承（阈值 $0.16 \to 0.56$、评测拒判 $0\% \to 64.5\%$、Token 降 $24.6\%$、中毒清零），却仍未超 \textsc{SC@10}（$63.0\text{--}64.0\%$ vs.\ $66.0\%$），因果证实 $\text{净增益} \propto \text{抽象} \times \text{验证} \times \text{执行}$。
+  \item \textbf{长程显著涨点、4/4 顺序因果与无标签指南。} 7B+8B 联合 $N{=}600$ 上，固定算法 \texttt{v8.1 hard\_rec}（$78.67\%$）显著击败贪心（$+4.67\pp, p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp, p{=}0.0166$），领先 \textsc{SC@10} $+2.00\pp$（8B 上 $+3.33\pp$，CI $[+0.33,+6.67]$），最难物理技能飙升 $+9.33\pp$（$p{=}0.0066$）；4/4 流确立\textbf{顺序因果}（循环 $>$ 打乱 $+2.50\pp, p{=}0.0275$），异构 \textsc{MathVista-MC} $0/0$ 无损回退（$75.0\%$），并给出无标签 \texttt{cal50} 部署指南。
 \end{enumerate}
