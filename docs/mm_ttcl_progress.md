@@ -375,3 +375,10 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
   3. **顺序因果铁证（`N = 600`）**：`Recurrent`（`78.17%`）显著超越 `Shuffled`（`75.67%`）**`+2.50 pp`（`28/13`, `p = 0.0275`, CI `[+0.50, +4.50]`）**，4 组独立流 `4/4` 全胜。
   4. **高难视觉技能跃升突破 `p < 0.01`（`N = 150`）**：在最难「磁极吸引/排斥」技能上，`v8.2 unanimous_rec` 相对 `SC@10` 飙升 **`+9.33 pp`（`19/5`, `p = 0.0066`, CI `[+3.33, +16.00]`）**、相对 `Greedy` 飙升 **`+15.33 pp`（`30/7`, `p = 0.00019`）**；`v8.1 hard_rec` 相对 `SC@10` 亦显著提升 **`+8.00 pp`（`18/6`, `p = 0.0227`）**。
 - 详见 `docs/results/mm_ttcl_scaled_continual_n600.md`。全项目累计严格审计规模已达 **`N = 2,100`** 模型-样本点。
+
+### 2026-12-14：顶会级完整论文初稿与矢量主图包交付（Option C）
+
+- 完成面向「无真值多模态智能体自进化（Oracle-Free Multimodal Self-Evolving Agents）」方向的完整英文顶会 LaTeX 论文包（`paper/main.tex`、`paper/sections/01_intro.tex`–`07_appendix.tex`、`paper/references.bib`、`paper/README.md`）与 4 张可复现矢量主图（`paper/scripts/generate_figures.py` → `paper/figures/fig1`–`fig4.{pdf,png}`）：
+  1. 全部 4 张主图完成逐图视觉审计，无文字遮挡与排版错位；
+  2. 全部 8 个 `.tex` 文件通过结构与编译兼容性审计（0 非 ASCII 字符、括号/环境完全平衡、30 个标签与 26 处引用、33 处核实 BibTeX 引文、4 张主图路径及全部表格列数 0 错误 0 警告，Overleaf / TeXLive 开箱编译）；
+  3. 正文第 6.2 节与附录 D、以及 `paper/README.md` 已为后续扩展实验 **A（第二个正向持续流 / 多步 Agent 领域）** 与 **B（非 Qwen 家族 VLM 底座）** 预留清晰插入位。

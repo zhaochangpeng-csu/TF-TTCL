@@ -1,0 +1,68 @@
+\documentclass[11pt]{article}
+
+% Standard, universally available packages for Overleaf / TeXLive compatibility
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{times}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{natbib}
+\usepackage{hyperref}
+
+\definecolor{darkblue}{rgb}{0.0,0.2,0.5}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=darkblue,
+    citecolor=darkblue,
+    urlcolor=darkblue,
+}
+
+\newcommand{\mmttcl}{\textsc{MM-TTCL}}
+\newcommand{\tfttcl}{\textsc{TF-TTCL}}
+\newcommand{\pp}{\,\text{pp}}
+
+\title{\textbf{When Does Oracle-Free Self-Evolution Work?\\
+Capacity--Purity--Horizon Phase Transitions in\\
+Multimodal Test-Time Continual Learning}}
+
+\author{
+  Anonymous Authors\\
+  \texttt{Paper under double-blind review}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Self-evolving foundation-model agents promise continual improvement at test time by distilling past trajectories into reusable experiential memory---without gradient updates or external ground-truth labels. Yet in multimodal reasoning, naively porting text-only experience-evolution frameworks (\tfttcl) causes severe \emph{self-evolution collapse}: on a strictly held-out 3-benchmark suite (\textsc{TextVQA}, \textsc{ScienceQA}, \textsc{MathVista-MC}; $N{=}300$), direct transfer degrades \textsc{Qwen2.5-VL-7B} by $-5.13\pp$ relative to stateless \textsc{SC@5} ($p{=}0.017$) while tripling inference calls. We present \mmttcl{} (\textbf{Multimodal Test-Time Continual Learning}), an oracle-free self-evolving agent framework combining decoupled multimodal verification with text-only rule injection (\textsc{EviVerify-TextInject}), consensus-purity write gating, modality-adaptive multi-view fusion, and cryptographically audited zero-label threshold freezing. Through $N{=}2{,}100$ strictly zero-leakage model-sample evaluations across three open Vision-Language Model (VLM) scales and generations (\textsc{Qwen2.5-VL-3B}, \textsc{Qwen2.5-VL-7B}, and \textsc{Qwen3-VL-8B}), we uncover a systematic \textbf{Capacity--Purity--Horizon Phase-Transition Law} governing oracle-free self-evolution:
+(1)~Blind test-time scaling (\textsc{SC@10}) undergoes a \emph{sign-flip} with backbone sharpness ($+3.90\pp$ on 3B, $+2.84\pp$ on 7B, to $-2.13\pp$ on \textsc{Qwen3-VL-8B}), whereas online verified memory unlocks the sharpest gains precisely where blind scaling fails.
+(2)~Without any ground-truth labels, $5/5$ unanimous pseudo-labels universally outperform disagreement majorities by $+30.3\pp$ ($84.9\%$ vs.\ $54.6\%$, $N{=}600$). Below a capacity threshold (3B), self-verifiers suffer \emph{sycophancy collapse} ($96.8\%$ calibration acceptance; $100\%$ evaluation pass-through), causing noisy hard-example memory to poison recurrent streams ($-3.0\pp$); high-purity unanimous write gating completely blocks poisoning ($0.0\pp$ net, $+24.0\pp$ on structured skills).
+(3)~A single-variable causal intervention replacing only the 3B verifier with \textsc{Qwen3-VL-8B} ($N{=}400$) completely cures sycophancy (threshold $0.16 \to 0.56$, $-24.6\%$ tokens, recurrent poisoning eliminated) yet still cannot surpass \textsc{SC@10}, proving a \textbf{Three-Stage Multiplicative Bottleneck} ($\text{Gain} = \text{Abstraction} \times \text{Verification} \times \text{Execution}$).
+(4)~On scaled long-horizon continual streams ($N{=}600$ paired across 7B and 8B), \mmttcl{} significantly outperforms greedy ($+4.67\pp$, $p{=}0.00050$) and \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$), beats compute-matched stateless \textsc{SC@10} by $+2.00\pp$ overall ($+3.33\pp$ on 8B, 95\% CI $[+0.33,+6.67]$) and $+9.33\pp$ on the hardest spatial-physics skill ($p{=}0.0066$), and establishes \textbf{4/4 order causality} ($\text{Recurrent} > \text{Shuffled}$ by $+2.50\pp$, $p{=}0.0275$) while falling back losslessly ($0/0$) on heterogeneous low-transfer streams. Finally, we distill our findings into an actionable, zero-label calibration recipe for deploying self-evolving multimodal agents safely across capacity regimes.
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_method}
+\input{sections/04_setup}
+\input{sections/05_results}
+\input{sections/06_discussion}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{sections/07_appendix}
+
+\end{document}

@@ -1,0 +1,29 @@
+\section{Actionable Deployment Recipe, Limitations, and Conclusion}
+\label{sec:discussion}
+
+\subsection{Zero-Label \texttt{cal50} Deployment Recipe for Self-Evolving Agents}
+A practical strength of our Capacity--Purity--Horizon Phase-Transition Law is that an agent can diagnose its operating regime \emph{entirely without ground-truth labels} using a 50-item disjoint calibration pass (\texttt{cal50}). We synthesize our $N{=}2{,}100$ empirical corpus into an actionable deployment protocol:
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item \textbf{Stream Topology Gate (i.i.d.\ vs.\ Recurrent):}
+  On low-recurrence i.i.d.\ streams, disable textual continual memory and allocate test-time budget via \textbf{Modality-Adaptive Multi-View Fusion} (lossless $1.5\times$ high-res \textsc{VisOnly} for OCR-dense perception; Adaptive \textsc{SC@10} for 3B--7B reasoning; greedy or light verification for sharp next-gen backbones where blind \textsc{SC@10} dilutes accuracy). Activate online rule memory on recurring-skill continual streams.
+  \item \textbf{Regime I --- Low Capacity / Verifier Sycophancy ($\theta_{\text{cal}} < 0.30$ or \texttt{cal50} acceptance $> 90\%$; e.g., 3B):}
+  \emph{Strictly forbid \texttt{hard\_only} writes}, which trigger $-3.0\pp$ error snowballing. Use \texttt{unanimous\_only} write gating to block memory poisoning ($0.0\pp$ floor, up to $+24.0\pp$ on clean structured skills), or upgrade the backbone across all three multiplicative stages (abstraction, verification, execution) rather than swapping the verifier alone.
+  \item \textbf{Regime II --- Critical Capacity ($\theta_{\text{cal}} \approx 0.50\text{--}0.65$, \texttt{hard} $F_1 < 0.50$; e.g., 7B):}
+  For short horizons ($\le 25$ items/skill), default to high-purity \texttt{unanimous\_only} ($83.6\%$ purity, $2/0$ zero-regression $+2.0\pp$ over \textsc{SC@10}). For extended horizons ($\ge 50$ items/skill), \texttt{hard\_only} crosses its purity threshold ($60.0\% \to 66.3\%$) and becomes competitive or superior ($79.5\%$ on \texttt{eval200}).
+  \item \textbf{Regime III --- High Capacity / Sharp Verifier (\texttt{hard} $F_1 \ge 0.70$; e.g., \textsc{Qwen3-VL-8B}):}
+  Unlock \texttt{hard\_only} contrastive checklist memory. In this regime, blind \textsc{SC@10} loses power while \texttt{hard\_only} triggers a self-reinforcing positive-feedback loop (purity $+7.2\text{--}9.1\pp$ over shuffled, $+3.33\pp$ pooled over \textsc{SC@10}, late-half accuracy up to $86.54\%$).
+\end{enumerate}
+
+\subsection{Limitations and Planned Extensions}
+\label{sec:limitations}
+We emphasize four honest boundaries of the current study that define clear next steps:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Single Backbone Family:} Our three evaluated models span two scales ($3\text{B} \to 7\text{B}$) and two distinct architectural generations (\textsc{Qwen2.5-VL} $\to$ \textsc{Qwen3-VL}), but remain within the Qwen family after \textsc{InternVL3-8B-hf} encountered a serving-runtime incompatibility (\texttt{vllm\_hcu 0.11.0}; Appendix~\ref{app:transparency}). Validating the same phase transition on a second VLM family (e.g., \textsc{Llama-3.2-Vision}, \textsc{Pixtral}, or \textsc{InternVL3} under updated serving) is a top priority for camera-ready expansion.
+  \item \textbf{Single Positive Continual Domain:} While we evaluated across three benchmarks (\textsc{TextVQA}, \textsc{ScienceQA}, \textsc{MathVista-MC}) and proved lossless fallback on heterogeneous \textsc{MathVista-MC} streams, statistically significant positive continual memory gains are established on \textsc{ScienceQA} Hard-Skill streams ($N{=}600$ paired). Extending the $2{\times}2$ \textsc{Recurrent} vs.\ \textsc{Shuffled} protocol to a second high-recurrence visual or multi-step multimodal agent domain (e.g., clustered chart/document workflows or visual GUI/tool trajectories) will further strengthen external validity.
+  \item \textbf{Evaluation Metric and Split Caveats:} As transparently documented in Appendix~\ref{app:transparency}, \textsc{TextVQA} scores use local MMF soft-accuracy rather than the EvalAI leaderboard server, and \textsc{MathVista-MC} splits draw from \texttt{testmini} (strictly ID/image-hash disjoint from all prior runs with \texttt{labels\_read: false}, but not claimed as blind leaderboard scores).
+  \item \textbf{Per-Query Verification Overhead:} Although Asymmetric Confidence Gating cuts inference calls by $39\%\text{--}61\%$ vs.\ direct transfer, verifying retrieved rules on disagreement items still adds $\sim 25\%\text{--}35\%$ calls over stateless Adaptive \textsc{SC@10}; amortized rule indexing and batch verification can reduce this overhead further.
+\end{itemize}
+
+\subsection{Conclusion}
+We investigated when and why oracle-free multimodal self-evolving agents succeed or collapse at test time. By diagnosing naive \tfttcl{} collapse ($-5.13\pp$), building the cryptographically audited \mmttcl{} architecture, and conducting $N{=}2{,}100$ zero-leakage evaluations across three VLM scales and a decoupled causal intervention, we established the \textbf{Capacity--Purity--Horizon Phase-Transition Law} and its underlying \textbf{Three-Stage Multiplicative Bottleneck}. Our results replace vague intuition about test-time memory with falsifiable laws, statistically verified continual gains ($+4.67\pp$ vs.\ Greedy, $p{=}0.00050$; $+2.50\pp$ 4/4 order causality, $p{=}0.0275$; $+9.33\pp$ on hard visual physics, $p{=}0.0066$), and a zero-label calibration protocol that lets multimodal agents self-evolve safely in the wild.

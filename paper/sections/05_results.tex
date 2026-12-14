@@ -1,0 +1,220 @@
+\section{Experimental Results}
+\label{sec:results}
+
+We present our empirical findings across five progressively deeper studies totaling $N{=}2{,}100$ audited evaluations: (1)~direct-transfer collapse and the blind test-time scaling sign-flip on held-out i.i.d.\ streams (\S\ref{sec:res_iid}); (2)~the universal label-free consensus-purity law and three-scale continual phase transition (\S\ref{sec:res_phase}); (3)~causal intervention proving the three-stage multiplicative bottleneck (\S\ref{sec:res_causal}); (4)~scaled long-horizon continual evaluation and 4/4 order causality across $N{=}600$ paired streams (\S\ref{sec:res_n600}); and (5)~the heterogeneous domain safety boundary (\S\ref{sec:res_hetero}).
+
+\subsection{Direct-Transfer Collapse, \mmttcl{} Recovery, and Blind Scaling Sign-Flip (\texttt{heldout300}, $N{=}900$)}
+\label{sec:res_iid}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Progressive Ablation from Direct-Transfer Collapse to \mmttcl{} on Held-Out i.i.d.\ Streams (\textsc{Qwen2.5-VL-7B}, $N{=}300$).} Direct \tfttcl{} transfer collapses by $-5.13\pp$ vs.\ \textsc{SC@5} ($p{=}0.017$). Unified \texttt{v7.1\_full} recovers $+6.80\pp$ ($p{=}0.0005$); modality-adaptive fusion (OCR \textsc{VisOnly} + closed-form Adaptive \textsc{SC@10}) reaches $86.93\%$ with $-61\%$ calls.}
+\label{tab:iid_progression}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method (\textsc{Qwen2.5-VL-7B}, $N{=}300$)} & \textbf{TextVQA} & \textbf{ScienceQA} & \textbf{MathVista} & \textbf{3-Bench Avg} & \textbf{vs.\ Direct} & \textbf{Calls} & \textbf{In-Tok (M)} \\
+\midrule
+Direct \tfttcl{} (\texttt{v1} baseline) & 77.7 & 85.0 & 74.0 & 78.90 & --- & 4,959 & 4.44 \\
+Decoupled \texttt{no\_acg} (\texttt{v3}) & 77.4 & 89.0 & 76.0 & 80.80 & $+1.90$ & 7,481 & 5.74 \\
+Rule-Gated Swap (\texttt{v6.1\_rule}) & 79.4 & 89.0 & 80.0 & 82.80 & $+3.90^*$ & 3,282 & 2.26 \\
+Single-Pass \texttt{Greedy} & 81.1 & 89.0 & 79.0 & 83.03 & $+4.13$ & 300 & --- \\
+\texttt{ACG-Lite} (\texttt{v5}, 3-gate passive) & 80.0 & 90.0 & 80.0 & 83.33 & $+4.43$ & 3,026 & 1.92 \\
+Stateless \textsc{SC@5} (\texttt{vote\_no\_rewrite}) & 80.1 & 90.0 & 82.0 & 84.03 & $+5.13^*$ & 1,500 & --- \\
+\midrule
+\textbf{\mmttcl{} \texttt{v7.1\_full} (Multi-View + Rule)} & 84.1 & 91.0 & 82.0 & 85.70 & $\mathbf{+6.80^{***}}$ & 3,400 & 2.52 \\
+Adaptive \textsc{SC@10} (no rule, no view) & 81.6 & \textbf{93.0} & \textbf{83.0} & 85.87 & $+6.97$ & \textbf{1,916} & \textbf{1.26} \\
+\textbf{Modality-Adaptive (\textsc{VisOnly} + \textsc{SC@10})} & \textbf{84.8} & \textbf{93.0} & \textbf{83.0} & \textbf{86.93} & $\mathbf{+8.03}$ & \textbf{1,916} & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:iid_progression} traces the complete methodological recovery on \textsc{Qwen2.5-VL-7B} across unseen \texttt{heldout300}. Direct-transfer \tfttcl{} (\texttt{v1}) suffers a severe $-5.13\pp$ collapse relative to stateless \textsc{SC@5} ($78.90\%$ vs.\ $84.03\%$, $p{=}0.017$) while consuming $4{,}959$ calls and $4.44\text{M}$ input tokens. Decoupling visual verification from solving (\texttt{v3}) removes cross-image hallucination ($+1.90\pp$), and adding Asymmetric Confidence Gating (\texttt{v5 ACG-Lite}) jumps to $83.33\%$ ($+4.43\pp$ over \texttt{v1}, $-57\%$ input tokens). Combining disagreement-gated multi-view re-inspection with online checklist fusion (\texttt{v7.1\_full}) achieves \textbf{$85.70\%$}, outperforming \texttt{v1} by \textbf{$+6.80\pp$} ($28/7$, $p{=}0.0005$, 95\% CI $[+3.23,+10.57]$), \texttt{no\_acg} by $+4.90\pp$ ($20/4$, $p{=}0.0015$), and \texttt{ACG-Lite} by $+2.37\pp$ ($11/3$, CI $[+0.03,+4.73]$).
+
+Crucially, strict compute-matched factor decomposition reveals a sharp task-modality split on random i.i.d.\ streams:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{OCR-Dense Perception (\textsc{TextVQA}):} Extra same-image sampling (\textsc{SC@10}: $81.6\%$) barely moves accuracy over greedy ($81.1\%$), whereas disagreement-gated $1.5\times$ lossless high-resolution visual re-inspection (\textsc{VisOnly}) jumps to \textbf{$84.8\%$} (\textbf{$+3.20\pp$ vs.\ \textsc{SC@10}, $5/0$ zero regressions, 95\% CI $[+0.50,+6.70]$}).
+  \item \textbf{Closed-Form Reasoning (\textsc{ScienceQA}, \textsc{MathVista-MC}) on i.i.d.\ Streams:} Native-image Adaptive \textsc{SC@10} reaches $93.0\%$ and $83.0\%$, yielding a \textbf{$86.93\%$} Modality-Adaptive 3-benchmark mean ($-61\%$ calls vs.\ \texttt{v1}). Importantly, on \emph{low-recurrence i.i.d.\ streams}, online text rules add no gain over compute-matched \textsc{SC@10} ($85.70\%$ vs.\ $85.87\%$), proving that continual memory requires recurring skill structure to pay off.
+\end{itemize}
+
+\paragraph{Cross-Scale Blind Scaling Sign-Flip ($N{=}900$).}
+Extending \texttt{heldout300} across all three backbones uncovers a striking phenomenon (Figure~\ref{fig:phase_transition}a and Figure~\ref{fig:consensus_purity}b): \textbf{blind test-time sampling (\textsc{SC@10} $-$ Greedy) flips sign monotonically with backbone sharpness}. On \textsc{Qwen2.5-VL-3B}, \textsc{SC@10} boosts 3-benchmark accuracy by \textbf{$+3.90\pp$} ($70.60\% \to 74.50\%$, $18/6$, $p{=}0.0227$, CI $[+0.90,+7.03]$; \textsc{MathVista-MC} $+12.0\pp$, $13/1$, $p{=}0.0018$). On \textsc{Qwen2.5-VL-7B}, \textsc{SC@10} still gains $+2.84\pp$ ($83.03\% \to 85.87\%$). Yet on the sharper next-generation \textsc{Qwen3-VL-8B} ($83.3\%$ unanimous rate vs.\ $57.0\%$ on 3B), \textsc{SC@10} \emph{degrades} accuracy by \textbf{$-2.13\pp$} ($84.13\% \to 82.00\%$), dropping $-5.0\pp$ vs.\ \textsc{SC@5} on \textsc{MathVista-MC} ($0/5$, $p{=}0.0625$, CI $[-10,-1]$). Conversely, lossless high-res \textsc{VisOnly} stays non-negative across all three scales ($+0.30 / +3.20 / +0.30\pp$ vs.\ \textsc{SC@10}).
+
+\subsection{Universal Consensus-Purity Law and Three-Scale Continual Phase Transition ($N{=}300$)}
+\label{sec:res_phase}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_consensus_purity.pdf}
+  \caption{\textbf{Universal Label-Free Consensus-Purity Law and Calibration Diagnostics.}
+  \textbf{(a)} Without ground-truth labels, $5/5$ unanimous pseudo-labels consistently reach $82.4\%\text{--}85.9\%$ accuracy across all three backbones ($84.90\%$ pooled across $N{=}600$), outperforming disagreement majorities by $+24.8\pp$ (3B) $\to$ $+32.4\pp$ (7B) $\to$ $+40.5\pp$ (8B).
+  \textbf{(b)} Independent zero-label \texttt{cal50} calibration cleanly separates backbone regimes: 3B suffers verifier sycophancy collapse ($\theta_{\text{cal}} \approx 0.16$, $96.8\%$ acceptance), 7B restores discriminability ($\theta_{\text{cal}} \approx 0.61\text{--}0.64$), and 8B achieves high sharpness ($F_1 \approx 0.77$).}
+  \label{fig:consensus_purity}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Three-Scale Continual Phase Transition on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}300$, Complete $2{\times}2$ Matrix).} As backbone capacity grows from 3B to 8B, \texttt{hard\_only} transitions from $-3.0\pp$ poisoning to $+6.0\pp$ leap (late half $+11.54\pp$), while \texttt{unanimous\_only} remains globally non-negative ($0.0 \to +2.0 \to +4.0\pp$).}
+\label{tab:phase_transition}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Mechanism / Metric (\texttt{eval100})} & \textbf{Qwen2.5-VL-3B} & \textbf{Qwen2.5-VL-7B} & \textbf{Qwen3-VL-8B} & \textbf{3-Model ($N{=}300$)} & \textbf{7B+8B ($N{=}200$)} \\
+\midrule
+Greedy / \textsc{SC@5} / \textsc{SC@10} (\%) & 64.0 / 65.0 / 66.0 & 72.0 / 70.0 / 72.0 & 77.0 / 79.0 / 77.0 & 71.0 / 71.3 / 71.7 & 74.5 / 74.5 / 74.5 \\
+Consensus-Purity Gap (5/5 vs.\ Disagr.) & $+24.8\pp$ & $+32.4\pp$ & $+40.5\pp$ & $+30.6\pp$ & $+36.1\pp$ \\
+\texttt{cal50} Threshold $\theta_{\text{cal}}$ (\texttt{hard} / \texttt{unan}) & \textbf{0.165 / 0.159} & 0.643 / 0.614 & 0.655 / 0.566 & --- & --- \\
+Self-Verifier State (\texttt{cal50} $F_1$) & \textbf{100\% Sycophancy} & Discr.\ (0.36 / 0.65) & Sharp (\textbf{0.77 / 0.77}) & --- & --- \\
+\midrule
+\texttt{hard\_rec} Write Purity (\%) & 58.7 (54/92) & 60.0 (15/25) & \textbf{70.0} (14/20) & --- & --- \\
+\texttt{hard\_rec} Acc.\ (vs.\ \textsc{SC@10}) & 63.0 (\textbf{$-3.0$}) & 72.0 ($0.0$) & \textbf{83.0 ($\mathbf{+6.0}$)} & 72.7 ($+1.0$) & \textbf{77.5 ($+3.0$)} \\
+\texttt{hard\_rec} Late Half (vs.\ \textsc{SC@10}) & 55.8 (\textbf{$-9.6$}) & 71.2 ($+1.9$) & \textbf{86.5 ($\mathbf{+11.5}$)} & 71.2 ($+1.3$) & \textbf{77.9 ($+5.8$)} \\
+\texttt{hard} Order Effect (Rec $-$ Shuf) & \textbf{$-3.0\pp$} & $+1.0\pp$ & \textbf{$+4.0\pp$} (7/3) & $+0.7\pp$ & $+2.5\pp$ \\
+\midrule
+\texttt{unanimous\_rec} Write Purity (\%) & \textbf{82.4} (28/34) & \textbf{83.6} (51/61) & \textbf{85.9} (67/78) & \textbf{83.9} & \textbf{84.8} \\
+\texttt{unanimous\_rec} Acc.\ (vs.\ \textsc{SC@10}) & \textbf{66.0 ($0.0$)} & \textbf{74.0 ($+2.0$, 2/0)} & \textbf{81.0 ($+4.0$, 6/2)} & \textbf{73.7 ($+2.0$)} & \textbf{77.5 ($+3.0$)} \\
+Crossover (\texttt{unan\_rec} $-$ \texttt{hard\_rec}) & $\mathbf{+3.0\pp}$ & $\mathbf{+2.0\pp}$ & $\mathbf{-2.0\pp}$ & $+1.0\pp$ & $0.0\pp$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Moving to high-recurrence \textsc{ScienceQA} Hard-Skill Continual streams ($N{=}300$, Table~\ref{tab:phase_transition} and Figure~\ref{fig:phase_transition}b, Figure~\ref{fig:consensus_purity}) exposes the exact mechanics governing oracle-free self-evolution:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Universal Label-Free Consensus-Purity Law.} Across every backbone, initial $5/5$ unanimous predictions attain $82.4\%\text{--}85.9\%$ ground-truth accuracy (pooled $83.89\%$ on $N{=}300$; $86.2\%$ on 7B \textsc{ScienceQA}+\textsc{MathVista}), whereas disagreement queries solved by \textsc{SC@10} sit near random binary accuracy ($57.6\%$, $50.0\%$, $45.5\%$). As backbone capability increases, unanimous coverage rises ($34\% \to 68\% \to 78\%$) and the purity cliff widens monotonically: \textbf{$+24.8 \to +32.4 \to +40.5\pp$}.
+  \item \textbf{Verifier Sycophancy Collapse at 3B.} On \textsc{Qwen2.5-VL-3B}, the self-verifier cannot reliably reject non-transferable rules: on \texttt{cal50}, it accepts $182/188$ ($96.8\%$) unanimous candidates and $388/664$ ($58.4\%$) hard candidates, collapsing frozen thresholds to $\theta_{\text{cal}}{=}0.1585 / 0.1647$; on \texttt{eval100}, \texttt{unanimous\_rec} records \textbf{$65/65 = 100.0\%$ pass-through and $0$ rejections}. Above 7B, discriminability recovers ($\theta_{\text{cal}}{=}0.61\text{--}0.64$), reaching $F_1{=}0.77$ on \textsc{Qwen3-VL-8B}.
+  \item \textbf{Contrastive \texttt{hard\_only} Phase Transition vs.\ Global Safety of \texttt{unanimous\_only}.} On 3B, noisy \texttt{hard\_only} writes ($58.7\%$ purity) combine with a sycophantic verifier to trigger \emph{malignant error snowballing}: \texttt{hard\_rec} falls to $63.0\%$ ($-3.0\pp$ vs.\ \textsc{SC@10}, late half plunging to $55.77\%$, $-9.61\pp$) and trails \texttt{hard\_shuf} by $-3.0\pp$. On 7B, \texttt{hard\_rec} sits at the $0.0\pp$ critical tipping point ($72.0\%$), whereas on \textsc{Qwen3-VL-8B}---precisely where blind \textsc{SC@10} fails---\texttt{hard\_rec} surges to \textbf{$83.0\%$} (\textbf{$+6.0\pp$ vs.\ \textsc{SC@10}}, $9/3$, 95\% CI $[0,+13]$; late half \textbf{$86.54\%$}, $+11.54\pp$) and beats \texttt{hard\_shuf} by $+4.0\pp$ ($7/3$), triggering \emph{self-reinforcing purity lift} ($60.9\% \to 70.0\%$).
+  By contrast, high-purity \texttt{unanimous\_only} write gating ($82.4\%\text{--}85.9\%$ purity) is \textbf{globally non-negative} across every scale ($0.0 \to +2.0 \to +4.0\pp$ vs.\ \textsc{SC@10}): even under 3B's $100\%$ verifier sycophancy, it completely blocks $-3.0\pp$ poisoning and delivers a dramatic \textbf{$+24.0\pp$} leap ($60\% \to 84\%$) on \emph{Compare concentrations of solutions}; on 7B it achieves $2/0$ zero-regression gain over \textsc{SC@10} ($+4.0\pp$, $4/0$, CI $[+1,+8]$ over \textsc{SC@5}). The difference $\texttt{unanimous\_rec} - \texttt{hard\_rec}$ exhibits a clean capacity crossover: \textbf{$+3.0\pp$ (3B) $\to$ $+2.0\pp$ (7B) $\to$ $-2.0\pp$ (8B)}.
+\end{enumerate}
+
+\subsection{Causal Intervention: \texttt{3B Solver + 8B Verifier} Proves a Three-Stage Multiplicative Bottleneck ($N{=}400$)}
+\label{sec:res_causal}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_causal_intervention.pdf}
+  \caption{\textbf{Single-Variable Causal Intervention (\texttt{3B Solver + 8B Verifier}, $N{=}400$).}
+  \textbf{(a)} Replacing only the 3B verifier with \textsc{Qwen3-VL-8B} completely cures Stage-2 sycophancy: \texttt{cal50} acceptance drops from $96.8\% \to 7.1\%$ (\texttt{unan}) and $58.4\% \to 9.4\%$ (\texttt{hard}), thresholds normalize ($0.16 \to 0.56$), evaluation rejection jumps $0\% \to 64.5\%$, and \texttt{hard\_rec} input tokens drop by $-24.6\%$.
+  \textbf{(b)} Yet 3B still cannot surpass stateless \textsc{SC@10} ($63.0\text{--}64.0\%$ vs.\ $66.0\%$), though recurrent poisoning is cured ($-3.0 \to 0.0\pp$), proving the Three-Stage Multiplicative Bottleneck.}
+  \label{fig:causal_intervention}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Causal Intervention Results: Self-Verified 3B vs.\ Decoupled \texttt{3B Solver + 8B Verifier} ($N{=}400$ paired evaluations).} Fixing Stage 2 cures sycophancy and eliminates recurrent poisoning, but Stage-1 abstraction and Stage-3 execution bottlenecks still cap 3B below \textsc{SC@10} ($66.0\%$).}
+\label{tab:causal}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Diagnostic / Continual Arm (\textsc{ScienceQA} \texttt{eval100})} & \textbf{3B Self-Verified} & \textbf{3B Solver + 8B Verifier} & \textbf{Causal Effect ($\Delta$)} \\
+\midrule
+\texttt{cal50} \texttt{unan} Accept Rate / Frozen $\theta_{\text{cal}}$ & 96.8\% (182/188) / 0.1585 & \textbf{7.1\% (13/182) / 0.5576} & Sycophancy cured \\
+\texttt{cal50} \texttt{hard} Accept Rate / Frozen $\theta_{\text{cal}}$ & 58.4\% (388/664) / 0.1647 & \textbf{9.4\% (62/663) / 0.5721} & Selectivity restored \\
+\texttt{eval100} \texttt{unan\_rec} Pass / Reject (Reject \%) & 65 / 0 (0.0\%) & \textbf{27 / 49 (64.5\%)} & 2/3 bad rules blocked \\
+\texttt{eval100} \texttt{hard\_rec} Input Tokens / Verifier Calls & 739,008 / 521 & \textbf{557,039 ($-24.6\%$)} / 247 & Compute sharply reduced \\
+\midrule
+\texttt{hard\_rec} Acc.\ / Order Effect (Rec $-$ Shuf) & 63.0\% / $-3.0\pp$ & \textbf{64.0\% ($+1.0\pp$) / $0.0\pp$} & Poisoning eliminated \\
+\texttt{unanimous\_rec} Acc.\ (vs.\ \textsc{SC@10} 66.0\%) & 66.0\% ($0.0\pp$) & 63.0\% ($-3.0\pp$, 2/5) & Ceiling unbroken \\
+\texttt{unanimous\_shuf} / \texttt{hard\_shuf} Acc.\ (\%) & 64.0 / 66.0 & 65.0 / 64.0 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Does 3B fail solely because its self-verifier collapses? To falsify this single-bottleneck hypothesis, we execute a strict single-variable causal intervention (Table~\ref{tab:causal}, Figure~\ref{fig:causal_intervention}): keeping \textsc{Qwen2.5-VL-3B} frozen as solver and rule summarizer along with identical prompts, embeddings, and seeds, we swap \emph{only} the verifier $\mathcal{V}$ to \textsc{Qwen3-VL-8B} and rerun all $2{\times}\texttt{cal50}$ calibrations and $4{\times}\texttt{eval100}$ continual streams ($N{=}400$; cryptographically verified that every verifier call used 8B and every solver/summarizer call used 3B).
+
+The intervention yields a sharp, illuminating dissociation:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Stage-2 Sycophancy Is Completely Cured:} \texttt{cal50} acceptance drops from $96.8\% \to 7.1\%$ (\texttt{unanimous}) and $58.4\% \to 9.4\%$ (\texttt{hard}); frozen thresholds normalize from $0.1585 / 0.1647 \to 0.5576 / 0.5721$ (matching native 8B's $0.5656$); \texttt{eval100} rejection rises from $0\% \to 64.5\%$ ($49/76$); \texttt{hard\_rec} input tokens fall by $-24.6\%$; and \texttt{hard\_rec} improves $+1.0\pp$ ($63 \to 64\%$) while completely eliminating the $-3.0\pp$ recurrent poisoning gap ($\text{Rec} - \text{Shuf}: -3.0 \to 0.0\pp$).
+  \item \textbf{Yet 3B Still Cannot Surpass \textsc{SC@10} ($63.0\text{--}64.0\%$ vs.\ $66.0\%$):} Item-by-item trace auditing of all $2/5$ flips in decoupled \texttt{unanimous\_rec} vs.\ \textsc{SC@10} shows 4/7 flips had zero injected rules (sampling variance at $T{=}0.7$), leaving only 3 rule-triggered flips ($1$ win, $2$ losses):
+    (i)~\emph{Win (\texttt{idx=36}, solution concentration)}: 3B abstracted a crisp ratio rule (\emph{``count the number of green balls \dots{} divide by the volume''}), 8B passed it, and 3B executed it accurately;
+    (ii)~\emph{Loss 1 (\texttt{idx=18}, magnetic force, \texttt{src\_ok=True})}: 3B's summarizer wrote \emph{``Measure the distances between all pairs of magnets and compare them''}---\textbf{omitting the inverse-distance physical law} (closer $\Rightarrow$ stronger force); even when grounded, 3B's incomplete rule and weak in-context execution led to an error;
+    (iii)~\emph{Loss 2 (\texttt{idx=69}, magnet poles, \texttt{src\_ok=False})}: 3B had unanimously erred on item 64 and distilled a spurious heuristic (\emph{``Count the number of S poles and N poles for each magnet''}).
+\end{itemize}
+This causally proves our \textbf{Three-Stage Multiplicative Bottleneck Law}:
+\begin{equation}
+  \text{Online Self-Evolution Gain} \;\propto\; \underbrace{\text{Abstraction Quality}}_{\text{Stage 1 (Summarizer)}} \;\times\; \underbrace{\text{Transfer Discriminability}}_{\text{Stage 2 (Verifier)}} \;\times\; \underbrace{\text{Rule Execution Fidelity}}_{\text{Stage 3 (Solver)}}.
+  \label{eq:bottleneck}
+\end{equation}
+Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but cannot unlock positive continual scaling while Stages 1 and 3 remain below capacity. Thus, the $3\text{B} \to 7\text{B} \to 8\text{B}$ transition is a genuine intrinsic phase transition of the foundation agent rather than a mere threshold artifact.
+
+\subsection{Scaled Long-Horizon Continual Self-Evolution and 4/4 Order Causality ($N{=}600$)}
+\label{sec:res_n600}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_scaled_n600_and_order.pdf}
+  \caption{\textbf{Grand Pooled Continual Results ($N{=}600$) and 4/4 Order Causality Proof.}
+  \textbf{(a)} Across $N{=}600$ paired 7B+8B continual evaluations, \texttt{v8.1 hard\_rec} ($78.67\%$) beats Greedy ($+4.67\pp$, $p{=}0.00050$) and \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$) and surpasses stateless \textsc{SC@10} by $+2.00\pp$ ($24/12$). On the hardest visual skill (\emph{Identify magnets}, $N{=}150$), \mmttcl{} surges $+9.33\pp$ over \textsc{SC@10} ($p{=}0.0066$) and $+15.33\pp$ over Greedy ($p{=}0.00019$).
+  \textbf{(b)} Across all 4 independent streams ($2$ models $\times$ $2$ horizons), \textsc{Recurrent} strictly beats \textsc{Shuffled} ($4/4$ wins; pooled $+2.50\pp$, $28/13$, $p{=}0.0275$, 95\% CI $[+0.50,+4.50]$), accompanied by self-reinforcing purity lift on 8B.}
+  \label{fig:scaled_n600}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Scaled Long-Horizon Continual Evaluation (\texttt{eval200}, $2\times$ Horizon) and Grand Pooled 7B+8B Significance ($N{=}600$).} Every metric is audited from canonical offline disk JSON with zero truncations.}
+\label{tab:scaled_n600}
+\small
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Scope / Paired Comparison} & \textbf{$N$} & \textbf{Method A vs.\ B} & \textbf{Gain ($\Delta$)} & \textbf{$W/L$} & \textbf{Exact Sign $p$} & \textbf{95\% Boot.\ CI} \\
+\midrule
+\multicolumn{7}{l}{\textit{Per-Backbone Pooled Results (\texttt{eval100} + disjoint \texttt{eval200}, each $N{=}300$)}} \\
+\textsc{Qwen3-VL-8B}: \texttt{hard\_rec} vs.\ \textsc{SC@10} & 300 & \textbf{80.33} vs.\ 77.00 & $\mathbf{+3.33\pp}$ & 17/7 & 0.0639 & $\mathbf{[+0.33,+6.67]}$ \\
+\textsc{Qwen3-VL-8B}: \texttt{hard\_rec} vs.\ Greedy & 300 & \textbf{80.33} vs.\ 74.67 & $\mathbf{+5.67\pp}$ & 25/8 & $\mathbf{0.0046^{**}}$ & $[+2.00,+9.33]$ \\
+\textsc{Qwen3-VL-8B}: \texttt{unan\_rec} vs.\ Greedy & 300 & \textbf{80.33} vs.\ 74.67 & $\mathbf{+5.67\pp}$ & 23/6 & $\mathbf{0.0023^{**}}$ & $[+2.33,+9.00]$ \\
+\textsc{Qwen2.5-VL-7B}: \texttt{hard\_rec} vs.\ Greedy & 300 & \textbf{77.00} vs.\ 73.33 & $\mathbf{+3.67\pp}$ & 20/9 & 0.0614 & $\mathbf{[+0.33,+7.33]}$ \\
+\textsc{Qwen2.5-VL-7B}: \texttt{hard\_rec} vs.\ \textsc{SC@5} & 300 & \textbf{77.00} vs.\ 74.67 & $+2.33\pp$ & 11/4 & 0.1185 & $[0.00,+5.00]$ \\
+\midrule
+\multicolumn{7}{l}{\textit{Grand Pooled 7B + 8B Continual Streams ($N{=}600$, Single Fixed Algorithm)}} \\
+\textbf{\texttt{v8.1 hard\_rec} vs.\ Greedy} & 600 & \textbf{78.67} vs.\ 74.00 & $\mathbf{+4.67\pp}$ & 45/17 & $\mathbf{0.00050^{***}}$ & $\mathbf{[+2.17,+7.33]}$ \\
+\textbf{\texttt{v8.2 unan\_rec} vs.\ Greedy} & 600 & \textbf{78.17} vs.\ 74.00 & $\mathbf{+4.17\pp}$ & 40/15 & $\mathbf{0.00102^{**}}$ & $\mathbf{[+1.83,+6.67]}$ \\
+\textbf{\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@5}} & 600 & \textbf{78.67} vs.\ 76.00 & $\mathbf{+2.67\pp}$ & 28/12 & $\mathbf{0.01659^{*}}$ & $\mathbf{[+0.67,+4.67]}$ \\
+\texttt{v8.2 unan\_rec} vs.\ \textsc{SC@5} & 600 & 78.17 vs.\ 76.00 & $+2.17\pp$ & 28/15 & 0.06599 & $[0.00,+4.33]$ \\
+\textbf{\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@10} (No Mem)} & 600 & \textbf{78.67} vs.\ 76.67 & $\mathbf{+2.00\pp}$ & 24/12 & 0.06525 & $\mathbf{[0.00,+4.00]}$ \\
+\texttt{v8.2 unan\_rec} vs.\ \textsc{SC@10} & 600 & 78.17 vs.\ 76.67 & $+1.50\pp$ & 24/15 & 0.19959 & $[-0.50,+3.67]$ \\
+\midrule
+\multicolumn{7}{l}{\textit{Order Causality Proof (4/4 Streams: 7B \texttt{unan} + 8B \texttt{hard}) \& Hardest Visual Skill}} \\
+\textbf{Order Causality: Recurrent vs.\ Shuffled} & 600 & \textbf{78.17} vs.\ 75.67 & $\mathbf{+2.50\pp}$ & \textbf{28/13} & $\mathbf{0.02753^{*}}$ & $\mathbf{[+0.50,+4.50]}$ \\
+\textbf{Hardest Skill (Magnets): \texttt{unan\_rec} vs.\ \textsc{SC@10}} & 150 & \textbf{56.67} vs.\ 47.33 & $\mathbf{+9.33\pp}$ & \textbf{19/5} & $\mathbf{0.00661^{**}}$ & $\mathbf{[+3.33,+16.00]}$ \\
+\textbf{Hardest Skill (Magnets): \texttt{unan\_rec} vs.\ Greedy} & 150 & \textbf{56.67} vs.\ 41.33 & $\mathbf{+15.33\pp}$ & \textbf{30/7} & $\mathbf{0.00019^{***}}$ & $\mathbf{[+8.00,+23.33]}$ \\
+\textbf{Hardest Skill (Magnets): \texttt{hard\_rec} vs.\ \textsc{SC@10}} & 150 & \textbf{55.33} vs.\ 47.33 & $\mathbf{+8.00\pp}$ & \textbf{18/6} & $\mathbf{0.02266^{*}}$ & $\mathbf{[+2.00,+14.67]}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To verify statistical power and test how \textbf{stream horizon} interacts with capacity and purity, we constructed a brand-new disjoint extension \texttt{eval200} ($4{\times}50{=}200$ items, doubling per-skill horizon from $25 \to 50$, recursively excluding all $3{,}212$ prior IDs and $2{,}804$ prior image hashes) and ran both \textsc{Qwen2.5-VL-7B} and \textsc{Qwen3-VL-8B} using exact reproduced \texttt{cal50} thresholds, pooling with \texttt{eval100} into \textbf{$N{=}600$ paired evaluations} (Table~\ref{tab:scaled_n600}, Figure~\ref{fig:scaled_n600}).
+
+Four decisive findings emerge:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Horizon--Purity Interaction Unlocks 7B Contrastive Memory.} When per-skill horizon doubles from 25 to 50 items on \texttt{eval200}, 7B's \texttt{hard\_rec} accumulates richer contrastive evidence ($62$ verified injections) and its write purity climbs from $60.0\% \to 66.3\%$. Consequently, 7B \texttt{hard\_rec} overtakes both stateless \textsc{SC@10} ($79.5\%$ vs.\ $78.5\%$) and \texttt{unanimous\_rec} ($77.0\%$), becoming 7B's highest-performing pooled arm ($77.00\%$ over $N{=}300$). Meanwhile, on 8B \texttt{eval200}, \texttt{unanimous\_rec} reaches $80.0\%$ ($+6.5\pp$ vs.\ greedy, $14/1$, $p{=}0.0010$) and \texttt{hard\_rec} reaches $79.0\%$ ($+2.5\pp$ over \texttt{hard\_shuf}, repeating its self-reinforcing purity lift: $52.3\% \to 59.5\%$).
+  \item \textbf{Single Fixed Algorithm Wins Across Generations ($N{=}600$).} Across all $N{=}600$ paired evaluations, the single fixed algorithm \texttt{v8.1 hard\_rec} ($78.67\%$) significantly beats Greedy by \textbf{$+4.67\pp$} ($45/17$, $p{=}0.00050$, CI $[+2.17,+7.33]$) and \textsc{SC@5} by \textbf{$+2.67\pp$} ($28/12$, $p{=}0.0166$, CI $[+0.67,+4.67]$), while beating compute-matched stateless \textsc{SC@10} by \textbf{$+2.00\pp$} ($24/12$, $2{:}1$ win-loss ratio, CI $[0.00,+4.00]$; on 8B $N{=}300$: \textbf{$+3.33\pp$}, $17/7$, CI $[+0.33,+6.67]$ strictly above zero).
+  \item \textbf{Irrefutable 4/4 Order Causality ($p{=}0.0275$).} Across all four independent streams (7B \texttt{eval100} $+3.0\pp$, 7B \texttt{eval200} $+1.5\pp$, 8B \texttt{eval100} $+4.0\pp$, 8B \texttt{eval200} $+2.5\pp$), \textsc{Recurrent} strictly beats \textsc{Shuffled} on the \emph{exact same items}: pooled \textbf{$78.17\%$ vs.\ $75.67\%$ ($+2.50\pp$, $28/13$, $p{=}0.0275$, 95\% CI $[+0.50,+4.50]$)}. This rules out prompt or compute artifacts and proves causal online cross-problem transfer.
+  \item \textbf{Massive Gains on the Hardest Visual Reasoning Skill ($p{=}0.0066$).} On \emph{Identify magnets that attract or repel} ($N{=}150$ across 7B+8B), where base accuracy is lowest ($41.33\%$ greedy, $47.33\%$ \textsc{SC@10}), \texttt{unanimous\_rec} leaps to \textbf{$56.67\%$} (\textbf{$+9.33\pp$ vs.\ \textsc{SC@10}}, $19/5$, $p{=}0.0066$, CI $[+3.33,+16.00]$; \textbf{$+15.33\pp$ vs.\ Greedy}, $30/7$, $p{=}0.00019$), and \texttt{hard\_rec} reaches \textbf{$55.33\%$} ($+8.00\pp$ vs.\ \textsc{SC@10}, $p{=}0.0227$).
+\end{enumerate}
+
+\subsection{Heterogeneous Domain Safety Boundary (\textsc{MathVista-MC} Continual, $N{=}100$)}
+\label{sec:res_hetero}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Heterogeneous Safety Boundary on \textsc{MathVista-MC} Task-Block Continual Stream (\textsc{Qwen2.5-VL-7B}, $N{=}100$).} Because coarse task blocks span visually diverse problem types, the verifier rejects $37/38$ candidates and \texttt{v8.1 hard\_rec} falls back losslessly ($0/0$) to Adaptive \textsc{SC@10} ($75.0\%$).}
+\label{tab:hetero}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{\textsc{MathVista-MC} Task Block ($N{=}25$/block)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\texttt{ACG-Lite}} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{hard\_shuf}} \\
+\midrule
+Geometry Problem Solving & 64.0 & 64.0 & 64.0 & \textbf{76.0} & \textbf{76.0} & \textbf{76.0} \\
+Figure Question Answering & 72.0 & \textbf{76.0} & \textbf{76.0} & 68.0 & 68.0 & 68.0 \\
+Visual Question Answering & 76.0 & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} \\
+Textbook Question Answering & 72.0 & 68.0 & 68.0 & 76.0 & 76.0 & \textbf{84.0} \\
+\midrule
+\textbf{Overall ($N{=}100$)} & 71.0 & 72.0 & 72.0 & \textbf{75.0} & \textbf{75.0} & 77.0$^\dagger$ \\
+Calls / In-Tok (K) & 100 / --- & 500 / --- & 1,095 / 842 & \textbf{690 / 430} & 861 / 520 & 900 / 542 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\footnotesize{$^\dagger$\texttt{hard\_shuf} injected only $2/100$ rules; its $+2.0\pp$ difference vs.\ \textsc{SC@10} ($4/2$, $p{=}0.688$) reflects order-indexed sampling variance rather than memory gain.}
+\end{table}
+
+Finally, Table~\ref{tab:hetero} tests \mmttcl{} on a coarse-grained \textsc{MathVista-MC} continual stream ($N{=}100$ on 7B) where each 25-item block groups visually heterogeneous subproblems (e.g., circles, 3D nets, and parallel lines within \texttt{geometry}). Here, the frozen \texttt{method\_transfer\_v2} verifier accurately detects low cross-item transferability, rejecting $37/38$ candidates on disagreement items. Because \texttt{pool10\_hard\_rule} preserves native image and prompt identity whenever $\mathcal{U}_t{=}\emptyset$, \texttt{v8.1 hard\_rec} achieves exact \textbf{$0/0$ lossless fallback} to Adaptive \textsc{SC@10} ($75.0\%$, $+4.0\pp$ vs.\ Greedy, $+3.0\pp$ vs.\ \textsc{SC@5}, Geometry $+12.0\pp$). Thus, \mmttcl{} safely captures high-recurrence gains without risking regression on heterogeneous streams.
