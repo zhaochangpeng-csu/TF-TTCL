@@ -1,0 +1,71 @@
+\documentclass[11pt]{article}
+
+% 适用于本地 macOS/Linux 与 Overleaf XeLaTeX 的标准中文学术论文配置
+\usepackage[margin=1in]{geometry}
+\usepackage[UTF8,fontset=fandol]{ctex}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{natbib}
+\usepackage{hyperref}
+
+\definecolor{darkblue}{rgb}{0.0,0.2,0.5}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=darkblue,
+    citecolor=darkblue,
+    urlcolor=darkblue,
+}
+
+% 中文环境下的算法与图表标题定制
+\floatname{algorithm}{算法}
+\renewcommand{\algorithmicrequire}{\textbf{输入：}}
+\renewcommand{\algorithmicensure}{\textbf{输出：}}
+\renewcommand{\algorithmiccomment}[1]{\hfill$\triangleright$ #1}
+
+\newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
+\newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
+\newcommand{\pp}{\,\text{pp}}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{无真值自进化何时有效？\\
+多模态测试时持续学习中的容量--纯度--流长相变定律}}
+
+\author{
+  匿名作者（中文同步版）\\
+  \texttt{对应英文投稿稿件：main.tex}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+自进化基础模型智能体（Self-Evolving Foundation-Model Agents）旨在让冻结模型在测试时不断将历史轨迹提炼为可复用经验记忆，从而在不更新权重、不依赖外部真值标签（Oracle-Free）的条件下实现持续进化。然而在多模态推理中，直接将纯文本经验进化框架（\tfttcl{}）移植至视觉-语言模型（VLM）会触发严重的\textbf{自进化坍塌}：在严格零泄漏的三基准独立留出集（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}；$N{=}300$）上，直接移植使 \textsc{Qwen2.5-VL-7B} 相对无记忆 5 采样自洽（\textsc{SC@5}）显著掉点 $-5.13\pp$（$p{=}0.017$），同时将模型调用量推高至 $3.3\times$。本文提出 \mmttcl{}（\textbf{多模态测试时持续学习}），一套严格无真值、加密级审计的多模态自进化智能体框架，融合了解耦式多模态证据验证与纯文本规则注入（\textsc{EviVerify-TextInject}）、共识-纯度写入门控、模态自适应多视图融合以及独立开发集零标签阈值冻结机制。通过在三个跨尺度与跨代开源 VLM 底座（\textsc{Qwen2.5-VL-3B}、\textsc{Qwen2.5-VL-7B} 与 \textsc{Qwen3-VL-8B}）上开展累计 $N{=}2{,}100$ 个严格零泄漏模型-样本评测点，我们系统揭示并证实了支配无真值自进化的\textbf{容量--纯度--流长相变定律（Capacity--Purity--Horizon Phase-Transition Law）}：
+（1）\textbf{盲目测试时扩展的符号翻转}：无引导采样 \textsc{SC@10} 相对贪心解码的增益随基座锐度单调下降并翻负（3B 上 $+3.90\pp$、7B 上 $+2.84\pp$、\textsc{Qwen3-VL-8B} 上跌至 $-2.13\pp$），而在线验证规则记忆恰在盲目采样失效的强模型上释放最大跃升；
+（2）\textbf{普适无标签共识-纯度定律与验证器奉承坍塌}：在完全不使用标签的条件下，$5/5$ 全一致伪标签准确率普遍领先分歧多数票 $+30.3\pp$（$84.9\%$ vs.\ $54.6\%$，$N{=}600$）。在低容量（3B）下，自验证器发生\emph{奉承坍塌}（校准通过率 $96.8\%$，评测放行率 $100\%$），导致含噪难题记忆（\texttt{hard\_only}）在循环流中引发 $-3.0\pp$ 恶性中毒；而高纯度一致写入门控（\texttt{unanimous\_only}）可彻底阻断中毒（净增益 $0.0\pp$，在结构化溶液浓度技能上跃升 $+24.0\pp$）；
+（3）\textbf{因果干预确立三阶段乘积瓶颈}：单变量因果干预（仅将 3B 验证器替换为 \textsc{Qwen3-VL-8B}，保持求解器、摘要器与种子完全不变，$N{=}400$）彻底治愈了验证器奉承坍塌（冻结阈值 $0.16 \to 0.56$、输入 Token 降低 $24.6\%$、循环流中毒从 $-3.0 \to 0.0\pp$ 归零），却仍无法突破 \textsc{SC@10} 天花板，从而在因果上证明了\textbf{三阶段乘积瓶颈定律}（$\text{净增益} \propto \text{抽象质量} \times \text{验证判别力} \times \text{规则执行力}$）；
+（4）\textbf{长程持续流显著胜出与 4/4 顺序因果铁证}：在 7B+8B 联合长程持续流（$N{=}600$）上，单一固定 \mmttcl{} 算法显著超越贪心解码（$+4.67\pp$，$p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp$，$p{=}0.0166$），整体超越同算力无记忆 \textsc{SC@10} 达 $+2.00\pp$（8B 上 $+3.33\pp$，95\% CI $[+0.33,+6.67]$），在最难磁极空间物理技能上跃升 $+9.33\pp$（$p{=}0.0066$），并在全部 4 组独立流上确立\textbf{4/4 顺序因果}（循环流 $>$ 打乱流 $+2.50\pp$，$p{=}0.0275$），同时在异构低迁移流上实现 $0/0$ 无损回退。最后，我们将上述定律凝练为一套完全无标签的 \texttt{cal50} 实践部署指南。
+\end{abstract}
+
+\input{sections_zh/01_intro}
+\input{sections_zh/02_related}
+\input{sections_zh/03_method}
+\input{sections_zh/04_setup}
+\input{sections_zh/05_results}
+\input{sections_zh/06_discussion}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{sections_zh/07_appendix}
+
+\end{document}

@@ -1,0 +1,80 @@
+\section{方法：多模态测试时持续学习（\mmttcl{}）}
+\label{sec:method}
+
+我们将无真值多模态测试时持续学习形式化为多模态查询流 $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$ 上的序列决策问题，其中 $I_t$ 为输入图像，$q_t$ 为自然语言问题（含可选项），且\textbf{全程永不观测任何真值答案 $y_t^*$ 或外部奖励}。冻结视觉-语言模型 $\mathcal{M}_\theta$ 维护一个严格因果演进的非参数规则记忆库 $\mathcal{R}_t$，仅允许写入来自历史样本 $\{1,\dots,t{-}1\}$ 的经验。
+
+\subsection{为何纯文本自进化直接移植至 VLM 会坍塌}
+将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植至 VLM 会在四个相互耦合的环节上崩塌（第~\ref{sec:results}~节实证验证）：
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{纯文本改写破坏视觉锚点}：纯文本语义改写容易扭曲指代对象、坐标方位与 OCR 字面目标，破坏图文对齐。
+  \item \textbf{跨图上下文串扰}：将检索到的历史图像 $I_j$（$j{<}t$）直接与当前图像 $I_t$ 拼入 7B VLM 上下文会诱发跨图实体串扰，并导致输入 Token 膨胀（300 题高达 $4.44\text{M}\text{--}5.74\text{M}$ Token）。
+  \item \textbf{高置信样本的无条件注入扰动}：对模型原本已达成 $5/5$ 全一致的高置信题强行注入有噪规则，往往推翻原本正确的答案。
+  \item \textbf{低纯度伪标签记忆污染}：在无标签场景下，不加区分地从分歧难题写入规则会把准确率仅 $\sim 50\%$ 的伪标签富集进 $\mathcal{R}_t$，在循环流上诱发恶性误差滚雪球。
+\end{enumerate}
+
+\subsection{\mmttcl{} 核心架构设计}
+为同时根治上述四类失效模式并坚守严格无真值在线因果边界，\mmttcl{} 将冻结 VLM 推理组织为五大协同模块（算法~\ref{alg:mmttcl}）：
+
+\paragraph{1. 初始共识探测与非对称置信门控（ACG）。}
+对每条到达的查询 $(I_t, q_t)$，5 候选集成（\texttt{teacher} + 4 个随机 \texttt{students}，$T{=}0.7$，固定样本种子）生成初始答案 $\{a_t^{(1)},\dots,a_t^{(5)}\}$ 及真实生成 Token 级困惑度（PPL）。记初始多数票答案 $\hat{a}_t^{(5)}$ 的得票数为 $c_t \in \{1,\dots,5\}$。在\textbf{分歧读门控}下，若 $c_t{=}5$（全一致），智能体\emph{直接跳过}记忆检索、验证与二阶段重算，输出 $\hat{a}_t^{(5)}$（节省 $39\%\text{--}61\%$ 调用并消除高置信题退化）；仅当出现分歧（$c_t{<}5$）时才激活记忆读取与二阶段求解。轻量化 \texttt{ACG-Lite} 还附带\emph{单调置信接收门控}，仅在二阶段支持度严格提高或持平且困惑度更低时接受新解。
+
+\paragraph{2. 解耦式多模态证据验证与纯文本注入（\textsc{EviVerify-TextInject}）。}
+记忆库 $\mathcal{R}_t$ 中的每条规则条目 $r_j$ 包含结构化规则文本 $u_j = \text{``适用条件：}\kappa_j\text{；规则：}\rho_j\text{''}$、稠密检索向量 $\mathbf{e}_j \in \mathbb{R}^d$（由冻结 \textsc{Qwen3-VL-Embedding-2B} 编码）、极性 $k_j \in \{\texttt{positive}, \texttt{negative}\}$ 以及对应历史图文证据 $(I_j, \tau_j)$（图片路径、SHA-256 哈希与胜出推理轨迹）。\emph{源问题 $q_j$、问号与特定 OCR 字面均经确定性清洗，严禁入库}。
+
+当查询 $t$ 存在分歧（$c_t{<}5$）时，\mmttcl{} 仅从历史记忆（$j{<}t$）中检索余弦相似度 $\cos(\mathbf{e}(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$ 的前 $K$ 条候选（$\theta_{\text{cal}}$ 为独立无标签校准冻结阈值，见第~\ref{sec:cal50}~节），并实行\textbf{验证与求解解耦}：
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{多模态方法迁移验证（\texttt{method\_transfer\_v2}）}：冻结 VLM 验证器 $\mathcal{V}$（默认自验证 $\mathcal{V}{=}\mathcal{M}_\theta$，亦支持解耦强验证器 $\mathcal{V}{=}\mathcal{M}_\phi$）同时审视当前图像 $I_t$ 与历史证据 $(I_j, \tau_j, u_j)$，判断该\emph{推理策略或避坑规则}是否可迁移至 $(I_t, q_t)$ 且与历史证据自洽——并显式禁止验证器苛求两张图片包含相同实体或数值。
+  \item \textbf{纯文本视觉核对清单注入}：仅将通过 $\mathcal{V}$ 的简洁规则文本 $\{u_j\}$（正负各限 1 条）与当前图像 $I_t$ 一同注入求解器，\emph{不传入历史图片 $I_j$ 或原始轨迹 $\tau_j$}，在保留完整视觉验证的同时彻底消除求解期跨图串扰。
+\end{itemize}
+
+\paragraph{3. 模态自适应多视图十候选融合（\texttt{pool10}）。}
+对分歧题（$c_t{<}5$），\mmttcl{} 生成第二组 5 候选 $\{a_t^{(6)},\dots,a_t^{(10)}\}$ 并与首轮 5 候选执行 10 候选联合共识融合：
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{OCR 密集感知任务（\textsc{TextVQA}）}：第二视图采用无损 $1.5\times$ 高清锐化图像 $\tilde{I}_t$ 重检（\textsc{VisOnly} / \texttt{pool10\_visual\_rule}），直击小字识别瓶颈。
+  \item \textbf{闭集视觉推理任务（\textsc{ScienceQA}、\textsc{MathVista-MC}）}：在 \texttt{pool10\_hard\_rule} 下保持原图 $I_t$ 与原生系统提示词不变，仅在命中已验证规则时注入文本核对清单；当 $\mathcal{V}$ 全部拒判时逐 seed 精确退化为同算力无记忆的\textbf{自适应 \textsc{SC@10}}，确保异构流上的无损回退。
+\end{itemize}
+
+\paragraph{4. 视觉核对清单摘要与共识-纯度写入门控。}
+求解完成后，摘要器按 \texttt{visual\_checklist\_v3} 提炼跨题可迁移的视觉核对指令：正向规则明确指出答题前应在图上计数、测量或比对的具体视觉特征；负向规则对比多数胜出轨迹与少数错误轨迹，以 ``\texttt{Avoid ...}'' 警示具体误读或逻辑陷阱。由于全程无金标，\textbf{写入门控范围}直接决定记忆纯度。本文系统比较三种无标签写入策略：
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \texttt{all}：所有达到支持度下限的题目均写入（混合全一致与分歧样本）；
+  \item \texttt{hard\_only}（\texttt{v8.1}）：仅从分歧且 10 候选高共识解决（$\ge 6/10$）的难题写入正负对比核对清单；
+  \item \texttt{unanimous\_only}（\texttt{v8.2}）：仅从首轮 $5/5$ 全一致样本提炼正向视觉核对清单，彻底隔绝 $\sim 50\%$ 准确率分歧伪标签的记忆污染。
+\end{itemize}
+
+\subsection{独立无标签校准（\texttt{cal50}）与加密级审计}
+\label{sec:cal50}
+为杜绝测试集调参泄漏，相似度阈值 $\theta_{\text{cal}}$ 仅在完全互斥的 50 题独立校准流（\texttt{cal50}）上冻结一次，优化目标仅基于余弦阈值与冻结验证器二值放行决定之间的一致性 $F_1$——\textbf{全程零接触任何基准真值标签}。更为关键的是，第~\ref{sec:results}~节表明，无标签 \texttt{cal50} 自身指标（冻结阈值 $\theta_{\text{cal}}$、验证器通过率与校准 $F_1$）即可直接充当基座容量与奉承坍塌的无监督诊断仪。
+
+全部实验均通过 \texttt{scripts/audit\_rule\_memory.py} 强制审计：（1）校准集与评测集题目 ID 及图片 SHA-256 零重叠；（2）严格因果在线边界（检索规则必满足 $j < t$）；（3）入库规则与轨迹零问号、零源问题及 OCR 目标字面复述；（4）阈值来源与证据图片 SHA-256 精确吻合；（5）全量 \texttt{finish\_reason=="stop"} 且 0 候选/上下文截断。
+
+\begin{algorithm}[t]
+\caption{\mmttcl{}：无真值多模态测试时持续学习算法}
+\label{alg:mmttcl}
+\begin{algorithmic}[1]
+\REQUIRE 冻结求解器 $\mathcal{M}_\theta$、验证器 $\mathcal{V}$（默认 $\mathcal{M}_\theta$）、编码器 $E$、写入策略 $W \in \{\texttt{hard\_only}, \texttt{unanimous\_only}\}$、独立 \texttt{cal50} 冻结阈值 $\theta_{\text{cal}}$、多模态输入流 $\{(I_t, q_t)\}_{t=1}^T$。
+\STATE 初始化因果规则记忆库 $\mathcal{R}_1 \leftarrow \emptyset$。
+\FOR{$t = 1, \dots, T$}
+  \STATE 采样 5 个初始候选 $\{a_t^{(1:5)}, \tau_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$；计算多数票支持数 $c_t$ 与初始解 $\hat{a}_t^{(5)}$。
+  \IF{$c_t = 5$}
+    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \COMMENT{非对称置信门控：跳过检索与二阶段重算}
+    \IF{$W = \texttt{unanimous\_only}$}
+      \STATE 用 \texttt{visual\_checklist\_v3} 摘要正向清单 $u_t^+$，清洗字面/问号；$\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^+, I_t, \tau_t^+)\}$。
+    \ELSE
+      \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$。
+    \ENDIF
+  \ELSE
+    \STATE 从 $\mathcal{R}_t$ 检索历史条目 $r_j$（$j < t$）满足 $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$（至多前 $K$ 条）。
+    \STATE 多模态证据验证：$\mathcal{U}_t \leftarrow \{u_j : \mathcal{V}(I_t, q_t, I_j, \tau_j, u_j) = \texttt{True}\}$（正负各限 1 条）。
+    \STATE 构造第二视图 $\tilde{I}_t$（OCR 任务用 $1.5\times$ 无损锐化，推理任务用原图 $I_t$），仅注入\emph{纯文本} $\mathcal{U}_t$。
+    \STATE 采样 5 个二视图候选 $\{a_t^{(6:10)}, \tau_t^{(6:10)}\} \sim \mathcal{M}_\theta(\tilde{I}_t, q_t, \mathcal{U}_t)$ \COMMENT{当 $\mathcal{U}_t = \emptyset$ 时无损退化为 SC@10}。
+    \STATE 合并全部 10 个候选共识投票，输出 $\hat{y}_t$ 与总支持度 $c_t^{(10)}$。
+    \IF{$W = \texttt{hard\_only}$ \textbf{且} $c_t^{(10)} \ge 6$}
+      \STATE 对比多数与少数轨迹生成 $(u_t^+, u_t^-)$；$\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^\pm, I_t, \tau_t^\pm)\}$。
+    \ELSE
+      \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$。
+    \ENDIF
+  \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}

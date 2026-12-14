@@ -1,0 +1,23 @@
+\section{实验设置与零泄漏审计协议}
+\label{sec:setup}
+
+\paragraph{评测底座与推理服务配置。}
+为在同一基础设施下系统刻画跨尺度与跨代自进化相变规律，我们在 8 卡海光 HCU 服务器上通过 \textsc{vLLM}~\citep{kwon2023vllm} 部署三款开源 VLM 底座（上下文上限 32K，\texttt{candidate\_max\_tokens=1024}，随机候选 $T{=}0.7$，贪心/验证/摘要 $T{=}0.0$）：
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{\textsc{Qwen2.5-VL-3B-Instruct}}~\citep{bai2025qwen25vl}（低容量区间）；
+  \item \textbf{\textsc{Qwen2.5-VL-7B-Instruct}}~\citep{bai2025qwen25vl}（中等容量 / 相变临界区间）；
+  \item \textbf{\textsc{Qwen3-VL-8B-Instruct}}~\citep{qwen2025qwen3vl}（新一代高锐度推理区间）。
+\end{itemize}
+规则向量检索统一采用冻结 \textsc{Qwen3-VL-Embedding-2B}，候选划分采用冻结 \textsc{Qwen3-Embedding-0.6B}。我们亦对非 Qwen 家族的 \textsc{InternVL3-8B-hf} 进行了预检，因当前硬件容器的 \texttt{vllm\_hcu 0.11.0} 尚未映射 \texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} 架构而无法加载；详见附录~\ref{app:transparency} 与第~\ref{sec:limitations}~节讨论。
+
+\paragraph{多模态基准与严格互斥评测全集（$N{=}2{,}100$）。}
+本文全部经加密级审计的评测共涵盖 \textbf{$N{=}2{,}100$ 个模型-样本点}，分为四大互补实验体系，所有切分均递归排除既有题目 ID 与图片 SHA-256 哈希且 \texttt{labels\_read: false}：
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{体系一：留出 i.i.d.\ 三基准套件（\texttt{heldout300}，$N{=}900$）。} 从 \textsc{TextVQA}~\citep{singh2019textvqa}（本地 MMF 软分，见附录~\ref{app:transparency}）、\textsc{ScienceQA}~\citep{lu2022scienceqa}（精确匹配）与 \textsc{MathVista-MC}~\citep{lu2024mathvista}（2--5 唯一选择题，精确匹配）各抽取 100 道未见题，在三底座上同题评测（$3{\times}300{=}900$）；同时在 7B 上追踪 \texttt{v1} 直接移植至 \texttt{v7.1} 的完整消融演进。
+  \item \textbf{体系二：三底座持续流 $2{\times}2$ 矩阵（\textsc{ScienceQA} Hard-Skill \texttt{eval100}，$N{=}300$）。} 选取 4 项高频困难视觉推理技能（\emph{磁力大小比较}、\emph{溶液浓度比较}、\emph{磁极吸引/排斥}、\emph{地图方位}），构建独立 \texttt{cal50}（$13{+}13{+}12{+}12$）、连续技能块 \texttt{eval100}（$4{\times}25$）及同题固定种子打乱流 \texttt{eval100\_shuf}，在三底座上完成完整 $2{\times}2$ 矩阵评测（$3{\times}100{=}300$）。
+  \item \textbf{体系三：单变量解耦验证器因果干预（\texttt{3B Solver + 8B Verifier}，$N{=}400$）。} 保持 \textsc{Qwen2.5-VL-3B} 求解器与摘要器、提示词、向量与种子完全不变，仅将验证器替换为 \textsc{Qwen3-VL-8B}，重跑全部 $2{\times}\texttt{cal50}$ 与 $4{\times}\texttt{eval100}$ 完整 $2{\times}2$ 矩阵（$400$ 配对样本点）。
+  \item \textbf{体系四：长程翻倍持续流（\texttt{eval200} + 联合 $N{=}600$）与异构安全边界（\textsc{MathVista-MC} Continual，$N{=}100$）。} 递归排除全部既有 $3{,}212$ 个 ID 与 $2{,}804$ 张图片 SHA-256，构建每技能 50 题（流长翻倍，$4{\times}50{=}200$）的全新 \texttt{eval200}，在 7B 与 8B 上完成完整评测（$+400$ 点，与 \texttt{eval100} 合并成 $N{=}600$ 跨代联合集）；另构建 4 大任务块 \textsc{MathVista-MC} 持续流（\texttt{geometry}、\texttt{figure QA}、\texttt{VQA}、\texttt{textbook QA}；$N{=}100$ on 7B）验证异构安全边界。
+\end{enumerate}
+
+\paragraph{同算力基线与统计检验协议。}
+除单次 \texttt{Greedy} 与 \textsc{SC@5} 外，核心对照基线为\textbf{同算力无记忆自适应 \textsc{SC@10}}：首轮 $5/5$ 全一致题直接输出（5 次调用），分歧题（$c_t{<}5$）追加 5 次原图原生采样执行 10 候选多数投票。由此，\mmttcl{} 相对自适应 \textsc{SC@10} 的净增益严格剥离了采样算力因素。所有配对比较均报告胜/负题数（$W/L$）、精确双侧二项符号检验 $p$ 值及 10{,}000 次配对 Bootstrap 95\% 置信区间（CI）。全部运行通过容器 115 项单元测试，退出码为 0，0 截断。

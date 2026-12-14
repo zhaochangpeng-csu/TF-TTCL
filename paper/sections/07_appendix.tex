@@ -4,24 +4,24 @@
 All rules and verification decisions in \mmttcl{} use strict JSON-schema structured decoding at $T{=}0.0$. Below are the exact production system prompts from \texttt{core/multimodal/rule\_runner.py}:
 
 \paragraph{Multimodal Method-Transfer Verifier (\texttt{method\_transfer\_v2}).}
-\begin{quote}\small\ttfamily
+\begin{quote}\raggedright\footnotesize\ttfamily
 Determine whether the historical rule transfers to the current question and Image 1 as a useful general reasoning strategy (for positive rules) or a relevant reasoning pitfall to avoid (for negative rules). Evaluate transferability of the reasoning pattern and task type, NOT whether Image 1 and Image 2 share the same specific entities, numbers, OCR words, vertex letters, or objects. When historical evidence (Image 2 and trajectory) is provided, different entities or labels are expected because Image 2 is from a different past problem; use Image 2 and the trajectory only to check whether the historical rule is grounded and coherent rather than hallucinated or self-contradictory. Do not answer the current question. Return JSON only.
 \end{quote}
 
 \paragraph{Positive Visual Checklist Summarizer (\texttt{visual\_checklist\_v3}).}
-\begin{quote}\small\ttfamily
+\begin{quote}\raggedright\footnotesize\ttfamily
 Summarize ONE concrete, actionable visual verification strategy from the winning reasoning that transfers to similar diagrams, maps, charts, or scientific/mathematical figures. In "condition", state the general visual task or diagram type (e.g., comparing magnetic forces, comparing solution concentrations, solving right triangles, reading bar charts). In "rule", write a concrete step-by-step visual inspection instruction telling what visual features to count, measure, or compare directly on the image before answering. Do not mention problem-specific numbers, vertex letters, OCR words, specific answer choices, or the original question. Do not use question marks. Return JSON only.
 \end{quote}
 
 \paragraph{Negative Contrastive Pitfall Summarizer (\texttt{visual\_checklist\_v3}).}
-\begin{quote}\small\ttfamily
+\begin{quote}\raggedright\footnotesize\ttfamily
 Compare the winning reasoning with the erroneous minority reasoning on a visual problem. In "condition", state the general visual task or diagram type. In "rule", write ONE explicit pitfall-avoidance instruction starting with "Avoid " that warns against the exact visual misreading, spatial or counting mistake, or logic error made by the minority. Never summarize a true positive fact as a pitfall. Do not mention problem-specific numbers, vertex letters, OCR words, specific answer choices, or the original question. Do not use question marks. Return JSON only.
 \end{quote}
 
 \section{Cryptographic Anti-Leakage and Online Audit Invariants}
 \label{app:audit}
 
-Every \mmttcl{} run writes structured JSONL transaction logs that are verified by \texttt{scripts/audit\_rule\_memory.py} and covered by 115 container unit tests:
+Every \mmttcl{} run writes structured JSONL transaction logs that are verified by \texttt{scripts/\allowbreak audit\_rule\_memory.py} and covered by 115 container unit tests:
 \begin{enumerate}[leftmargin=*,itemsep=2pt]
   \item \textbf{Recursive Disjointness:} Split builders recursively scan all prior split and result directories to exclude every previously used question ID and image SHA-256 hash; for \texttt{eval200}, this excluded $3{,}212$ question IDs and $2{,}804$ unique image SHA-256 digests with \texttt{labels\_read: false}.
   \item \textbf{Zero-Label Frozen Threshold Provenance:} Every evaluation stream binds a \texttt{FrozenThreshold} object containing the exact list of disjoint \texttt{cal50} IDs and a 64-hex SHA-256 provenance digest; overlapping IDs raise a hard runtime error.
@@ -39,6 +39,7 @@ Every \mmttcl{} run writes structured JSONL transaction logs that are verified b
 \caption{\textbf{Full Wave-1 Cross-Scale Breakdown on Held-Out i.i.d.\ \texttt{heldout300} ($N{=}900$).} Demonstrates the monotonic blind scaling sign-flip (\textsc{SC@10} $-$ Greedy: $+3.90 \to +2.84 \to -2.13\pp$) alongside rising $5/5$ unanimous rates ($57.0\% \to 72.3\% \to 83.3\%$).}
 \label{tab:wave1_full}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccccc}
 \toprule
 \textbf{Backbone} & \textbf{Benchmark} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{VisOnly}/Adapt} & \textbf{\textsc{SC@10}$-$Gr} & \textbf{5/5 Rate} \\
@@ -62,6 +63,7 @@ Every \mmttcl{} run writes structured JSONL transaction logs that are verified b
   & \textbf{3-Bench Avg} & \textbf{84.13} & 83.67 & 82.00 & 82.10 & $\mathbf{-2.13}$ & \textbf{83.3\%} \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 \begin{table}[h]
@@ -69,6 +71,7 @@ Every \mmttcl{} run writes structured JSONL transaction logs that are verified b
 \caption{\textbf{Per-Skill Breakdown on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}25$/skill) for 3B and 7B.} Highlights both 3B's dramatic $+24.0\pp$ transfer on structured solution concentration under \texttt{unanimous\_rec} and 7B's zero-regression performance across all 4 skills.}
 \label{tab:perskill_eval100}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
 \textbf{Backbone} & \textbf{Visual Reasoning Skill ($N{=}25$)} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{unan\_rec}} & \textbf{\texttt{unan\_shuf}} \\
@@ -86,13 +89,14 @@ Every \mmttcl{} run writes structured JSONL transaction logs that are verified b
   & Read a map: cardinal directions & 96.0 & 96.0 & --- & 96.0 & \textbf{100.0} \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 \section{Methodological Transparency Notes}
 \label{app:transparency}
 
 \begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{\textsc{InternVL3-8B-hf} Runtime Preflight:} We downloaded and preflight-tested \textsc{OpenGVLab/InternVL3-8B-hf} on our Hygon HCU cluster to evaluate a non-Qwen VLM family, but \texttt{vllm\_hcu 0.11.0} threw a model-architecture loading error (\texttt{InternVLForConditionalGeneration} unsupported in the installed container build). Rather than introducing mismatched inference stacks or non-comparable decoding pipelines, we excluded \textsc{InternVL3-8B-hf} from the current tables and leave cross-family validation under an upgraded serving stack as an explicit planned extension.
+  \item \textbf{\textsc{InternVL3-8B-hf} Runtime Preflight:} We downloaded and preflight-tested \textsc{OpenGVLab/InternVL3-8B-hf} on our Hygon HCU cluster to evaluate a non-Qwen VLM family, but \texttt{vllm\_hcu 0.11.0} threw a model-architecture loading error (\texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} unsupported in the installed container build). Rather than introducing mismatched inference stacks or non-comparable decoding pipelines, we excluded \textsc{InternVL3-8B-hf} from the current tables and leave cross-family validation under an upgraded serving stack as an explicit planned extension.
   \item \textbf{\textsc{TextVQA} Local MMF Evaluation:} \textsc{TextVQA} accuracy is computed locally using standard VQA soft-accuracy normalization against the 10-annotator validation ground truths rather than submitting to the external EvalAI test server; all compared baselines and \mmttcl{} variants are scored identically by the same offline scorer.
   \item \textbf{\textsc{MathVista-MC} \texttt{testmini} Disclosure:} All \textsc{MathVista-MC} calibration and evaluation splits are sampled from \texttt{testmini} with strict recursive ID and image SHA-256 exclusion from all earlier runs and \texttt{labels\_read: false}. Because earlier exploratory open-ended scoring loaded \texttt{testmini} answers into offline evaluation scripts, we transparently disclose this provenance and do not claim official blind-leaderboard scores.
 \end{itemize}

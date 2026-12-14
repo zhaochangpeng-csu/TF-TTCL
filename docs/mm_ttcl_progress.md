@@ -382,3 +382,4 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
   1. 全部 4 张主图完成逐图视觉审计，无文字遮挡与排版错位；
   2. 全部 8 个 `.tex` 文件通过结构与编译兼容性审计（0 非 ASCII 字符、括号/环境完全平衡、30 个标签与 26 处引用、33 处核实 BibTeX 引文、4 张主图路径及全部表格列数 0 错误 0 警告，Overleaf / TeXLive 开箱编译）；
   3. 正文第 6.2 节与附录 D、以及 `paper/README.md` 已为后续扩展实验 **A（第二个正向持续流 / 多步 Agent 领域）** 与 **B（非 Qwen 家族 VLM 底座）** 预留清晰插入位。
+- **同步中文版与双语 PDF 编译完成**：已完成全套同步中文 LaTeX 稿件（`paper/main_zh.tex`、`paper/sections_zh/01_intro.tex`–`07_appendix.tex`），并于本地通过清华 TUNA 镜像安装 TeX Live 2026（含 `pdflatex`、`xelatex`、`bibtex`、`ctex`/`xeCJK`/`fandol`）完成双语三轮完整编译，生成 [main.pdf](paper/main.pdf)（20 页，0 错误、0 未定义引用、0 超宽表格）与 [main_zh.pdf](paper/main_zh.pdf)（21 页，0 错误、0 未定义引用）。

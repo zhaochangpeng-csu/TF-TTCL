@@ -11,6 +11,7 @@ We present our empirical findings across five progressively deeper studies total
 \caption{\textbf{Progressive Ablation from Direct-Transfer Collapse to \mmttcl{} on Held-Out i.i.d.\ Streams (\textsc{Qwen2.5-VL-7B}, $N{=}300$).} Direct \tfttcl{} transfer collapses by $-5.13\pp$ vs.\ \textsc{SC@5} ($p{=}0.017$). Unified \texttt{v7.1\_full} recovers $+6.80\pp$ ($p{=}0.0005$); modality-adaptive fusion (OCR \textsc{VisOnly} + closed-form Adaptive \textsc{SC@10}) reaches $86.93\%$ with $-61\%$ calls.}
 \label{tab:iid_progression}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccc}
 \toprule
 \textbf{Method (\textsc{Qwen2.5-VL-7B}, $N{=}300$)} & \textbf{TextVQA} & \textbf{ScienceQA} & \textbf{MathVista} & \textbf{3-Bench Avg} & \textbf{vs.\ Direct} & \textbf{Calls} & \textbf{In-Tok (M)} \\
@@ -27,6 +28,7 @@ Adaptive \textsc{SC@10} (no rule, no view) & 81.6 & \textbf{93.0} & \textbf{83.0
 \textbf{Modality-Adaptive (\textsc{VisOnly} + \textsc{SC@10})} & \textbf{84.8} & \textbf{93.0} & \textbf{83.0} & \textbf{86.93} & $\mathbf{+8.03}$ & \textbf{1,916} & --- \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 Table~\ref{tab:iid_progression} traces the complete methodological recovery on \textsc{Qwen2.5-VL-7B} across unseen \texttt{heldout300}. Direct-transfer \tfttcl{} (\texttt{v1}) suffers a severe $-5.13\pp$ collapse relative to stateless \textsc{SC@5} ($78.90\%$ vs.\ $84.03\%$, $p{=}0.017$) while consuming $4{,}959$ calls and $4.44\text{M}$ input tokens. Decoupling visual verification from solving (\texttt{v3}) removes cross-image hallucination ($+1.90\pp$), and adding Asymmetric Confidence Gating (\texttt{v5 ACG-Lite}) jumps to $83.33\%$ ($+4.43\pp$ over \texttt{v1}, $-57\%$ input tokens). Combining disagreement-gated multi-view re-inspection with online checklist fusion (\texttt{v7.1\_full}) achieves \textbf{$85.70\%$}, outperforming \texttt{v1} by \textbf{$+6.80\pp$} ($28/7$, $p{=}0.0005$, 95\% CI $[+3.23,+10.57]$), \texttt{no\_acg} by $+4.90\pp$ ($20/4$, $p{=}0.0015$), and \texttt{ACG-Lite} by $+2.37\pp$ ($11/3$, CI $[+0.03,+4.73]$).
@@ -57,6 +59,7 @@ Extending \texttt{heldout300} across all three backbones uncovers a striking phe
 \caption{\textbf{Three-Scale Continual Phase Transition on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}300$, Complete $2{\times}2$ Matrix).} As backbone capacity grows from 3B to 8B, \texttt{hard\_only} transitions from $-3.0\pp$ poisoning to $+6.0\pp$ leap (late half $+11.54\pp$), while \texttt{unanimous\_only} remains globally non-negative ($0.0 \to +2.0 \to +4.0\pp$).}
 \label{tab:phase_transition}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 \textbf{Mechanism / Metric (\texttt{eval100})} & \textbf{Qwen2.5-VL-3B} & \textbf{Qwen2.5-VL-7B} & \textbf{Qwen3-VL-8B} & \textbf{3-Model ($N{=}300$)} & \textbf{7B+8B ($N{=}200$)} \\
@@ -76,6 +79,7 @@ Self-Verifier State (\texttt{cal50} $F_1$) & \textbf{100\% Sycophancy} & Discr.\
 Crossover (\texttt{unan\_rec} $-$ \texttt{hard\_rec}) & $\mathbf{+3.0\pp}$ & $\mathbf{+2.0\pp}$ & $\mathbf{-2.0\pp}$ & $+1.0\pp$ & $0.0\pp$ \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 Moving to high-recurrence \textsc{ScienceQA} Hard-Skill Continual streams ($N{=}300$, Table~\ref{tab:phase_transition} and Figure~\ref{fig:phase_transition}b, Figure~\ref{fig:consensus_purity}) exposes the exact mechanics governing oracle-free self-evolution:
@@ -104,6 +108,7 @@ Moving to high-recurrence \textsc{ScienceQA} Hard-Skill Continual streams ($N{=}
 \caption{\textbf{Causal Intervention Results: Self-Verified 3B vs.\ Decoupled \texttt{3B Solver + 8B Verifier} ($N{=}400$ paired evaluations).} Fixing Stage 2 cures sycophancy and eliminates recurrent poisoning, but Stage-1 abstraction and Stage-3 execution bottlenecks still cap 3B below \textsc{SC@10} ($66.0\%$).}
 \label{tab:causal}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lccc}
 \toprule
 \textbf{Diagnostic / Continual Arm (\textsc{ScienceQA} \texttt{eval100})} & \textbf{3B Self-Verified} & \textbf{3B Solver + 8B Verifier} & \textbf{Causal Effect ($\Delta$)} \\
@@ -118,6 +123,7 @@ Moving to high-recurrence \textsc{ScienceQA} Hard-Skill Continual streams ($N{=}
 \texttt{unanimous\_shuf} / \texttt{hard\_shuf} Acc.\ (\%) & 64.0 / 66.0 & 65.0 / 64.0 & --- \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 Does 3B fail solely because its self-verifier collapses? To falsify this single-bottleneck hypothesis, we execute a strict single-variable causal intervention (Table~\ref{tab:causal}, Figure~\ref{fig:causal_intervention}): keeping \textsc{Qwen2.5-VL-3B} frozen as solver and rule summarizer along with identical prompts, embeddings, and seeds, we swap \emph{only} the verifier $\mathcal{V}$ to \textsc{Qwen3-VL-8B} and rerun all $2{\times}\texttt{cal50}$ calibrations and $4{\times}\texttt{eval100}$ continual streams ($N{=}400$; cryptographically verified that every verifier call used 8B and every solver/summarizer call used 3B).
@@ -132,7 +138,7 @@ The intervention yields a sharp, illuminating dissociation:
 \end{itemize}
 This causally proves our \textbf{Three-Stage Multiplicative Bottleneck Law}:
 \begin{equation}
-  \text{Online Self-Evolution Gain} \;\propto\; \underbrace{\text{Abstraction Quality}}_{\text{Stage 1 (Summarizer)}} \;\times\; \underbrace{\text{Transfer Discriminability}}_{\text{Stage 2 (Verifier)}} \;\times\; \underbrace{\text{Rule Execution Fidelity}}_{\text{Stage 3 (Solver)}}.
+  \text{Self-Evolution Gain} \;\propto\; \underbrace{\text{Abstraction Quality}}_{\text{Stage 1 (Summarizer)}} \;\times\; \underbrace{\text{Transfer Discriminability}}_{\text{Stage 2 (Verifier)}} \;\times\; \underbrace{\text{Rule Execution Fidelity}}_{\text{Stage 3 (Solver)}}.
   \label{eq:bottleneck}
 \end{equation}
 Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but cannot unlock positive continual scaling while Stages 1 and 3 remain below capacity. Thus, the $3\text{B} \to 7\text{B} \to 8\text{B}$ transition is a genuine intrinsic phase transition of the foundation agent rather than a mere threshold artifact.
@@ -154,6 +160,7 @@ Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but c
 \caption{\textbf{Scaled Long-Horizon Continual Evaluation (\texttt{eval200}, $2\times$ Horizon) and Grand Pooled 7B+8B Significance ($N{=}600$).} Every metric is audited from canonical offline disk JSON with zero truncations.}
 \label{tab:scaled_n600}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
 \textbf{Scope / Paired Comparison} & \textbf{$N$} & \textbf{Method A vs.\ B} & \textbf{Gain ($\Delta$)} & \textbf{$W/L$} & \textbf{Exact Sign $p$} & \textbf{95\% Boot.\ CI} \\
@@ -180,6 +187,7 @@ Repairing Stage 2 alone prevents memory poisoning and saves $25\%$ tokens, but c
 \textbf{Hardest Skill (Magnets): \texttt{hard\_rec} vs.\ \textsc{SC@10}} & 150 & \textbf{55.33} vs.\ 47.33 & $\mathbf{+8.00\pp}$ & \textbf{18/6} & $\mathbf{0.02266^{*}}$ & $\mathbf{[+2.00,+14.67]}$ \\
 \bottomrule
 \end{tabular}
+}
 \end{table}
 
 To verify statistical power and test how \textbf{stream horizon} interacts with capacity and purity, we constructed a brand-new disjoint extension \texttt{eval200} ($4{\times}50{=}200$ items, doubling per-skill horizon from $25 \to 50$, recursively excluding all $3{,}212$ prior IDs and $2{,}804$ prior image hashes) and ran both \textsc{Qwen2.5-VL-7B} and \textsc{Qwen3-VL-8B} using exact reproduced \texttt{cal50} thresholds, pooling with \texttt{eval100} into \textbf{$N{=}600$ paired evaluations} (Table~\ref{tab:scaled_n600}, Figure~\ref{fig:scaled_n600}).
@@ -200,6 +208,7 @@ Four decisive findings emerge:
 \caption{\textbf{Heterogeneous Safety Boundary on \textsc{MathVista-MC} Task-Block Continual Stream (\textsc{Qwen2.5-VL-7B}, $N{=}100$).} Because coarse task blocks span visually diverse problem types, the verifier rejects $37/38$ candidates and \texttt{v8.1 hard\_rec} falls back losslessly ($0/0$) to Adaptive \textsc{SC@10} ($75.0\%$).}
 \label{tab:hetero}
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 \textbf{\textsc{MathVista-MC} Task Block ($N{=}25$/block)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\texttt{ACG-Lite}} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{hard\_shuf}} \\
@@ -213,6 +222,7 @@ Textbook Question Answering & 72.0 & 68.0 & 68.0 & 76.0 & 76.0 & \textbf{84.0} \
 Calls / In-Tok (K) & 100 / --- & 500 / --- & 1,095 / 842 & \textbf{690 / 430} & 861 / 520 & 900 / 542 \\
 \bottomrule
 \end{tabular}
+}
 \vspace{2pt}
 \footnotesize{$^\dagger$\texttt{hard\_shuf} injected only $2/100$ rules; its $+2.0\pp$ difference vs.\ \textsc{SC@10} ($4/2$, $p{=}0.688$) reflects order-indexed sampling variance rather than memory gain.}
 \end{table}
