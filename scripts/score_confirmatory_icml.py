@@ -113,12 +113,14 @@ def normalize_mc_letter(text: str) -> str:
 def chartqa_relaxed_correct(pred: str, gold: str) -> float:
     """Standard ChartQA relaxed-5% numeric match or case-insensitive exact match."""
     p = (raw_final_answer(pred or "") or (pred or "")).strip()
-    g = str(gold).strip()
-    if p.lower() == g.lower():
+    p = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", p).replace("\\%", "%").replace("\\$", "$").strip()
+    p_str = p.rstrip(".").strip()
+    g_str = str(gold).strip().rstrip(".").strip()
+    if p_str.lower() == g_str.lower():
         return 1.0
     try:
-        p_num = float(p.rstrip("%").replace(",", "").strip())
-        g_num = float(g.rstrip("%").replace(",", "").strip())
+        p_num = float(p_str.lstrip("$").rstrip("%").replace(",", "").strip())
+        g_num = float(g_str.lstrip("$").rstrip("%").replace(",", "").strip())
         if g_num == 0.0:
             return 1.0 if abs(p_num) <= 1e-6 else 0.0
         return 1.0 if abs(p_num - g_num) / abs(g_num) <= 0.05 else 0.0
@@ -144,8 +146,9 @@ def summarize_compute(rows: Sequence[dict[str, Any]], arm: str = "tf_ttcl_mm_dir
     comp_tok = 0
     latency = 0.0
     for row in rows:
-        usage = row["arms"][arm]["usage"] if "arms" in row else row["usage"]
-        calls += int(usage.get("calls", 0))
+        part = row["arms"][arm] if "arms" in row else row
+        usage = part["usage"]
+        calls += int(usage.get("calls", len(part.get("calls", []))))
         prompt_tok += int(usage.get("prompt_tokens", 0))
         comp_tok += int(usage.get("completion_tokens", 0))
         latency += float(usage.get("latency_seconds", 0.0))

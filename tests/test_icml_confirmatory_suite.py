@@ -15,9 +15,9 @@ import unittest
 from pathlib import Path
 from PIL import Image
 
-from core.multimodal.auto_policy import CalStats, select_auto_policy
+from core.multimodal.auto_policy import CalStats, extract_cal_stats, select_auto_policy
 from core.multimodal.competitor_runners import COMPETITOR_METHODS, CompetitorRunner
-from core.multimodal.rule_memory import FrozenThreshold
+from core.multimodal.rule_memory import FrozenThreshold, freeze_development_threshold
 from core.multimodal.rule_runner import RuleMemoryRunner
 from core.multimodal.schema import GenerationResponse, MultimodalSample
 from scripts.audit_competitor_run import audit_competitor
@@ -27,6 +27,7 @@ from scripts.score_confirmatory_icml import (
     exact_sign_test_two_sided,
     holm_bonferroni,
     run_confirmatory_spec,
+    summarize_compute,
 )
 
 
@@ -41,6 +42,9 @@ class _DummyEmbedder:
     def embed(self, text: str) -> list[float]:
         h = hashlib.sha256(text.encode()).digest()
         return [1.0 + (h[i] / 255.0) for i in range(8)]
+
+    def encode(self, text: str) -> list[float]:
+        return self.embed(text)
 
     def query(self, text: str, mode: str, image_path: str | None = None) -> list[float]:
         return self.embed(text + "|" + mode)
@@ -95,10 +99,16 @@ class _MockVLM:
         seed = sampling.seed or 0
         sample_idx = seed // 100
         offset = seed % 100
-        letter = "A"
-        if self.disagree_on_idx0 and sample_idx == 0 and offset in (3, 4):
-            letter = "B"
-        content = f"Reasoning: The diagram clearly supports option {letter}. Check the visible quantities.\nFinal answer: \\boxed{{{letter}}}."
+        if "chart and visual data reasoning" in system_prompt.lower():
+            val = "42.0%" if not (self.disagree_on_idx0 and sample_idx == 0 and offset in (3, 4)) else "35%"
+            content = f"Reasoning: Read the bar heights directly from the y-axis and compute the percentage.\nFinal answer: \\boxed{{{val}}}."
+        elif "precision visual question answering" in system_prompt.lower() or "context-aware visual question answering" in system_prompt.lower():
+            content = "42"
+        else:
+            letter = "A"
+            if self.disagree_on_idx0 and sample_idx == 0 and offset in (3, 4):
+                letter = "B"
+            content = f"Reasoning: The diagram clearly supports option {letter}. Check the visible quantities.\nFinal answer: \\boxed{{{letter}}}."
         return GenerationResponse(
             content=content,
             prompt_tokens=40,
@@ -343,6 +353,120 @@ class ICMLConfirmatorySuiteTests(unittest.TestCase):
             })
             self.assertTrue(res["primary_hypotheses"]["H1_auto_rec_vs_sc10"]["significant_holm_0_05"])
             self.assertTrue(res["primary_hypotheses"]["H2_auto_rec_vs_auto_shuf"]["significant_holm_0_05"])
+            self.assertEqual(chartqa_relaxed_correct("\\boxed{\\text{Yes}.}", "yes"), 1.0)
+            self.assertEqual(chartqa_relaxed_correct("\\boxed{\\$1,020\\%}", "1000"), 1.0)
+
+    def test_extract_cal_stats_real_v1_schema_and_degenerate_sycophancy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            th_path = root / "frozen_unan.json"
+            records = [
+                {"sample_id": "scienceqa_img:d0", "query_mode": "image_text", "rule_id": "p0", "similarity": 0.72, "vlm_applicable": True},
+                {"sample_id": "scienceqa_img:d1", "query_mode": "image_text", "rule_id": "p1", "similarity": 0.68, "vlm_applicable": True},
+                {"sample_id": "scienceqa_img:d1", "query_mode": "image_text", "rule_id": "p2", "similarity": 0.41, "vlm_applicable": False},
+            ]
+            freeze_development_threshold(
+                query_mode="image_text",
+                development_ids=["scienceqa_img:d0", "scienceqa_img:d1"],
+                evaluation_ids=["scienceqa_img:e0"],
+                calibration_records=records,
+                identity={"model": "test-8b", "query_mode": "image_text"},
+                output=th_path,
+            )
+            stats = extract_cal_stats(th_path)
+            self.assertAlmostEqual(stats.threshold, 0.68)
+            self.assertAlmostEqual(stats.f1, 1.0)
+            self.assertEqual(stats.verification_true, 2)
+            self.assertEqual(stats.verification_false, 1)
+            self.assertAlmostEqual(stats.accept_rate, 2.0 / 3.0)
+
+            # Degenerate 100%-sycophancy audit (no threshold file) -> auto abstain
+            audit_path = root / "audit_syco.json"
+            audit_path.write_text(json.dumps({"labels_read": False, "verification_true": 45, "verification_false": 0}))
+            deg = extract_cal_stats(None, audit_path)
+            self.assertEqual(deg.accept_rate, 1.0)
+            self.assertEqual(deg.threshold_file, "")
+            dec = select_auto_policy(deg, deg)
+            self.assertTrue(dec.sycophancy_flagged)
+            self.assertEqual(dec.regime, "regime_1_sycophancy_abstain")
+            self.assertEqual(dec.selected_fusion, "pool10_sc")
+            self.assertIsNone(dec.selected_threshold_file)
+
+    def test_chartqa_boxed_cot_zero_confound_and_open_competitor(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            chart_samples = []
+            for i in range(2):
+                img_p = root / f"chart_{i}.png"
+                Image.new("RGB", (64, 64), color=(50, 80 + 20 * i, 120)).save(img_p)
+                chart_samples.append(
+                    MultimodalSample(
+                        sample_id=f"c{i}",
+                        dataset="chartqa",
+                        question=f"What percentage is shown in bar {i}?",
+                        image_paths=(str(img_p),),
+                        choices=(),
+                        metadata={"question_type": "open_ended"},
+                    )
+                )
+            emb = _DummyEmbedder()
+            ids = tuple(f"{s.dataset}:{s.sample_id}" for s in chart_samples)
+            th = FrozenThreshold(-1.0, "image_text", ids, "0" * 64)
+            out_rm = root / "chart_rm"
+            RuleMemoryRunner(
+                _MockVLM("model/test-8b", disagree_on_idx0=True),
+                emb,
+                chart_samples,
+                out_rm,
+                "d" * 64,
+                "rev_8b",
+                "emb_rev",
+                rewrite_mode="none",
+                rule_embedder=emb,
+                rule_store="evidence",
+                query_mode="image_text",
+                phase="calibration",
+                threshold=th,
+                threshold_sha256="",
+                context_fits=_DummyBudget(),
+                rule_style="visual_checklist_v3",
+                max_injected_per_kind=1,
+                verifier_style="method_transfer_v2",
+                evidence_injection="text_only",
+                min_positive_support=5,
+                inject_gate="disagreement",
+                accept_gate="always",
+                fusion="pool10_hard_rule",
+                write_scope="unanimous_only",
+            ).run()
+            audit_res = audit(out_rm, 2)
+            self.assertEqual(audit_res["truncated_candidate_calls"], [])
+            rows = [json.loads(s) for s in (out_rm / "predictions.jsonl").read_text().splitlines()]
+            # Verify zero upscaling confound on chartqa
+            self.assertFalse(rows[0]["rule_memory"]["pool10"]["enhanced_image_used"])
+            self.assertEqual(rows[0]["arms"]["tf_ttcl_mm_direct"]["answer"], "42%")
+            # Verify summarize_compute counts RuleMemoryRunner calls properly
+            comp = summarize_compute(rows, arm="tf_ttcl_mm_direct")
+            self.assertGreaterEqual(comp["calls"], 15)
+
+            # Verify CompetitorRunner works on both chartqa (boxed-open) and textvqa (open)
+            out_comp = root / "chart_expel"
+            CompetitorRunner(
+                "mm_expel", _MockVLM("model/test-8b"), emb, emb, chart_samples,
+                out_comp, "e" * 64, "rev_8b", "emb_rev", _DummyBudget(), top_k=2,
+            ).run()
+            self.assertEqual(audit_competitor(out_comp, 2)["truncated_candidates"], 0)
+
+            tvqa_samples = [
+                MultimodalSample("t0", "textvqa", "What number is on the sign?", chart_samples[0].image_paths, (), {"question_type": "open_ended"}),
+                MultimodalSample("t1", "textvqa", "What word is on the sign?", chart_samples[1].image_paths, (), {"question_type": "open_ended"}),
+            ]
+            out_tvqa = root / "tvqa_remem"
+            CompetitorRunner(
+                "mm_remem", _MockVLM("model/test-8b"), emb, emb, tvqa_samples,
+                out_tvqa, "f" * 64, "rev_8b", "emb_rev", _DummyBudget(), top_k=2,
+            ).run()
+            self.assertEqual(audit_competitor(out_tvqa, 2)["truncated_candidates"], 0)
 
 
 if __name__ == "__main__":

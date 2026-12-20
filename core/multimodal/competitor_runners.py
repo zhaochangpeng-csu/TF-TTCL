@@ -22,13 +22,17 @@ from .image_ops import sha256_file
 from .prompts import format_question
 from .schema import GenerationResponse, MultimodalSample, SamplingConfig
 from .tf_ttcl_direct_runner import (
+    BOXED_OPEN_DATASETS,
     OPEN_DATASETS,
     STUDENT_SYSTEM,
+    STUDENT_SYSTEM_CHARTQA,
     STUDENT_SYSTEM_OPEN,
     TEACHER_SYSTEM,
+    TEACHER_SYSTEM_CHARTQA,
     TEACHER_SYSTEM_OPEN,
     _digest,
     boxed_final_answer,
+    normalize_boxed_open_answer,
     raw_final_answer,
 )
 from .tf_ttcl_direct_selection import (
@@ -145,8 +149,17 @@ class CompetitorRunner:
         self.candidate_max_tokens = int(os.environ.get("MM_TTCL_CANDIDATE_MAX_TOKENS", "1024"))
         self.context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "32768"))
         self.open_task = samples[0].dataset in OPEN_DATASETS
-        self.teacher_system = TEACHER_SYSTEM_OPEN if self.open_task else TEACHER_SYSTEM
-        self.student_system = STUDENT_SYSTEM_OPEN if self.open_task else STUDENT_SYSTEM
+        self.boxed_open_task = samples[0].dataset in BOXED_OPEN_DATASETS
+        self.teacher_system = (
+            TEACHER_SYSTEM_OPEN if self.open_task else
+            TEACHER_SYSTEM_CHARTQA if self.boxed_open_task else
+            TEACHER_SYSTEM
+        )
+        self.student_system = (
+            STUDENT_SYSTEM_OPEN if self.open_task else
+            STUDENT_SYSTEM_CHARTQA if self.boxed_open_task else
+            STUDENT_SYSTEM
+        )
         self.git_sha = os.environ.get("MM_TTCL_SOURCE_ID") or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True
         ).strip()
@@ -276,30 +289,48 @@ class CompetitorRunner:
             ("student_3", s_sys, 4, True),
             ("student_4", s_sys, 5, True),
         ]
+        greedy_retry = os.environ.get("MM_TTCL_GREEDY_LENGTH_RETRY") == "1"
         for role, sys_p, offset, stochastic in specs:
-            sampling = SamplingConfig(
-                temperature=0.7 if stochastic else 0.0,
-                top_p=0.9 if stochastic else None,
-                max_tokens=self.candidate_max_tokens,
-                seed=self.seed + 100 * index + offset,
-                request_logprobs=True,
-            )
-            call = self._call(sys_p, q_text, sample.image_paths, sampling, purpose="candidate", role=role)
-            resp = GenerationResponse(**call["response"])
-            if resp.finish_reason != "stop":
-                raise ValueError(f"Truncated candidate {role} on index {index}: {resp.finish_reason}")
+            max_retries = 4 if greedy_retry else (2 if stochastic else 0)
+            call = None
+            resp = None
+            for attempt in range(max_retries + 1):
+                use_temp = 0.7 if (stochastic or attempt > 0) else 0.0
+                use_top_p = 0.9 if (stochastic or attempt > 0) else None
+                use_pp = (1.5 if attempt >= 2 else 1.0) if (greedy_retry and attempt > 0) else None
+                sampling = SamplingConfig(
+                    temperature=use_temp,
+                    top_p=use_top_p,
+                    max_tokens=self.candidate_max_tokens,
+                    seed=self.seed + 100 * index + offset + (1_000_003 * attempt if attempt > 0 else 0),
+                    request_logprobs=True,
+                    presence_penalty=use_pp,
+                )
+                call = self._call(sys_p, q_text, sample.image_paths, sampling, purpose="candidate", role=role)
+                resp = GenerationResponse(**call["response"])
+                if resp.finish_reason == "stop":
+                    if attempt > 0:
+                        call["length_retry_attempts"] = attempt
+                    break
+                if not ((stochastic or greedy_retry) and resp.finish_reason == "length" and attempt < max_retries):
+                    raise ValueError(f"Truncated candidate {role} on index {index}: {resp.finish_reason}")
             ppl = call["ppl"]
-            ans = resp.content.strip() if self.open_task else (raw_final_answer(resp.content) or f"__unparsed_{role}__")
+            if self.open_task:
+                ans = resp.content.strip() or f"__unparsed_{role}__"
+            elif self.boxed_open_task:
+                raw_a = raw_final_answer(resp.content)
+                ans = normalize_boxed_open_answer(raw_a) if raw_a else f"__unparsed_{role}__"
+                if not ans:
+                    ans = f"__unparsed_{role}__"
+            else:
+                ans = raw_final_answer(resp.content) or f"__unparsed_{role}__"
             candidates.append(ScoredCandidate(role=role, answer=ans, response=resp, ppl=ppl))
             calls.append(call)
 
         if self.open_task:
-            vecs = [self.text_embedder.embed(c.response.content) for c in candidates]
-            sims = [
-                (candidates[i].role, _cosine(vecs[0], vecs[i]))
-                for i in range(1, len(candidates))
-            ]
-            selection = select_open(candidates[0], candidates[1:], sims)
+            vecs = [self.text_embedder.encode(c.response.content) for c in candidates]
+            sims = [_cosine(vecs[0], vecs[i]) for i in range(1, len(candidates))]
+            selection = select_open(candidates, sims)
         else:
             selection = select_closed(candidates)
         return selection, calls

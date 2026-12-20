@@ -21,8 +21,8 @@ from core.multimodal.auto_policy import (
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Zero-label Auto-MM-TTCL policy selector.")
-    p.add_argument("--cal-unan-threshold", type=Path, required=True)
-    p.add_argument("--cal-hard-threshold", type=Path, required=True)
+    p.add_argument("--cal-unan-threshold", type=Path, default=None)
+    p.add_argument("--cal-hard-threshold", type=Path, default=None)
     p.add_argument("--cal-unan-audit", type=Path, default=None)
     p.add_argument("--cal-hard-audit", type=Path, default=None)
     p.add_argument("--output", type=Path, required=True)

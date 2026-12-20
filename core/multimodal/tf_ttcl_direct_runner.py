@@ -30,8 +30,10 @@ OPEN_VERSION = "tf_ttcl_mm_direct_textvqa_open_v3_agriculture_prompt_adapted"
 DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
 MATHVISTA_OPEN_VERSION = "tf_ttcl_mm_direct_mathvista_freeform_open_v1"
 MATHVISTA_CLOSED_VERSION = "tf_ttcl_mm_direct_mathvista_mc_v1"
+CHARTQA_VERSION = "tf_ttcl_mm_direct_chartqa_boxed_v1"
 CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc", "geometry3k_mc", "screenspot_mc"))
-OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform", "chartqa"))
+BOXED_OPEN_DATASETS = frozenset(("chartqa",))
+OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
 TEACHER_SYSTEM = ("You are a careful visual question answering teacher. First write two short "
                   "sentences explaining the evidence and inference; say if the image is not "
@@ -41,6 +43,22 @@ STUDENT_SYSTEM = ("You are a visual question answering student. Independently wr
                   "sentences explaining the evidence and inference; say if the image is not "
                   "needed. Never output just an option letter. Use exactly these two sections:\n"
                   "Reasoning: <two short sentences>\nFinal answer: \\boxed{<one option letter>}.")
+TEACHER_SYSTEM_CHARTQA = (
+    "You are a careful chart and visual data reasoning teacher. First write two to three short "
+    "sentences reading the exact relevant labels, axes, legend entries, and values directly from "
+    "the chart and showing any calculation step by step. Never output just the final value "
+    "without reasoning. Use exactly these two sections:\n"
+    "Reasoning: <two to three short sentences>\n"
+    "Final answer: \\boxed{<short exact number, percentage, or text answer>}."
+)
+STUDENT_SYSTEM_CHARTQA = (
+    "You are a chart and visual data reasoning student. Independently write two to three short "
+    "sentences reading the exact relevant labels, axes, legend entries, and values directly from "
+    "the chart and showing any calculation step by step. Never output just the final value "
+    "without reasoning. Use exactly these two sections:\n"
+    "Reasoning: <two to three short sentences>\n"
+    "Final answer: \\boxed{<short exact number, percentage, or text answer>}."
+)
 # The original repository has domain-specific open prompts, but no TextVQA
 # prompt. These files adapt the original agriculture factoid/list/definition
 # routing to visual questions; they are not presented as verbatim originals.
@@ -162,6 +180,27 @@ def boxed_final_answer(text: str) -> str:
     return "\\boxed{" + answer + "}"
 
 
+def normalize_boxed_open_answer(text: str) -> str:
+    """Normalize short boxed open-ended values (e.g., ChartQA numbers, percentages, labels)."""
+    cleaned = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", text or "")
+    cleaned = cleaned.replace("\\%", "%").replace("\\$", "$").strip()
+    cleaned = re.sub(r"\s+", " ", cleaned).rstrip(".").strip()
+    if not cleaned:
+        return ""
+    low = cleaned.lower()
+    num_candidate = low.lstrip("$").rstrip("%").replace(",", "").strip()
+    try:
+        val = float(num_candidate)
+        if math.isfinite(val):
+            canon = str(int(val)) if val.is_integer() else f"{val:g}"
+            prefix = "$" if low.startswith("$") else ""
+            suffix = "%" if low.endswith("%") else ""
+            return f"{prefix}{canon}{suffix}"
+    except ValueError:
+        pass
+    return low
+
+
 @dataclass(frozen=True)
 class TextRule:
     rule_id: str
@@ -231,8 +270,16 @@ class DirectRunner:
         self.rules: list[TextRule] = []
         self.git_sha = os.environ.get("MM_TTCL_SOURCE_ID") or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True).strip()
-        self.teacher_system = TEACHER_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else TEACHER_SYSTEM
-        self.student_system = STUDENT_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else STUDENT_SYSTEM
+        self.teacher_system = (
+            TEACHER_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else
+            TEACHER_SYSTEM_CHARTQA if samples[0].dataset in BOXED_OPEN_DATASETS else
+            TEACHER_SYSTEM
+        )
+        self.student_system = (
+            STUDENT_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else
+            STUDENT_SYSTEM_CHARTQA if samples[0].dataset in BOXED_OPEN_DATASETS else
+            STUDENT_SYSTEM
+        )
         self.tutor_system = TUTOR_SYSTEM_OPEN if samples[0].dataset in OPEN_DATASETS else TUTOR_SYSTEM
         self.tutor_max_tokens = 2048 if samples[0].dataset in OPEN_DATASETS else 384
         self.positive_template = POSITIVE_TEMPLATE_OPEN if samples[0].dataset in OPEN_DATASETS else POSITIVE_TEMPLATE
@@ -240,6 +287,7 @@ class DirectRunner:
         self.version = (DOCVQA_OPEN_VERSION if samples[0].dataset == "docvqa" else
                         MATHVISTA_OPEN_VERSION if samples[0].dataset == "mathvista_freeform" else
                         MATHVISTA_CLOSED_VERSION if samples[0].dataset == "mathvista_mc" else
+                        CHARTQA_VERSION if samples[0].dataset in BOXED_OPEN_DATASETS else
                         OPEN_VERSION if samples[0].dataset in OPEN_DATASETS else VERSION)
         context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "8192"))
         if context_limit <= 0:
@@ -364,9 +412,13 @@ class DirectRunner:
                                  f'limit={self.candidate_max_tokens}')
         raw_answer = raw_final_answer(response.content)
         plain_answer = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", raw_answer)
-        answer = (response.content if response.content.strip() else "") if sample.dataset in OPEN_DATASETS else (
-            normalize_answer(plain_answer, sample.dataset,
-                             {**sample.metadata, "choices": sample.choices}) if raw_answer else "")
+        if sample.dataset in OPEN_DATASETS:
+            answer = response.content if response.content.strip() else ""
+        elif sample.dataset in BOXED_OPEN_DATASETS:
+            answer = normalize_boxed_open_answer(plain_answer) if raw_answer else ""
+        else:
+            answer = normalize_answer(plain_answer, sample.dataset,
+                                      {**sample.metadata, "choices": sample.choices}) if raw_answer else ""
         if sample.dataset in CLOSED_DATASETS and answer not in {
                 chr(97 + i) for i in range(len(sample.choices))}:
             answer = f"__unparsed_{role}__"
@@ -378,7 +430,7 @@ class DirectRunner:
         return scored, call
 
     def _select(self, candidates: list[ScoredCandidate], dataset: str):
-        if dataset in CLOSED_DATASETS:
+        if dataset in CLOSED_DATASETS or dataset in BOXED_OPEN_DATASETS:
             return select_closed(candidates)
         if dataset in OPEN_DATASETS:
             teacher_vector = self.embedder.encode(candidates[0].response.content)

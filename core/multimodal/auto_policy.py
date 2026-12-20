@@ -12,6 +12,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .rule_memory import load_frozen_threshold
+
 # Preregistered frozen thresholds (locked before any confirmatory run).
 DEFAULT_SYCOPHANCY_TH = 0.30
 DEFAULT_SYCOPHANCY_ACCEPT = 0.85
@@ -60,42 +62,78 @@ class AutoPolicyDecision:
     decision_sha256: str
 
 
-def extract_cal_stats(threshold_path: Path, audit_path: Path | None = None) -> CalStats:
-    """Extract strictly label-free calibration diagnostics from a frozen threshold artifact."""
-    th_obj = json.loads(threshold_path.read_text(encoding="utf-8"))
-    if th_obj.get("labels_read") is True:
-        raise ValueError("Calibration threshold artifact must be label-free")
+def extract_cal_stats(threshold_path: Path | None, audit_path: Path | None = None) -> CalStats:
+    """Extract strictly label-free calibration diagnostics from a frozen threshold artifact or audit."""
+    if threshold_path is not None and threshold_path.is_file():
+        th_obj = json.loads(threshold_path.read_text(encoding="utf-8"))
+        if th_obj.get("labels_read") is True:
+            raise ValueError("Calibration threshold artifact must be label-free")
 
-    theta = float(th_obj["threshold"])
-    # Support both `f1` and nested `metrics.f1` / `best_f1` layouts used by freeze_rule_threshold.py
-    metrics = th_obj.get("metrics") or {}
-    f1 = float(
-        th_obj.get(
-            "f1",
-            metrics.get("f1", th_obj.get("best_f1", 0.0)),
+        if "evidence" in th_obj:
+            load_frozen_threshold(threshold_path)
+            ev = th_obj["evidence"]
+            theta = float(ev["selected_threshold"])
+            f1 = float(ev["f1"])
+            records = ev.get("records") or []
+            v_true = sum(1 for r in records if r.get("vlm_applicable") is True)
+            v_false = sum(1 for r in records if r.get("vlm_applicable") is False)
+        else:
+            theta = float(th_obj["threshold"])
+            metrics = th_obj.get("metrics") or {}
+            f1 = float(
+                th_obj.get(
+                    "f1",
+                    metrics.get("f1", th_obj.get("best_f1", 0.0)),
+                )
+            )
+            v_true = int(th_obj.get("verification_true", metrics.get("positives", 0)))
+            v_false = int(th_obj.get("verification_false", metrics.get("negatives", 0)))
+
+        if audit_path is not None and audit_path.is_file():
+            audit_obj = json.loads(audit_path.read_text(encoding="utf-8"))
+            if audit_obj.get("labels_read") is not False:
+                raise ValueError("Calibration audit must confirm labels_read=False")
+            v_true = int(audit_obj.get("verification_true", v_true))
+            v_false = int(audit_obj.get("verification_false", v_false))
+
+        total_v = v_true + v_false
+        accept_rate = (v_true / total_v) if total_v > 0 else 0.0
+        return CalStats(
+            threshold=theta,
+            f1=f1,
+            accept_rate=accept_rate,
+            verification_true=v_true,
+            verification_false=v_false,
+            threshold_file=str(threshold_path),
+            threshold_sha256=_sha256_file(threshold_path),
         )
-    )
 
-    v_true = int(th_obj.get("verification_true", metrics.get("positives", 0)))
-    v_false = int(th_obj.get("verification_false", metrics.get("negatives", 0)))
-
-    if audit_path is not None and audit_path.is_file():
-        audit_obj = json.loads(audit_path.read_text(encoding="utf-8"))
-        if audit_obj.get("labels_read") is not False:
-            raise ValueError("Calibration audit must confirm labels_read=False")
-        v_true = int(audit_obj.get("verification_true", v_true))
-        v_false = int(audit_obj.get("verification_false", v_false))
-
-    total_v = v_true + v_false
-    accept_rate = (v_true / total_v) if total_v > 0 else 0.0
+    # Degenerate calibration fallback (all-True sycophancy or all-False/empty judgments)
+    if audit_path is None or not audit_path.is_file():
+        raise FileNotFoundError("Either threshold_path or audit_path must exist")
+    audit_obj = json.loads(audit_path.read_text(encoding="utf-8"))
+    if audit_obj.get("labels_read") is not False:
+        raise ValueError("Calibration audit must confirm labels_read=False")
+    v_true = int(audit_obj.get("verification_true", 0))
+    v_false = int(audit_obj.get("verification_false", 0))
+    if v_true > 0 and v_false == 0:
+        return CalStats(
+            threshold=0.0,
+            f1=0.0,
+            accept_rate=1.0,
+            verification_true=v_true,
+            verification_false=0,
+            threshold_file="",
+            threshold_sha256="",
+        )
     return CalStats(
-        threshold=theta,
-        f1=f1,
-        accept_rate=accept_rate,
-        verification_true=v_true,
+        threshold=1.0,
+        f1=0.0,
+        accept_rate=0.0,
+        verification_true=0,
         verification_false=v_false,
-        threshold_file=str(threshold_path),
-        threshold_sha256=_sha256_file(threshold_path),
+        threshold_file="",
+        threshold_sha256="",
     )
 
 
@@ -125,7 +163,7 @@ def select_auto_policy(
     """
     sycophancy = (unan.threshold < sycophancy_th) or (unan.accept_rate > sycophancy_accept)
     if sycophancy:
-        if unan.f1 >= min_unan_f1:
+        if unan.f1 >= min_unan_f1 and bool(unan.threshold_file):
             regime = "regime_1_sycophancy_unanimous"
             write_scope = "unanimous_only"
             fusion = "pool10_hard_rule"
@@ -147,31 +185,63 @@ def select_auto_policy(
             reason = (
                 f"Sycophancy detected (theta_unan={unan.threshold:.4f}, "
                 f"accept_unan={unan.accept_rate:.3f}) and f1_unan={unan.f1:.4f} < {min_unan_f1:.2f} "
-                f"-> circuit-breaker fallback to stateless pool10_sc."
+                f"(or degenerate calibration) -> circuit-breaker fallback to stateless pool10_sc."
             )
     elif hard.f1 < sharp_hard_f1:
-        regime = "regime_2_critical_unanimous"
-        write_scope = "unanimous_only"
-        fusion = "pool10_hard_rule"
-        min_sup = 5
-        th_file = unan.threshold_file
-        th_sha = unan.threshold_sha256
-        reason = (
-            f"Discriminative verifier without sharp hard-rule F1 "
-            f"(theta_unan={unan.threshold:.4f}, f1_hard={hard.f1:.4f} < {sharp_hard_f1:.2f}) "
-            f"-> high-reliability unanimous_only."
-        )
+        if bool(unan.threshold_file):
+            regime = "regime_2_critical_unanimous"
+            write_scope = "unanimous_only"
+            fusion = "pool10_hard_rule"
+            min_sup = 5
+            th_file = unan.threshold_file
+            th_sha = unan.threshold_sha256
+            reason = (
+                f"Discriminative verifier without sharp hard-rule F1 "
+                f"(theta_unan={unan.threshold:.4f}, f1_hard={hard.f1:.4f} < {sharp_hard_f1:.2f}) "
+                f"-> high-reliability unanimous_only."
+            )
+        else:
+            regime = "regime_2_degenerate_abstain"
+            write_scope = "none"
+            fusion = "pool10_sc"
+            min_sup = 5
+            th_file = None
+            th_sha = None
+            reason = (
+                f"Degenerate calibration with no frozen unanimous threshold "
+                f"(f1_hard={hard.f1:.4f} < {sharp_hard_f1:.2f}) -> safe fallback to stateless pool10_sc."
+            )
     else:
-        regime = "regime_3_sharp_hard"
-        write_scope = "hard_only"
-        fusion = "pool10_hard_rule"
-        min_sup = 6
-        th_file = hard.threshold_file
-        th_sha = hard.threshold_sha256
-        reason = (
-            f"Sharp verifier detected (f1_hard={hard.f1:.4f} >= {sharp_hard_f1:.2f}, "
-            f"theta_hard={hard.threshold:.4f}) -> contrastive hard_only."
-        )
+        if bool(hard.threshold_file):
+            regime = "regime_3_sharp_hard"
+            write_scope = "hard_only"
+            fusion = "pool10_hard_rule"
+            min_sup = 6
+            th_file = hard.threshold_file
+            th_sha = hard.threshold_sha256
+            reason = (
+                f"Sharp verifier detected (f1_hard={hard.f1:.4f} >= {sharp_hard_f1:.2f}, "
+                f"theta_hard={hard.threshold:.4f}) -> contrastive hard_only."
+            )
+        elif bool(unan.threshold_file):
+            regime = "regime_2_critical_unanimous"
+            write_scope = "unanimous_only"
+            fusion = "pool10_hard_rule"
+            min_sup = 5
+            th_file = unan.threshold_file
+            th_sha = unan.threshold_sha256
+            reason = (
+                f"Missing hard threshold file; falling back to frozen unanimous_only "
+                f"(theta_unan={unan.threshold:.4f})."
+            )
+        else:
+            regime = "regime_2_degenerate_abstain"
+            write_scope = "none"
+            fusion = "pool10_sc"
+            min_sup = 5
+            th_file = None
+            th_sha = None
+            reason = "No frozen threshold available -> safe fallback to stateless pool10_sc."
 
     params = {
         "sycophancy_th": sycophancy_th,
