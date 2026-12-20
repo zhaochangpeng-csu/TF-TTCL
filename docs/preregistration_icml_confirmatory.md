@@ -98,7 +98,7 @@ All three confirmatory streams are constructed via `scripts/prepare_confirmatory
 6. `mm_expel`: Multimodal adaptation of ExpeL (online high-consensus insight extraction & top-$k$ retrieval, `SC@5` parity)
 7. `mm_remem`: Multimodal adaptation of Evo-Memory ReMem (Action-Think-Memory-Refine online episodic loop, `SC@5` parity)
 
-Shared runtime settings across all runs: `MM_TTCL_CANDIDATE_MAX_TOKENS=1024`, `MM_TTCL_GREEDY_LENGTH_RETRY=1`, `MM_TTCL_CONTEXT_LIMIT=32768`, `MM_TTCL_SOURCE_ID=94f826ff29f845bd9b333105691bdc52d8e3aead`, `Qwen3-VL-Embedding-2B` rule embedder, `Qwen3-Embedding-0.6B` text embedder, strict audit (`0` truncated candidates, `labels_read: false`).
+Shared runtime settings across all runs: `MM_TTCL_CANDIDATE_MAX_TOKENS=3072` *(pre-scoring runtime addendum: raised uniformly from `1024` to `3072` prior to any completed/scored confirmatory evaluation stream because `Qwen3-VL-8B-Instruct` genuinely exceeded 1,024 CoT reasoning tokens on `ScienceQA-NewSkills` `Trade and specialization` multi-step puzzles while `require_complete_candidates=True` is strictly enforced; zero changes to frozen code `94f826f`, splits, controller thresholds, or hypotheses)*, `MM_TTCL_GREEDY_LENGTH_RETRY=1`, `MM_TTCL_CONTEXT_LIMIT=32768`, `MM_TTCL_SOURCE_ID=94f826ff29f845bd9b333105691bdc52d8e3aead`, `Qwen3-VL-Embedding-2B` rule embedder, `Qwen3-Embedding-0.6B` text embedder, strict audit (`0` truncated candidates, `labels_read: false`).
 
 ---
 
