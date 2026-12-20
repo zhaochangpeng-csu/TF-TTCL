@@ -30,7 +30,7 @@ EVIDENCE_INJECTIONS=('full','text_only','bounded_image')
 INJECT_GATES=('always','disagreement')
 ACCEPT_GATES=('always','monotonic')
 ADJUDICATE_MODES=('none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap')
-FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule')
+FUSION_MODES=('none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule','pool15_sc')
 WRITE_SCOPES=('all','hard_only','unanimous_only')
 VISUAL_GROUNDING_CLOSED=(
     'Before answering, carefully inspect the image and explicitly list the exact visible numbers, labels, '
@@ -120,7 +120,9 @@ class RuleMemoryRunner(DirectRunner):
                  accept_gate: str = 'always', adjudicate: str = 'none',
                  fusion: str = 'none', write_scope: str = 'all',
                  verifier_backend=None, verifier_context_fits=None,
-                 verifier_model_revision: str | None = None, **kwargs):
+                 verifier_model_revision: str | None = None,
+                 summarizer_backend=None, summarizer_context_fits=None,
+                 summarizer_model_revision: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         if rule_style not in RULE_STYLES:
             raise ValueError('Invalid rule style: '+str(rule_style))
@@ -136,7 +138,7 @@ class RuleMemoryRunner(DirectRunner):
             raise ValueError('Invalid fusion mode: '+str(fusion))
         if write_scope not in WRITE_SCOPES:
             raise ValueError('Invalid write scope: '+str(write_scope))
-        max_support = 10 if fusion != 'none' else 5
+        max_support = 15 if fusion == 'pool15_sc' else (10 if fusion != 'none' else 5)
         if not isinstance(min_positive_support, int) or not 1 <= min_positive_support <= max_support:
             raise ValueError(f'min_positive_support must be an integer in [1, {max_support}]')
         if inject_gate not in INJECT_GATES:
@@ -194,6 +196,9 @@ class RuleMemoryRunner(DirectRunner):
         if verifier_backend is not None:
             identity['verifier_model']=str(verifier_backend.model_name)
             identity['verifier_revision']=str(verifier_model_revision or '')
+        if summarizer_backend is not None:
+            identity['summarizer_model']=str(summarizer_backend.model_name)
+            identity['summarizer_revision']=str(summarizer_model_revision or '')
         if phase=='evaluation' and dict(threshold.identity)!=identity:
             raise ValueError('Frozen threshold model or protocol identity mismatch')
         self.rule_identity=identity
@@ -201,6 +206,8 @@ class RuleMemoryRunner(DirectRunner):
         self.phase=phase; self.threshold=threshold; self.context_fits=context_fits
         self.verifier_backend=verifier_backend
         self.verifier_context_fits=verifier_context_fits or context_fits
+        self.summarizer_backend=summarizer_backend
+        self.summarizer_context_fits=summarizer_context_fits or context_fits
         self.use_threshold=bool(use_threshold); self.use_verifier=bool(use_verifier)
         self.rule_style=rule_style; self.max_injected_per_kind=max_injected_per_kind
         self.verifier_style=verifier_style; self.evidence_injection=evidence_injection
@@ -241,6 +248,9 @@ class RuleMemoryRunner(DirectRunner):
         if verifier_backend is not None:
             self.config['rule_verifier_model']=str(verifier_backend.model_name)
             self.config['rule_verifier_revision']=str(verifier_model_revision or '')
+        if summarizer_backend is not None:
+            self.config['rule_summarizer_model']=str(summarizer_backend.model_name)
+            self.config['rule_summarizer_revision']=str(summarizer_model_revision or '')
         self.config_sha=_digest(self.config)
         self.store=OnlineRuleStore(self.output/'rules.sqlite',self.config_sha)
         self.rules: list[RuleEntry]=[]
@@ -626,7 +636,8 @@ class RuleMemoryRunner(DirectRunner):
                 user=('Current question, for context only: '+format_question(sample.question,sample.choices,sample.metadata)
                       +'\nRule kind: '+kind+'\nSelected candidate full reasoning: '+candidate.response.content)
             call=self._call(sys_prompt,user,(),SamplingConfig(temperature=0.7,top_p=0.9,max_tokens=summary_max_tokens,
-                            seed=self.seed+100*index+20+ordinal,output_schema=RULE_SCHEMA))
+                            seed=self.seed+100*index+20+ordinal,output_schema=RULE_SCHEMA),
+                            backend=self.summarizer_backend)
             call['purpose']='rule_summary';call['kind']=kind;summaries.append(call)
             try:
                 result=json.loads(call['response']['content']); condition=result['condition']; instruction=result['rule']
@@ -648,10 +659,11 @@ class RuleMemoryRunner(DirectRunner):
                     material+='\nStored candidate trajectory: '+trajectory
                 _,question_clause=split_question_clause(sample.question)
                 check_input='Source question: '+question_clause+'\nStored material: '+material
-                if not self.context_fits(CONTENT_SYSTEM,check_input,(),160):
+                if not self.summarizer_context_fits(CONTENT_SYSTEM,check_input,(),160):
                     raise ValueError('Rule content validation exceeds context limit')
                 check=self._call(CONTENT_SYSTEM,check_input,(),SamplingConfig(temperature=0.0,max_tokens=160,
-                                 seed=self.seed+100*index+60+ordinal,output_schema=CONTENT_SCHEMA))
+                                 seed=self.seed+100*index+60+ordinal,output_schema=CONTENT_SCHEMA),
+                                 backend=self.summarizer_backend)
                 check['purpose']='rule_content_check';check['kind']=kind;summaries.append(check)
                 verdict=json.loads(check['response']['content'])
                 if type(verdict.get('contains_question')) is not bool or not isinstance(verdict.get('reason'),str):
@@ -741,7 +753,8 @@ class RuleMemoryRunner(DirectRunner):
                 'v2_teacher',sample,sample.question,self.teacher_system+extra_sys,50,index,True,[v2_image]
             )
             v2_cands=[v2_teacher]; v2_calls=[v2_teacher_call]
-            for number in range(1,5):
+            v2_students = 9 if self.fusion == 'pool15_sc' else 4
+            for number in range(1, v2_students + 1):
                 c2,call2=self._candidate(
                     f'v2_student_{number}',sample,sample.question,self.student_system+extra_sys,50+number,index,True,[v2_image]
                 )
@@ -812,7 +825,7 @@ class RuleMemoryRunner(DirectRunner):
                 full_selection=self._select(full,sample.dataset)
         write_gated_easy=False
         write_gated_uncertain=False
-        if self.adjudicate=='contrastive_swap_nomem' or self.fusion in ('pool10_sc','pool10_visual_only'):
+        if self.adjudicate=='contrastive_swap_nomem' or self.fusion in ('pool10_sc','pool10_visual_only','pool15_sc'):
             written,summary_calls,errors,write_gated=[],[],[],False
         elif self.write_scope=='hard_only' and self._is_nomem_confident(nomem_selection,sample.dataset,nomem):
             written,summary_calls,errors,write_gated=[],[],[],False

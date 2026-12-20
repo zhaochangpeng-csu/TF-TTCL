@@ -39,7 +39,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     fusion=m.get('rule_fusion','none')
     write_scope=m.get('rule_write_scope','all')
     min_support=m.get('rule_min_positive_support',1)
-    open_dataset=m['dataset'] in ('textvqa','docvqa')
+    open_dataset=m['dataset'] in ('textvqa','docvqa','chartqa')
     for i,row in enumerate(rows):
         if row['sample_index']!=i or row['sample_id']!=m['ordered_ids'][i] or row['labels_read'] is not False: raise ValueError('Incorrect prediction order')
         if set(row['arms'])!=set(ARMS): raise ValueError('Missing experimental arm')
@@ -58,7 +58,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if nm.get('reason')!='all_same_positive_rule': raise ValueError('Closed confident gate triggered without unanimity')
             if row['arms']['tf_ttcl_mm_direct']['final_answer']!=nm['final_answer']: raise ValueError('Confident gated sample altered final answer')
             summaries['injection_gated_confident']+=1
-        elif adjudicate=='contrastive_swap_nomem' or fusion in ('pool10_sc','pool10_visual_only'):
+        elif adjudicate=='contrastive_swap_nomem' or fusion in ('pool10_sc','pool10_visual_only','pool15_sc'):
             if records: raise ValueError('Memoryless ablation must not retrieve rules')
         elif {x['rule_id'] for x in records}!=set(lookup): raise ValueError('Retrieval audit missing eligible rules')
         pool10=row['rule_memory'].get('pool10')
@@ -190,9 +190,13 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if len(selected)!=1 or selected[0]['image_hashes'][0]!=rule.image_hash or selected[0]['response']['content']!=rule.trajectory:
                     raise ValueError('Rule evidence differs from selected candidate')
                 if image_sha(rule.image_path)!=rule.image_hash: raise ValueError('Stored evidence image changed')
+        if m.get('rule_summarizer_model'):
+            for sc in row['arms']['tf_ttcl_mm_direct']['calls']:
+                if sc.get('purpose') in ('rule_summary','rule_content_check') and sc.get('model')!=m['rule_summarizer_model']:
+                    raise ValueError('Decoupled summarizer model mismatch in summary call')
         for arm in ARMS:
             part=row['arms'][arm]; final=part.get('final_answer','')
-            if m['dataset'] in ('textvqa','docvqa'):
+            if m['dataset'] in ('textvqa','docvqa','chartqa'):
                 role='teacher' if arm=='greedy' else part['positive_role']
                 selected=[c['response']['content'] for c in part['calls'] if c.get('role')==role]
                 if len(selected)!=1 or not final.strip() or selected[0]!=final: raise ValueError('Open answer was not preserved')

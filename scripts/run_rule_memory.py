@@ -20,8 +20,8 @@ def main():
     p=argparse.ArgumentParser()
     for field in ('inference','images','output','embedding','rule-model','official-code','vlm-model'):
         p.add_argument('--'+field,type=Path,required=True)
-    p.add_argument('--url',required=True);p.add_argument('--dataset',choices=['scienceqa_img','textvqa','docvqa','mathvista_mc'],required=True)
-    p.add_argument('--count',type=int,choices=[2,20,50,100,200,400],required=True)
+    p.add_argument('--url',required=True);p.add_argument('--dataset',choices=['scienceqa_img','textvqa','docvqa','mathvista_mc','geometry3k_mc','chartqa','screenspot_mc'],required=True)
+    p.add_argument('--count',type=int,choices=[2,20,50,100,200,300,400],required=True)
     p.add_argument('--store',choices=['text','evidence'],required=True);p.add_argument('--query',choices=['text','image_text'],required=True)
     p.add_argument('--phase',choices=['smoke','calibration','evaluation'],required=True)
     p.add_argument('--threshold-file',type=Path);p.add_argument('--embedding-device',choices=['cpu','cuda'],default='cuda')
@@ -36,7 +36,7 @@ def main():
     p.add_argument('--inject-gate',choices=['always','disagreement'],default='always')
     p.add_argument('--accept-gate',choices=['always','monotonic'],default='always')
     p.add_argument('--adjudicate',choices=['none','contrastive_swap','contrastive_swap_nomem','rule_gated_swap'],default='none')
-    p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule'],default='none')
+    p.add_argument('--fusion',choices=['none','pool10_visual_rule','pool10_visual_only','pool10_sc','pool10_hard_rule','pool15_sc'],default='none')
     p.add_argument('--write-scope',choices=['all','hard_only','unanimous_only'],default='all')
     p.add_argument('--vlm-name',default='Qwen/Qwen2.5-VL-7B-Instruct')
     p.add_argument('--vlm-revision',default='cc594898137f460bfe9f0759e9844b3ce807cfb5')
@@ -44,6 +44,10 @@ def main():
     p.add_argument('--verifier-model',type=Path,default=None)
     p.add_argument('--verifier-name',default=None)
     p.add_argument('--verifier-revision',default='auto')
+    p.add_argument('--summarizer-url',default=None)
+    p.add_argument('--summarizer-model',type=Path,default=None)
+    p.add_argument('--summarizer-name',default=None)
+    p.add_argument('--summarizer-revision',default='auto')
     a=p.parse_args()
     if a.count==2 and a.phase!='smoke': raise ValueError('Two-sample run is an internal preflight only')
     if (a.phase=='evaluation')!=(a.threshold_file is not None): raise ValueError('Evaluation alone requires a frozen threshold file')
@@ -78,6 +82,19 @@ def main():
             verifier_rev=sha(v_manifest if v_manifest.is_file() else (a.verifier_model/'config.json'))
         v_limit=int(os.environ.get('MM_TTCL_VERIFIER_CONTEXT_LIMIT',os.environ.get('MM_TTCL_CONTEXT_LIMIT','32768')))
         verifier_budget=QwenContextBudget(str(a.verifier_model),v_limit,margin=512)
+    summarizer_backend=None; summarizer_budget=None; summarizer_rev=None
+    if a.summarizer_url:
+        if not a.summarizer_model or not a.summarizer_name:
+            raise ValueError('--summarizer-url requires --summarizer-model and --summarizer-name')
+        summarizer_backend=OpenAIVLMClient(a.summarizer_url,a.summarizer_name)
+        if a.summarizer_name not in [x.id for x in summarizer_backend.client.models.list().data]:
+            raise ValueError('Expected frozen summarizer VLM is not served: '+a.summarizer_name)
+        summarizer_rev=a.summarizer_revision
+        if summarizer_rev=='auto':
+            s_manifest=a.summarizer_model/'model-sha256.txt'
+            summarizer_rev=sha(s_manifest if s_manifest.is_file() else (a.summarizer_model/'config.json'))
+        s_limit=int(os.environ.get('MM_TTCL_SUMMARIZER_CONTEXT_LIMIT',os.environ.get('MM_TTCL_CONTEXT_LIMIT','32768')))
+        summarizer_budget=QwenContextBudget(str(a.summarizer_model),s_limit,margin=512)
     ids=tuple(f'{s.dataset}:{s.sample_id}' for s in samples)
     threshold=load_frozen_threshold(a.threshold_file) if a.threshold_file else FrozenThreshold(-1.0,a.query,ids,'0'*64)
     threshold_sha=sha(a.threshold_file) if a.threshold_file else ''
@@ -91,5 +108,7 @@ def main():
                      min_positive_support=a.min_positive_support,inject_gate=a.inject_gate,
                      accept_gate=a.accept_gate,adjudicate=a.adjudicate,fusion=a.fusion,
                      write_scope=a.write_scope,verifier_backend=verifier_backend,
-                     verifier_context_fits=verifier_budget,verifier_model_revision=verifier_rev).run()
+                     verifier_context_fits=verifier_budget,verifier_model_revision=verifier_rev,
+                     summarizer_backend=summarizer_backend,summarizer_context_fits=summarizer_budget,
+                     summarizer_model_revision=summarizer_rev).run()
 if __name__=='__main__':main()

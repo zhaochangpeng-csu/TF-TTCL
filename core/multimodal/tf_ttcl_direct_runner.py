@@ -30,8 +30,8 @@ OPEN_VERSION = "tf_ttcl_mm_direct_textvqa_open_v3_agriculture_prompt_adapted"
 DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
 MATHVISTA_OPEN_VERSION = "tf_ttcl_mm_direct_mathvista_freeform_open_v1"
 MATHVISTA_CLOSED_VERSION = "tf_ttcl_mm_direct_mathvista_mc_v1"
-CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc"))
-OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform"))
+CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc", "geometry3k_mc", "screenspot_mc"))
+OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform", "chartqa"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
 TEACHER_SYSTEM = ("You are a careful visual question answering teacher. First write two short "
                   "sentences explaining the evidence and inference; say if the image is not "

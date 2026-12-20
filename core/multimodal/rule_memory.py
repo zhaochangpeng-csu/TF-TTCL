@@ -16,6 +16,7 @@ QUERY_MODES = ('text', 'image_text')
 VALID_SOURCE_ROLES = (
     'teacher', 'student_1', 'student_2', 'student_3', 'student_4',
     'v2_teacher', 'v2_student_1', 'v2_student_2', 'v2_student_3', 'v2_student_4',
+    'v2_student_5', 'v2_student_6', 'v2_student_7', 'v2_student_8', 'v2_student_9',
 )
 
 
