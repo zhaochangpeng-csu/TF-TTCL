@@ -1,27 +1,29 @@
 # MM-TTCL ICML 2026 Paper Package (English + Synchronized Chinese)
 
-**English Title:** *When Does Oracle-Free Self-Evolution Succeed? Diagnosing and Unlocking Multimodal Test-Time Continual Learning*  
-**中文标题：** 《无真值自进化何时奏效？多模态测试时持续学习的失效诊断与机理突破》
+**English Title:** *When Does Oracle-Free Self-Evolution Beat Stateless Inference? A Causal Decomposition and Preregistered Study in VLMs*  
+**中文标题：** 《无真值自进化何时超越无状态推理？视觉语言模型测试时持续学习的因果分解与预注册实证研究》
 
-Formatted using the official **ICML 2026** two-column LaTeX style (`icml2026.sty`, `icml2026.bst`, strict 8-page main body, mandatory Impact Statement, one-column Appendix). Both English (`main.pdf`, 13 pages total / 8-page main body) and synchronized Chinese (`main_zh.pdf`, 13 pages total) PDFs compile with zero errors and zero overfull tables.
+Formatted using the official **ICML 2026** two-column LaTeX style (`icml2026.sty`, `icml2026.bst`, strict 8-page main body, mandatory Impact Statement, one-column Appendices A–D).
+- **English PDF (`main.pdf`)**: 15 pages total (**strict 8-page main body**, Page 9 References, Pages 10–15 Appendices A–D), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
+- **Chinese PDF (`main_zh.pdf`)**: 17 pages total (synchronized bilingual edition, XeLaTeX + `ctex`/`fandol`), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
 
 ## Directory Structure
 
 ```text
 paper/
 ├── main.tex                          # English LaTeX root (pdfLaTeX)
-├── main.pdf                          # Compiled English PDF
+├── main.pdf                          # Compiled English PDF (strict 8-page main body)
 ├── main_zh.tex                       # Synchronized Chinese LaTeX root (XeLaTeX + ctex/fandol)
 ├── main_zh.pdf                       # Compiled Chinese PDF
-├── references.bib                    # 100% verified shared BibTeX citations
-├── README.md                         # Build guide & extension slots (Options A & B)
+├── references.bib                    # Verified shared BibTeX citations (2019–2026)
+├── README.md                         # Build guide
 ├── scripts/
 │   └── generate_figures.py           # Reproducible matplotlib script for all 4 figures
 ├── figures/
-│   ├── fig1_phase_transition.{pdf,png}
-│   ├── fig2_consensus_purity.{pdf,png}
-│   ├── fig3_causal_intervention.{pdf,png}
-│   └── fig4_scaled_n600_and_order.{pdf,png}
+│   ├── fig1_crossfamily_regimes.{pdf,png}
+│   ├── fig2_causal_5cell.{pdf,png}
+│   ├── fig3_confirmatory_n1200.{pdf,png}
+│   └── fig4_confounds_and_gui.{pdf,png}
 ├── sections/                         # English sections (01_intro.tex .. 07_appendix.tex)
 └── sections_zh/                      # Synchronized Chinese sections (01_intro.tex .. 07_appendix.tex)
 ```
@@ -32,7 +34,7 @@ paper/
 python3 paper/scripts/generate_figures.py
 ```
 
-## Compiling Both PDFs (TinyTeX / TeXLive / MiKTeX / Overleaf)
+## Compiling Both PDFs (TeX Live / TinyTeX / MiKTeX / Overleaf)
 
 - **English PDF (`pdfLaTeX`):**
   ```bash
@@ -50,10 +52,4 @@ python3 paper/scripts/generate_figures.py
   xelatex -interaction=nonstopmode main_zh.tex
   xelatex -interaction=nonstopmode main_zh.tex
   ```
-- **Overleaf:** Zip the `paper/` folder, upload as a new project; use `pdfLaTeX` for `main.tex`, or switch compiler to `XeLaTeX` for `main_zh.tex`.
-
-## Clean Extension Hooks for Planned Follow-Ups (Options A & B)
-
-Section 6.2 (`sections/06_discussion.tex`, `sections_zh/06_discussion.tex`) and Appendix D (`sections/07_appendix.tex`, `sections_zh/07_appendix.tex`) reserve clean slots for:
-1. **Option A (Second Positive Continual / Multi-Step Agent Domain):** Add a new Table 6 + figure panel validating `Recurrent > Shuffled` and `MM-TTCL > SC@10` on a second recurring visual or multi-step multimodal agent benchmark.
-2. **Option B (Non-Qwen VLM Backbone Family):** Add a 4th column to Table 2 and a 4th point to Figures 1–2 once a non-Qwen family (e.g., InternVL3 / Llama-3.2-Vision / Pixtral) is served on an updated runtime.
+- **Overleaf:** Zip the `paper/` folder and upload as a new project; use `pdfLaTeX` for `main.tex` or `XeLaTeX` for `main_zh.tex`.

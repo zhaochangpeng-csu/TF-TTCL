@@ -1,11 +1,8 @@
 \section{相关工作}
 \label{sec:related}
 
-\paragraph{自进化与经验学习智能体。}
-越来越多研究为冻结语言智能体配备跨任务演进的非参数记忆。\textsc{Reflexion}~\citep{shinn2023reflexion} 与 \textsc{Self-Refine}~\citep{madaan2023selfrefine} 借助环境反馈或自我反思在单任务内迭代纠错；\textsc{Voyager}~\citep{wang2024voyager} 在 Minecraft 中依赖程序化验证持续沉淀可执行技能库。跨任务层面，\textsc{ExpeL}~\citep{zhao2024expel} 从训练轨迹中提炼通用自然语言洞见；\textsc{Agent Workflow Memory}（\textsc{AWM}；\citealt{wang2025awm}）在离线与在线场景下归纳可复用网页工作流；\textsc{Dynamic Cheatsheet}~\citep{suzgun2025dynamiccheatsheet} 维护随推理流演进的文本策略备忘录；\tfttcl{}~\citep{zheng2026tfttcl} 提出免权重更新的「探索--反思--引导」对比规则循环。然而，已有工作要么在经验收集期依赖外部验证器/真值奖励，要么仅限于纯文本与前沿闭源模型，鲜有对开源多模态模型能力阈值边界的系统刻画。与此同时，\citet{huang2024selfcorrect} 警示无外部信号的内在自纠错易致性能退化。本文面向\emph{无真值多模态}自进化填补了这一空白：阐明直接移植坍塌机理、刻画能力--可靠性--流长自进化规律，并通过因果干预揭示三阶段乘积瓶颈。
+\paragraph{基于外部记忆的自进化智能体。}
+测试时记忆方法通过将历史轨迹提炼为文本经验或工作流，在不更新参数的前提下持续改进智能体表现。\textsc{Reflexion}~\citep{shinn2023reflexion}、\textsc{Voyager}~\citep{wang2024voyager}、\textsc{ExpeL}~\citep{zhao2024expel} 与 \textsc{Agent Workflow Memory}（\textsc{AWM}，\citealp{wang2025awm}）均从历史回合中抽提经验，但通常依赖外部环境奖励或离线训练集。近期全测试时框架去除了离线监督：\textsc{Dynamic Cheatsheet}~\citep{suzgun2026dynamiccheatsheet} 动态维护测试时速查手册，\textsc{Evo-Memory}（\textsc{ReMem}，\citealp{wei2025evomemory}）将情景检索与思考--行动--精炼循环结合，\tfttcl{}~\citep{zheng2026tfttcl} 则在纯文本基准上采用多智能体投票与对比规则抽提。本文将上述范式在严格无真值条件下迁移至 VLM，并在预注册框架下与算力对齐的无状态基线正面交锋。
 
-\paragraph{测试时计算扩展与自洽采样。}
-测试时计算扩展通过将更多采样或验证算力分配给难题来提升推理上限~\citep{wang2023selfconsistency,snell2025scaling}。尽管自洽多数投票（\textsc{SC@$K$}）对较弱或高熵模型通常有效，但其与高锐度新一代 VLM 以及持续记忆间的交互尚缺乏系统研究。本文在三个尺度上设立严格同算力的无记忆自适应 \textsc{SC@10} 对照，揭示了 \textsc{Qwen3-VL-8B} 上的\emph{盲目扩展符号翻转}，并证明在线验证记忆恰能在此处突破无记忆天花板。
-
-\paragraph{测试时适应与多模态基准。}
-参数化测试时训练~\citep{sun2020ttt} 与熵最小化~\citep{wang2021tent} 需在无标签流上更新模型权重，在 \textsc{vLLM}~\citep{kwon2023vllm} 等大参数推理引擎中代价高昂且存在遗忘风险。本文聚焦完全免训练的非参数持续适应，并在覆盖细粒度 OCR（\textsc{TextVQA}；\citealt{singh2019textvqa}）、多模态科学推理（\textsc{ScienceQA}；\citealt{lu2022scienceqa}）与视觉数学（\textsc{MathVista}；\citealt{lu2024mathvista}）的严格零泄漏留出集与领域循环/打乱持续流上完成端到端评测。
+\paragraph{内在自我纠错极限与测试时算力扩展。}
+\citet{huang2024selfcorrect} 指出在缺乏外部反馈时，LLM 的迭代自我改进~\citep{madaan2023selfrefine} 常因无法可靠验证自身推理而发生退化。我们将这一诊断拓展至多模态持续记忆场景：验证失误不仅影响单题，更会驻留于 $\mathcal{R}_t$ 并经由跨家族奉承坍塌向后续题目级联放大。与参数化测试时自适应（\textsc{TTT}，\citealp{sun2020ttt}；\textsc{Tent}，\citealp{wang2021tent}）不同，记忆智能体单题已消耗 $6\text{--}10$ 次前向调用；因此无状态自一致性（\textsc{SC@K}，\citealp{wang2023selfconsistency}；\citealp{snell2025scaling}）与无约束单次 \textsc{Vanilla VLM} 才是恰当的算力对齐反事实基线。

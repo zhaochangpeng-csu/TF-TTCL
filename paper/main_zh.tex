@@ -33,17 +33,22 @@
 \renewcommand{\algorithmiccomment}[1]{\hfill$\triangleright$ #1}
 
 \newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
+\newcommand{\autottcl}{\texorpdfstring{\textsc{Auto-MM-TTCL}}{Auto-MM-TTCL}}
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
 
-\icmltitlerunning{无真值自进化何时奏效？多模态测试时持续学习的失效诊断与机理突破}
+\icmltitlerunning{\footnotesize 无真值自进化何时超越无状态推理？}
 
 \begin{document}
 
 \twocolumn[
-  \icmltitle{无真值自进化何时奏效？\\
-    多模态测试时持续学习的失效诊断与机理突破}
+  \icmltitle{无真值自进化何时超越无状态推理？\\
+    视觉语言模型测试时持续学习的因果分解与预注册实证研究}
 
   \begin{icmlauthorlist}
     \icmlauthor{匿名作者（ICML 2026 中文同步版）}{anon}
@@ -52,7 +57,7 @@
   \icmlaffiliation{anon}{匿名研究机构（对应英文投稿稿件：main.tex）}
   \icmlcorrespondingauthor{匿名作者}{anonymous@example.com}
 
-  \icmlkeywords{自进化智能体, 测试时持续学习, 多模态推理, 视觉语言模型, ICML}
+  \icmlkeywords{自进化智能体, 测试时持续学习, 视觉语言模型, 预注册评测, ICML}
 
   \vskip 0.3in
 ]
@@ -60,7 +65,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-自进化智能体旨在免梯度更新、无外部标签地将历史轨迹提炼为测试时可复用记忆。然而直接移植纯文本框架（\tfttcl{}）至 VLM 会触发\emph{自进化坍塌}：留出三基准（$N{=}300$）上 \textsc{Qwen2.5-VL-7B} 较 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$）且调用达 $3.3\times$。本文提出 \mmttcl{}，融合解耦多模态验证与纯文本规则注入（\textsc{EviVerify-TextInject}）、共识门控高可靠写入、模态自适应多视图融合与无标签校准。跨 \textsc{Qwen2.5-VL-3B/7B} 与 \textsc{Qwen3-VL-8B} 的 $N{=}2{,}100$ 零泄漏评测刻画了\textbf{能力--可靠性--流长运行规律}：盲目 \textsc{SC@10} 翻负（$+3.90 \to -2.13\pp$），$5/5$ 全一致伪标签领先分歧多数票 $+30.3\pp$（$84.9\%$ vs.\ $54.6\%$）并阻断 3B 奉承中毒；仅将 3B 验证器换为 8B（$N{=}400$）治愈奉承（Token 降 $24.6\%$、中毒归零）却仍低于 \textsc{SC@10}，证实\textbf{三阶段乘积瓶颈}（$\text{抽象}\times\text{验证}\times\text{执行}$）。在 7B+8B 长程流（$N{=}600$）上，\mmttcl{} 显著胜过贪心（$+4.67\pp, p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp, p{=}0.0166$），超越 \textsc{SC@10} $+2.00\pp$（最难物理技能 $+9.33\pp, p{=}0.0066$），确立\textbf{4/4 顺序因果}（$+2.50\pp, p{=}0.0275$）并在异构流上 $0/0$ 无损回退。
+自进化智能体旨在免梯度、无标签地将历史轨迹提炼为外部记忆以提升冻结视觉语言模型（VLM）。然而，在跨越三大模型家族（\textsc{Qwen2.5-VL}、\textsc{Qwen3-VL}、Google \textsc{Gemma-3}）六款开源 VLM、六大基准的 $5{,}000+$ 条审计评测中，我们发现无真值自进化在算力对齐条件下极少超越无状态推理，且常发生退化。通过 5-Cell 反事实替换（$N{=}100$）与跨家族诊断，我们揭示了三阶段乘积瓶颈（$\text{抽象}\times\text{验证}\times\text{执行}$）、跨家族验证器奉承（3B--4B 放行率 $96.1\%\text{--}96.8\%$）及任务能力与规模的分离。我们提出融合解耦验证、纯文本注入与无标签控制器的 \autottcl{}，在 Git 预注册确证研究（主集 $N{=}1{,}200$、安全组 $N{=}800$、GUI $N{=}200$）中发现：三种 2024--2026 记忆基线均落后 \textsc{Adaptive SC@10}（$-1.42\text{--}2.83\pp$）；\autottcl{} 消除记忆中毒（胜 \textsc{MM-DynamicCheatsheet} $+2.75\pp, p_{\text{Holm}}{=}0.0179$），但与 \textsc{SC@10} 持平（$-0.08\pp, p_{\text{Holm}}{=}1.0$）。机制消融进一步暴露受限思维链、随机规则安慰剂与格式脚手架三类混杂，据此提出五项自进化智能体硬性评测标准。
 \end{abstract}
 
 \input{sections_zh/01_intro}
@@ -71,7 +76,7 @@
 \input{sections_zh/06_discussion}
 
 \section*{社会影响声明（Impact Statement）}
-本文推进了面向多模态基础模型智能体的无真值测试时持续学习研究。通过揭示验证器奉承坍塌与循环流记忆中毒等隐蔽失效机理，并提出完全无标签的独立校准诊断协议以防止在低容量或异构场景下的静默退化，本工作有助于推动更安全、透明且算力高效的自进化人工智能体落地。此外，\mmttcl{} 仅存储经确定性清洗的程序性视觉核对规则，不存储源问题、用户标识且不修改模型权重，相比参数化测试时微调显著降低了隐私记忆风险。
+本文系统检验了视觉语言模型中无真值自进化记忆的可靠性、安全性与真实边际增益。通过证明无防护在线记忆经常逊于算力对齐的无状态投票，并揭示格式脚手架与受限基线等隐蔽评测混杂，本研究有助于防止多模态智能体在实际部署中的静默退化与推理算力浪费。所提出的无标签校准控制器与预注册评测规范可推动更安全、透明且可复现的自进化智能体研究。
 
 \bibliography{references}
 \bibliographystyle{icml2026}

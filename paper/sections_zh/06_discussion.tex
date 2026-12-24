@@ -1,22 +1,28 @@
-\section{无标签部署指南、局限性与结论}
+\section{评测标准、局限性与结论}
 \label{sec:discussion}
 
-\subsection{无标签 \texttt{cal50} 实践部署指南}
-能力--可靠性--流长运行规律的一大实践价值是：智能体\emph{无需真值标签}，凭 50 题独立校准（\texttt{cal50}）即可自诊区间并切换安全策略：
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{流拓扑门控}：低复现 i.i.d.\ 流关闭文本记忆，改用\textbf{模态自适应多视图融合}（OCR 启用 $1.5\times$ \textsc{VisOnly}；3B--7B 推理用自适应 \textsc{SC@10}；高锐度新一代底座避免盲目采样）；高复现持续流开启在线规则记忆。
-  \item \textbf{区间 I（奉承坍塌：$\theta_{\text{cal}} < 0.30$ 或通过率 $>90\%$，如 3B）}：严禁 \texttt{hard\_only} 写入（防 $-3.0\pp$ 中毒）；仅用 \texttt{unanimous\_only}（$0.0\pp$ 兜底，结构化技能 $+24.0\pp$），或同步升级三阶段底座能力而非单换验证器。
-  \item \textbf{区间 II（能力临界：$\theta_{\text{cal}} \approx 0.50\text{--}0.65$ 且 \texttt{hard} $F_1 < 0.50$，如 7B）}：短流长（$\le 25$/技能）默认 \texttt{unanimous\_only}（$83.6\%$ 写入准确率，$2/0$ 零退化 $+2.0\pp$）；长流长（$\ge 50$/技能）解锁 \texttt{hard\_only}（写入准确率升至 $66.3\%$，达 $79.5\%$）。
-  \item \textbf{区间 III（正反馈闭环：\texttt{hard} $F_1 \ge 0.70$，如 8B）}：全面解锁 \texttt{hard\_only} 对比核对清单，触发写入准确率自增强（$+7.2\text{--}9.1\pp$）与最高持续增益（合并 $80.33\%$，后半段 $86.54\%$）。
-\end{itemize}
+\subsection{自进化智能体的五项硬性评测标准}
+\label{sec:standards}
 
-\subsection{局限性与后续扩展规划}
+综合因果拆解、预注册确证与混杂审计，当前文献因缺失基础反事实对照而系统高估了无真值自进化收益。我们提出五项面向未来研究的硬性要求：
+\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
+  \item \textbf{汇报完整无状态算力阶梯：}必须同时对比无约束单次 \textsc{Vanilla VLM}、同提示 \textsc{Greedy} 与调用对齐的 \textsc{Adaptive SC@K}；在受限贪心基线上宣称超越而单次无约束推理已追平记忆（$82\%$ vs.\ $83\%$）缺乏说服力。
+  \item \textbf{纳入机制安慰剂对照（\textsc{Prompt Only}、\textsc{Static}、\textsc{Random Rules}）：}在线记忆必须战胜静态清单与严格因果随机历史规则（$j{<}t$），方能证实检索与验证超越了提示脚手架。
+  \item \textbf{将格式合规与推理能力解耦审计：}必须并列汇报空输出/解析失败率，避免将格式修正（如 3B \textsc{ChartQA} 空框 $200 \to 32$）误判为持续知识迁移。
+  \item \textbf{坚持顺序因果检验与预注册：}将探索性开发与 Git 锁定的未见领域确证评测严格分离，并执行循环--乱序配对检验与多重比较校正。
+  \item \textbf{强制配置无标签安全熔断：}鉴于小模型或低任务能力 VLM 普遍存在 $>85\%$ 奉承坍塌并在全部记忆方法下退化（\textsc{Gemma-3-12B} \textsc{ScreenSpot}：$-2$ 至 $-12\pp$），实用系统必须具备可无损回退至无状态推理的无标签熔断机制。
+\end{enumerate}
+
+\subsection{局限性透明披露}
 \label{sec:limitations}
-我们诚实披露四项边界：
-（1）\emph{单一模型家族}：三底座跨尺度与跨代但均属 Qwen 家族（\textsc{InternVL3-8B-hf} 受限于 \texttt{vllm\_hcu 0.11.0}，附录~\ref{app:transparency}），补齐非 Qwen 家族为首要扩展（扩展 B）；
-（2）\emph{单一正向持续领域}：已验证 \textsc{MathVista-MC} 异构无损回退，显著正向持续增益目前确立于 \textsc{ScienceQA}（$N{=}600$），推广至第二个高复现多模态或多步 Agent 领域（扩展 A）将进一步增强外部效度；
-（3）\emph{指标与来源说明}：\textsc{TextVQA} 用本地 MMF 软分，\textsc{MathVista-MC} 抽自 \texttt{testmini}（互斥零泄漏，不宣称官方盲榜，附录~\ref{app:transparency}）；
-（4）\emph{验证开销}：ACG 较直接移植省 $39\%\text{--}61\%$ 调用，分歧题验证仍比无记忆 \textsc{SC@10} 多约 $25\%\text{--}35\%$ 调用，后续可通过批量验证进一步压缩。
+
+我们诚实说明四项研究边界（详述见附录~\ref{app:transparency}）：
+（1）\emph{模型规模：}集群评测上限为 12B 开源 VLM；$>70\text{B}$ 前沿推理 VLM 有望在式~\eqref{eq:bottleneck} 三个阶段同步跨过更高阈值，从而解锁超越 \textsc{SC@10} 的确证净增益。
+（2）\emph{流长与弱反馈：}确证流为 $200$ 题（每技能 $50$ 题）；更长流（$10^3\text{--}10^4$）或带弱外部信号的交互环境（如编译器报错、GUI DOM 状态变化）可能带来更强复利迁移。
+（3）\emph{\texttt{DirectRunner} 检索上限差异：}核查探索期 \tfttcl{} \texttt{DirectRunner} 与上游文本源码（\texttt{core/source/}）确认角色、PPL、模板与因果检索忠实一致，仅 \texttt{rule\_top\_k\_each=30} 高于源码默认 \texttt{10}。关键的是，三种预注册主流基线（\textsc{MM-DynamicCheatsheet}、\textsc{MM-ExpeL}、\textsc{MM-ReMem}）均严格限定 $\text{top-}k{=}3$ 仍落后 \textsc{SC@10} $1.42\text{--}2.83\pp$，证实该退化属结构性问题。
+（4）\emph{推理栈边界：}\textsc{InternVL3-2B/8B-hf} 在海光 \texttt{vllm} 预检中输出异常，预注册前已替换为 Google \textsc{Gemma-3-4B/12B-IT}；3B \textsc{ScienceQA-NewSkills} 存在轻微 FP16 批处理方差。
 
 \subsection{结论}
-本文诊断了无真值多模态自进化坍塌机理（$-5.13\pp$），构建加密审计的 \mmttcl{} 框架，并在 $N{=}2{,}100$ 零泄漏评测上刻画了\textbf{能力--可靠性--流长运行规律}与\textbf{三阶段乘积瓶颈}，在长程持续流上实现显著涨点（vs.\ Greedy $+4.67\pp, p{=}0.00050$；4/4 顺序因果 $+2.50\pp, p{=}0.0275$；最难物理技能 $+9.33\pp, p{=}0.0066$）并提供可落地的无标签部署协议。
+\label{sec:conclusion}
+
+无真值自进化何时能在 VLM 上超越无状态推理？基于六款模型、三大架构家族与六大基准的 $5{,}000+$ 条审计评测，我们的结论清醒而具建设性：\textbf{在 3B--12B 规模下目前尚无法稳定实现。}正向自进化受制于 $\text{抽象}\times\text{验证}\times\text{执行}$ 的三阶段乘积瓶颈；无防护的 2024--2026 记忆基线反较算力对齐的 \textsc{Adaptive SC@10} 损失 $1.42\text{--}2.83\pp$；而受限或小模型上的表面涨点常源自受限思维链、随机规则安慰剂或输出格式脚手架。尽管 \autottcl{} 证实无标签校准与解耦纯文本验证可有效消除记忆中毒（$+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$），如何在严格预注册与去混杂条件下取得超越无状态测试时计算的真实增益，仍是亟待突破的开放难题。

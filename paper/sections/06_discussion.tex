@@ -1,22 +1,28 @@
-\section{Deployment Recipe, Limitations, and Conclusion}
+\section{Evaluation Standards, Limitations, and Conclusion}
 \label{sec:discussion}
 
-\subsection{Zero-Label \texttt{cal50} Deployment Recipe}
-A key practical payoff of these Capability--Reliability--Horizon operating regimes is that an agent can self-diagnose its regime \emph{without labels} via a disjoint 50-item calibration pass (\texttt{cal50}):
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{Stream Topology Gate:} On low-recurrence i.i.d.\ streams, disable textual memory and apply \textbf{Modality-Adaptive Multi-View Fusion} ($1.5\times$ \textsc{VisOnly} for OCR; Adaptive \textsc{SC@10} for 3B--7B reasoning; greedy/light verification for sharp backbones where blind \textsc{SC@10} degrades). Activate continual memory on recurring-skill streams.
-  \item \textbf{Regime I (Sycophancy: $\theta_{\text{cal}} < 0.30$ or acceptance $> 90\%$; e.g., 3B):} Forbid \texttt{hard\_only} writes (which cause $-3.0\pp$ poisoning); use \texttt{unanimous\_only} ($0.0\pp$ floor, $+24.0\pp$ on structured skills), or upgrade all three multiplicative stages rather than swapping the verifier alone.
-  \item \textbf{Regime II (Threshold: $\theta_{\text{cal}} \approx 0.50\text{--}0.65$, \texttt{hard} $F_1 < 0.50$; e.g., 7B):} Use \texttt{unanimous\_only} on short horizons ($\le 25$/skill; $83.6\%$ write accuracy, $2/0$ zero-regression $+2.0\pp$); unlock \texttt{hard\_only} on extended horizons ($\ge 50$/skill; write accuracy climbs $60.0\% \to 66.3\%$, reaching $79.5\%$).
-  \item \textbf{Regime III (Virtuous Cycle: \texttt{hard} $F_1 \ge 0.70$; e.g., 8B):} Unlock \texttt{hard\_only} contrastive checklists to trigger self-reinforcing write-accuracy lift ($+7.2\text{--}9.1\pp$) and peak continual accuracy ($80.33\%$ pooled; late half up to $86.54\%$).
-\end{itemize}
+\subsection{Five Standards for Evaluating Self-Evolving Agents}
+\label{sec:standards}
 
-\subsection{Limitations and Planned Extensions}
+Our results show that current evaluations overestimate oracle-free gains by omitting simple counterfactuals. We propose five requirements for future work:
+\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
+  \item \textbf{Report a full stateless compute ladder:} Always compare against unconstrained 1-call \textsc{Vanilla VLM}, prompt-matched \textsc{Greedy}, and call-matched \textsc{Adaptive SC@K}; brevity-constrained greedy baselines inflate apparent memory gains ($82\%$ vs.\ $83\%$).
+  \item \textbf{Include mechanism placebos (\textsc{Prompt Only}, \textsc{Static}, \textsc{Random Rules}):} Online memory must beat static checklists and causal random historical rules ($j{<}t$) to prove gains beyond prompt scaffolding.
+  \item \textbf{Separate format compliance from reasoning:} Report empty/unparsed output rates alongside accuracy so formatting gains (3B \textsc{ChartQA} empty boxes $200 \to 32$) are not mistaken for continual transfer.
+  \item \textbf{Enforce order-causality and preregistration:} Separate exploratory development from Git-locked confirmatory evaluation on unseen domains with recurrent-vs.-shuffled tests and multiple-testing correction.
+  \item \textbf{Require zero-label safety gating:} Because small or task-incompetent VLMs exhibit $>85\%$ sycophancy and degrade under all tested memory methods (\textsc{Gemma-3-12B} \textsc{ScreenSpot}: $-2$ to $-12\pp$), deployable agents need an unlabeled circuit breaker that abstains to stateless inference.
+\end{enumerate}
+
+\subsection{Transparent Limitations}
 \label{sec:limitations}
-We note four transparent boundaries:
-(1)~\emph{Single Backbone Family}: our three models span two scales ($3\text{B}\to 7\text{B}$) and two generations (\textsc{Qwen2.5-VL} $\to$ \textsc{Qwen3-VL}) but remain within the Qwen family after \textsc{InternVL3-8B-hf} hit a \texttt{vllm\_hcu 0.11.0} serving error (Appendix~\ref{app:transparency}); validating a second VLM family is our top extension priority.
-(2)~\emph{Single Positive Continual Domain}: while we verified lossless fallback on heterogeneous \textsc{MathVista-MC}, positive continual gains are established on \textsc{ScienceQA} Hard-Skill streams ($N{=}600$); extending $2{\times}2$ order-causality tests to a second recurring visual or multi-step multimodal agent domain will strengthen external validity.
-(3)~\emph{Metric/Split Disclosures}: \textsc{TextVQA} uses local MMF soft-accuracy and \textsc{MathVista-MC} splits draw from \texttt{testmini} (disjoint IDs/hashes, \texttt{labels\_read: false}, not blind leaderboard claims; Appendix~\ref{app:transparency}).
-(4)~\emph{Verification Overhead}: ACG cuts calls by $39\%\text{--}61\%$ vs.\ direct transfer, yet disagreement-item verification still adds $\sim 25\%\text{--}35\%$ calls over stateless \textsc{SC@10}, motivating future batched verification.
+
+We note four boundaries (full disclosures in Appendix~\ref{app:transparency}):
+(1)~\emph{Scale:} Our cluster evaluates open VLMs up to 12B; frontier $>70\text{B}$ models may clear higher thresholds across Eq.~\eqref{eq:bottleneck} and unlock genuine positive confirmatory margins over \textsc{SC@10}.
+(2)~\emph{Horizon \& feedback:} Confirmatory streams span $200$ queries ($50$/skill); much longer horizons ($10^3\text{--}10^4$) or environments with weak external signals (e.g., code compilers, GUI DOM feedback) may yield stronger transfer than purely oracle-free VQA.
+(3)~\emph{\texttt{DirectRunner} retrieval cap:} Auditing exploratory \tfttcl{} \texttt{DirectRunner} against upstream \texttt{core/source/} confirmed faithful role, PPL, prompt, and causal-RAG logic, except \texttt{rule\_top\_k\_each=30} vs.\ source default \texttt{10}. Crucially, all three confirmatory baselines (\textsc{MM-DynamicCheatsheet}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}) cap retrieval at $\text{top-}k{=}3$ and still trail \textsc{SC@10} by $1.42\text{--}2.83\pp$, proving the degradation is structural.
+(4)~\emph{Serving stack:} \textsc{InternVL3-2B/8B-hf} failed Hygon \texttt{vllm} preflight and were cleanly replaced by Google \textsc{Gemma-3-4B/12B-IT} before preregistration; minor FP16 batch variance appeared on 3B \textsc{ScienceQA-NewSkills}.
 
 \subsection{Conclusion}
-We diagnosed why oracle-free multimodal self-evolution collapses ($-5.13\pp$), introduced the cryptographically audited \mmttcl{} framework, and mapped \textbf{Capability--Reliability--Horizon Operating Regimes} and their \textbf{Three-Stage Multiplicative Bottleneck} across $N{=}2{,}100$ zero-leakage evaluations. Our results deliver statistically significant continual gains ($+4.67\pp$ vs.\ Greedy, $p{=}0.00050$; $+2.50\pp$ 4/4 order causality, $p{=}0.0275$; $+9.33\pp$ on hard visual physics, $p{=}0.0066$) alongside a zero-label calibration recipe for safe real-world deployment.
+\label{sec:conclusion}
+
+When does oracle-free self-evolution beat stateless inference in VLMs? Across $5{,}000+$ audited evaluations spanning six models, three families, and six benchmarks, the answer is clear and actionable: \textbf{not yet reliably at 3B--12B scale.} Self-evolution is governed by a multiplicative $\text{Abstraction}\times\text{Verification}\times\text{Execution}$ bottleneck; unguarded 2024--2026 memory baselines lose $1.42\text{--}2.83\pp$ to compute-matched \textsc{Adaptive SC@10}; and apparent gains often trace to constrained-CoT baselines, random-rule placebos, or format scaffolding. While \autottcl{} eliminates memory poisoning ($+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$), achieving confound-free gains beyond stateless test-time compute remains an open challenge requiring rigorous, preregistered evaluation.

@@ -1,64 +1,76 @@
-\section{Method: Multimodal Test-Time Continual Learning (\mmttcl{})}
+\section{Exploratory Failure Modes and 5-Cell Causal Decomposition}
 \label{sec:method}
 
-We formulate oracle-free multimodal test-time continual learning over a query stream $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$, where $I_t$ is an image, $q_t$ is a question, and \textbf{no ground-truth label $y_t^*$ or external reward is ever observed}. A frozen VLM $\mathcal{M}_\theta$ maintains a strictly causal rule memory $\mathcal{R}_t$ populated solely from past queries $\{1,\dots,t{-}1\}$.
+We study oracle-free multimodal test-time continual learning over a stream $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$ where a frozen VLM $\mathcal{M}_\theta$ receives an image $I_t$ and question $q_t$, maintains a strictly causal memory $\mathcal{R}_t$ built only from queries $j < t$, and \textbf{never observes ground-truth labels $y_t^*$ or external rewards}. Before running any confirmatory test, we diagnose why naive self-evolution fails on VLMs and isolate its causal bottlenecks on exploratory streams.
 
-\subsection{Why Naive Text-Only Self-Evolution Collapses on VLMs}
-Direct transfer of \tfttcl{}~\citep{zheng2026tfttcl} fails along four coupled axes (verified in Section~\ref{sec:results}):
-(1)~\emph{Visual-Anchor Distortion}: text rewriting paraphrases visual references, breaking OCR/diagram grounding;
-(2)~\emph{Cross-Image Interference}: injecting retrieved historical images $I_j$ alongside $I_t$ into a 7B context causes cross-image object leakage and token explosion ($4.44\text{M}\text{--}5.74\text{M}$ input tokens per 300 queries);
-(3)~\emph{Unconditional Disruption}: injecting noisy memory into $5/5$ unanimous queries overturns correct answers;
-(4)~\emph{Pseudo-Label Contamination}: writing indiscriminately from disagreement queries floods $\mathcal{R}_t$ with $\sim 50\%$ accurate pseudo-labels, seeding error cascades.
+\subsection{Direct-Transfer Collapse and Cross-Family Regimes}
+\label{sec:diag_regimes}
 
-\subsection{Core Architecture of \mmttcl{}}
-\mmttcl{} coordinates five modular agentic mechanisms (Algorithm~\ref{alg:mmttcl}):
+\paragraph{Naive transfer collapses on VLMs.}
+Porting text-only \tfttcl{}~\citep{zheng2026tfttcl} directly to \textsc{Qwen2.5-VL-7B} on an i.i.d.\ 3-benchmark suite (\texttt{heldout300}: \textsc{TextVQA}, \textsc{ScienceQA}, \textsc{MathVista-MC}, $N{=}300$; full ablation in Appendix Table~\ref{tab:iid_progression}) causes accuracy to fall from $84.03\%$ (stateless \textsc{SC@5}, $1{,}500$ calls) to $78.90\%$ ($-5.13\pp$, $p{=}0.017$) while tripling compute to $4{,}959$ calls ($4.44\text{M}$ input tokens). Four failure modes interact: (i)~text rewriting distorts visual anchors, (ii)~injecting historical images $I_j$ causes cross-image object leakage, (iii)~unconditional injection disrupts already-unanimous answers, and (iv)~writing from disagreement queries injects $\sim 50\%$ wrong pseudo-labels. Across three backbones on \texttt{heldout300} ($N{=}900$, Appendix Table~\ref{tab:wave1_full}), even stateless \textsc{SC@10} $-$ \textsc{Greedy} flips sign monotonically with model sharpness ($+3.90\pp$ on 3B $\to$ $+2.84\pp$ on 7B $\to$ $-2.13\pp$ on \textsc{Qwen3-VL-8B}).
 
-\paragraph{1. Initial Consensus Probe and Asymmetric Confidence Gating (ACG).}
-A 5-candidate ensemble (\texttt{teacher} + 4 \texttt{students}, $T{=}0.7$, deterministic per-sample seeds) generates initial answers $\{a_t^{(1:5)}\}$ and token-level perplexity (PPL), yielding plurality answer $\hat{a}_t^{(5)}$ with support $c_t \in \{1,\dots,5\}$. Under \textbf{Disagreement Read Gating}, unanimous queries ($c_t{=}5$) bypass retrieval, verification, and second-stage solving (saving $39\%\text{--}61\%$ calls); only disagreement queries ($c_t{<}5$) invoke memory. Lightweight \texttt{ACG-Lite} adds a monotonic gate accepting updates only when consensus improves (or ties with lower PPL).
+\paragraph{Cross-family sycophancy and competence dissociation.}
+To test recurring visual reasoning without label leakage, we evaluate six open VLMs from three families on a disjoint 4-skill \textsc{ScienceQA} hard-skill stream (\texttt{cal50} $\to$ \texttt{eval100}; Fig.~\ref{fig:crossfamily_regimes}, Appendix Table~\ref{tab:waveA_6model}). Three mechanistic patterns emerge purely from unlabeled \texttt{cal50} diagnostics:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Family-agnostic verifier sycophancy (Regime~I):} Both \textsc{Qwen2.5-VL-3B} ($96.8\%$ acceptance, $\theta_{\text{cal}}{=}0.159$) and the completely independent Google \textsc{Gemma-3-4B-IT} ($96.1\%$, $\theta_{\text{cal}}{=}0.160$) rubber-stamp almost every candidate rule on \texttt{cal50}, confirming that small-VLM self-verifier sycophancy is not a Qwen artifact.
+  \item \textbf{Stage-1 structured abstraction collapse:} \textsc{Qwen3-VL-4B} attains a strong $72.0\%$ \textsc{SC@10} baseline (matching 7B \textsc{Qwen2.5-VL}), yet fails $100\%$ of 160-token JSON rule-synthesis calls ($42/42$ in \texttt{cal\_unan}, $16/16$ in \texttt{cal\_hard}), producing zero usable rules.
+  \item \textbf{Task competence overrides parameter count:} \textsc{Gemma-3-12B-IT} recovers discriminative verification on \texttt{cal\_unan} ($30.1\%$ acceptance, $\theta_{\text{cal}}{=}0.520$), yet its task-specific competence on hard \textsc{ScienceQA} diagrams is only $61.0\%$ \textsc{SC@10} (vs.\ $72.0\%$ for 7B and $77.0\%$ for 8B). Consequently, contrastive \texttt{hard\_rec} degrades to $58.0\%$ ($-3.0\pp$), whereas \textsc{Qwen3-VL-8B} climbs $+6.0\pp$ to $83.0\%$.
+\end{enumerate}
 
-\paragraph{2. Decoupled Multimodal Verification and Text-Only Injection (\textsc{EviVerify-TextInject}).}
-Each entry $r_j \in \mathcal{R}_t$ stores a structured rule $u_j$ (\texttt{Condition + Rule}), its \textsc{Qwen3-VL-Embedding-2B} vector $\mathbf{e}_j$, polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, and historical visual evidence $(I_j, \tau_j)$ (image path, SHA-256, winning trace), while deterministically scrubbing source questions $q_j$, question marks, and explicit OCR literals. For $c_t{<}5$, \mmttcl{} retrieves top-$K$ past rules ($j{<}t$) exceeding frozen threshold $\theta_{\text{cal}}$ and decouples verification from solving:
-(i)~\emph{Method-Transfer Verification (\texttt{method\_transfer\_v2})}: verifier $\mathcal{V}$ ($\mathcal{M}_\theta$ by default, or decoupled $\mathcal{M}_\phi$) inspects $(I_t, q_t, I_j, \tau_j, u_j)$ to verify whether the \emph{reasoning procedure} transfers and is grounded---explicitly forbidding entity/OCR matching across images;
-(ii)~\emph{Text-Only Injection}: only verified rule texts $\{u_j\}$ (at most 1 positive, 1 negative) enter the solver alongside $I_t$, \emph{excluding} $I_j$ and $\tau_j$ to eliminate cross-image interference.
+\paragraph{Universal consensus--reliability gap.}
+Without ground truth, initial $5/5$ unanimous pseudo-labels achieve $82.4\%\text{--}85.9\%$ true accuracy across \textsc{Qwen2.5-3B/7B} and \textsc{Qwen3-8B}, outperforming disagreement majorities ($57.6\% / 51.2\% / 45.4\%$) by a monotonically widening $+24.8 \to +32.4 \to +40.5\pp$ gap (Fig.~\ref{fig:causal_5cell}b). Thus writing only from unanimous items (\texttt{unanimous\_only}) protects 3B from the $-3.0\pp$ poisoning suffered under \texttt{hard\_only}.
 
-\paragraph{3. Modality-Adaptive Multi-View Pool-10 Fusion.}
-For $c_t{<}5$, \mmttcl{} draws a second 5-candidate view $\{a_t^{(6:10)}\}$ and fuses all 10 candidates via consensus voting (\texttt{pool10}): OCR-dense tasks (\textsc{TextVQA}) re-inspect a lossless $1.5\times$ sharpened rendering $\tilde{I}_t$ (\textsc{VisOnly}); closed-form reasoning tasks (\textsc{ScienceQA}, \textsc{MathVista-MC}) retain native $I_t$ and native system prompts under \texttt{pool10\_hard\_rule}, reducing seed-for-seed identically to compute-matched stateless \textbf{Adaptive \textsc{SC@10}} whenever $\mathcal{U}_t{=}\emptyset$ (guaranteeing lossless fallback).
+\subsection{Complete 5-Cell Quantitative Causal Decomposition}
+\label{sec:causal_5cell}
 
-\paragraph{4. Visual Checklists and Consensus-Gated Writes.}
-Using \texttt{visual\_checklist\_v3}, positive rules specify concrete visual features to count, measure, or compare; negative rules contrast majority vs.\ minority traces starting with ``\texttt{Avoid ...}''. We compare three label-free write scopes: \texttt{all} (all supported items), \texttt{hard\_only} (\texttt{v8.1}: contrastive pairs from resolved disagreement items with $c_t^{(10)} \ge 6$), and \texttt{unanimous\_only} (\texttt{v8.2}: positive checklists solely from $5/5$ unanimous items).
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.84\textwidth]{figures/fig2_causal_5cell.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{5-Cell Quantitative Causal Decomposition and Consensus--Reliability Gap (\textsc{ScienceQA} \texttt{eval100}).}
+  \textbf{(a)} Decoupling Abstraction, Verification, and Execution between 3B and 8B: all three 3B-executor cells fail to beat 3B \textsc{SC@10} (even \texttt{8B/8B/3B} drops $-6.0\pp$); swapping only the summarizer on 8B (\texttt{3B/8B/8B} vs.\ \texttt{8B/8B/8B}) halves net gain ($+6.0 \to +3.0\pp$) and quadruples rejections ($17.4\% \to 68.3\%$).
+  \textbf{(b)} Unlabeled $5/5$ unanimous pseudo-labels outperform disagreement majorities by $+24.8\pp$ to $+40.5\pp$.}
+  \label{fig:causal_5cell}
+\end{figure*}
 
-\subsection{Zero-Label Calibration (\texttt{cal50}) and Auditability}
-\label{sec:cal50}
-Similarity threshold $\theta_{\text{cal}}$ is frozen once on a disjoint 50-item calibration stream (\texttt{cal50}) by maximizing $F_1$ between cosine thresholding and $\mathcal{V}$'s binary decisions---with \textbf{zero label access}. As Section~\ref{sec:results} shows, \texttt{cal50} statistics ($\theta_{\text{cal}}$, acceptance rate, $F_1$) directly diagnose backbone capacity and sycophancy. Every run is audited offline by \texttt{scripts/audit\_rule\_memory.py} for disjoint ID/image SHA-256 hashes, causal monotonicity ($j<t$), question/literal scrubbing, and zero truncations (\texttt{finish\_reason=="stop"}).
+\begin{table*}[t]
+\centering
+\caption{\textbf{Complete 5-Cell Counterfactual Swap of Oracle-Free Self-Evolution (\textsc{ScienceQA} Hard-Skill \texttt{eval100}, $N{=}100$).} Every cell enforces strict per-call model identity auditing and zero truncations. Positive self-evolution requires all three stages to clear capacity thresholds.}
+\label{tab:causal_5cell}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Cell / Baseline} & \textbf{Stage 1 (Abs)} & \textbf{Stage 2 (Ver)} & \textbf{Stage 3 (Exec)} & \textbf{\texttt{hard\_rec} ($\Delta$ vs.\ Exec \textsc{SC@10})} & \textbf{\texttt{unan\_rec} ($\Delta$ vs.\ Exec \textsc{SC@10})} & \textbf{\texttt{hard} Ver.\ Pass / Rej.\ (Rej.\ \%)} & \textbf{\texttt{hard} In-Tok} \\
+\midrule
+Stateless 3B \textsc{SC@10} & --- & --- & 3B & 66.0\% & 66.0\% & --- & 258K \\
+\textbf{Cell 1} (All-3B) & 3B & 3B & 3B & 63.0\% ($-3.0\pp$) & 66.0\% ($0.0\pp$) & 106 / 415 (\texttt{unan} 65/0, 0\% rej.) & 739K \\
+\textbf{Cell 2} (Ver-Swap) & 3B & \textbf{8B} & 3B & 64.0\% ($-2.0\pp$) & 63.0\% ($-3.0\pp$) & 75 / 172 (69.6\% rej.) & 557K \\
+\textbf{Cell 3} (Abs+Ver) & \textbf{8B} & \textbf{8B} & 3B & \textbf{60.0\% ($-6.0\pp$, 5/11)} & \textbf{66.0\% ($0.0\pp$, 3/3)} & 91 / 122 (57.3\% rej.) & 560K \\
+\midrule
+Stateless 8B \textsc{SC@10} & --- & --- & 8B & 77.0\% & 77.0\% & --- & 172K \\
+\textbf{Cell 4} (3B-Abs) & 3B & \textbf{8B} & \textbf{8B} & \textbf{80.0\% ($+3.0\pp$, 5/2)} & \textbf{80.0\% ($+3.0\pp$, 4/1)} & \textbf{19 / 41 (68.3\% rej.)} & 262K \\
+\textbf{Cell 5} (All-8B) & \textbf{8B} & \textbf{8B} & \textbf{8B} & \textbf{83.0\% ($+6.0\pp$, 9/3)} & \textbf{81.0\% ($+4.0\pp$, 6/2)} & \textbf{19 / 4 (17.4\% rej.)} & \textbf{224K} \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
 
-\begin{algorithm}[t]
-\caption{\mmttcl{}: Oracle-Free Multimodal Continual Learning}
-\label{alg:mmttcl}
-\footnotesize
-\begin{algorithmic}[1]
-\REQUIRE Solver $\mathcal{M}_\theta$, verifier $\mathcal{V}$, embedder $E$, write scope $W$, frozen $\theta_{\text{cal}}$ (\texttt{cal50}), stream $\{(I_t, q_t)\}_{t=1}^T$.
-\STATE $\mathcal{R}_1 \leftarrow \emptyset$.
-\FOR{$t = 1, \dots, T$}
-  \STATE Sample $\{a_t^{(1:5)}, \tau_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$; get plurality $\hat{a}_t^{(5)}$, support $c_t$.
-  \IF{$c_t = 5$}
-    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \COMMENT{ACG: skip retrieval/re-solve}
-    \IF{$W = \texttt{unanimous\_only}$}
-      \STATE Summarize positive $u_t^+$; scrub literals; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^+, I_t, \tau_t^+)\}$.
-    \ELSE
-      \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$.
-    \ENDIF
-  \ELSE
-    \STATE Retrieve $r_j \in \mathcal{R}_t$ ($j<t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
-    \STATE Verify with evidence: $\mathcal{U}_t \leftarrow \{u_j : \mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)\}$ (cap 1 pos/1 neg).
-    \STATE Set view $\tilde{I}_t$ ($1.5\times$ OCR or native $I_t$); inject text-only $\mathcal{U}_t$.
-    \STATE Sample $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(\tilde{I}_t, q_t, \mathcal{U}_t)$ \COMMENT{SC@10 if $\mathcal{U}_t=\emptyset$}.
-    \STATE 10-candidate vote $\to \hat{y}_t$ (support $c_t^{(10)}$).
-    \IF{$W = \texttt{hard\_only}$ \textbf{and} $c_t^{(10)} \ge 6$}
-      \STATE Summarize contrastive $(u_t^+, u_t^-)$; $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t \cup \{(u_t^\pm, I_t, \tau_t^\pm)\}$.
-    \ELSE
-      \STATE $\mathcal{R}_{t+1} \leftarrow \mathcal{R}_t$.
-    \ENDIF
-  \ENDIF
-\ENDFOR
-\end{algorithmic}
-\end{algorithm}
+Is small-VLM failure merely caused by a sycophantic verifier? We answer this causally by decoupling the three roles---Stage-1 rule summarizer (Abstraction), Stage-2 cross-image verifier (Verification), and Stage-3 solver (Execution)---across a complete 5-cell counterfactual matrix between \textsc{Qwen2.5-VL-3B} and \textsc{Qwen3-VL-8B} on \texttt{eval100} (Table~\ref{tab:causal_5cell}, Fig.~\ref{fig:causal_5cell}a):
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Stage-2 Verification alone stops poisoning (Cell~1 $\to$ Cell~2):} Upgrading only the verifier from 3B to 8B eliminates \texttt{cal50} sycophancy ($96.8\% \to 7.1\%$ acceptance), raises \texttt{eval} rejection from $0\% \to 64.5\%$ (\texttt{unan}) and $69.6\%$ (\texttt{hard}), eliminates recurrent order poisoning ($-3.0 \to 0.0\pp$), and cuts input tokens by $24.6\%$ ($739\text{K} \to 557\text{K}$). Yet accuracy remains below 3B \textsc{SC@10} ($63\text{--}64\%$ vs.\ $66\%$).
+  \item \textbf{Stage-3 Execution fidelity is strictly necessary (Cell~3 vs.\ Cell~5):} Even when we hand the 3B executor \emph{both} an 8B rule abstractor and an 8B verifier (\texttt{8B/8B/3B}), accuracy never exceeds 3B \textsc{SC@10} (\texttt{unan\_rec} ties at $66.0\%$, $3/3$; \texttt{hard\_rec} drops $-6.0\pp$ to $60.0\%$, $5/11$). A weak executor cannot reliably operationalize high-quality rules in visual context.
+  \item \textbf{Stage-1 Abstraction accounts for half the net gain (Cell~4 vs.\ Cell~5):} Holding the 8B verifier and 8B executor fixed while downgrading only the summarizer to 3B (\texttt{3B/8B/8B}) cuts the net \texttt{hard\_rec} gain over 8B \textsc{SC@10} in half ($+6.0\pp \to +3.0\pp$, $83.0\% \to 80.0\%$) and forces the 8B verifier to reject $68.3\%$ ($41/60$) of 3B's candidate rules vs.\ only $17.4\%$ ($4/23$) of 8B's rules ($+17.0\%$ input tokens).
+\end{itemize}
+Together, Cells~1--5 quantitatively establish the \textbf{Three-Stage Multiplicative Bottleneck}:
+\begin{equation}
+\begin{aligned}
+  \Delta_{\text{self-evol}} \;\propto\;\;
+  &\underbrace{\text{Abstraction}}_{\text{Stage 1 (Summarizer)}}
+   \times \underbrace{\text{Verification}}_{\text{Stage 2 (Verifier)}} \\
+  &\times \underbrace{\text{Execution Fidelity}}_{\text{Stage 3 (Solver)}}.
+\end{aligned}
+  \label{eq:bottleneck}
+\end{equation}
+On an extended exploratory 7B+8B \textsc{ScienceQA} horizon (\texttt{eval100}+\texttt{eval200}, $N{=}600$; Appendix Table~\ref{tab:scaled_n600}), this design achieved $+4.67\pp$ vs.\ Greedy ($p{=}0.0005$), $+2.00\pp$ vs.\ \textsc{SC@10}, and $4/4$ recurrent-over-shuffled order causality ($+2.50\pp$, $p{=}0.0275$), plus $0/0$ lossless fallback on heterogeneous \textsc{MathVista-MC} (Appendix Table~\ref{tab:hetero}). However, exploratory wins on one benchmark cannot prove generalization---motivating our frozen, preregistered confirmatory test below.

@@ -1,25 +1,41 @@
 \section{引言}
 \label{sec:intro}
 
-现代人工智能体的核心目标之一是\emph{测试时自进化}：使冻结基础模型在任务流交互中持续积累、提炼并复用经验，全程免梯度更新与外部真值监督~\citep{shinn2023reflexion,zhao2024expel,wang2025awm,suzgun2025dynamiccheatsheet,zheng2026tfttcl}。尽管非参数记忆在拥有外部奖励的文本推理与网页任务中表现亮眼，但\emph{无真值多模态}自进化的成败边界仍不明晰：在真实视觉流（OCR、科学图示、地图、视觉数学）中，智能体无金标也无单元测试，写入完全依赖自生伪标签，读取必须跨不同图像迁移程序性视觉推理而不诱发跨图幻觉。
+近年来，\emph{自进化智能体}研究主张在不更新模型权重、不引入外部真值标签的前提下，将历史推理轨迹提炼为外部记忆中的经验、工作流或规则，使冻结的基础模型在测试时持续变强~\citep{zhao2024expel,wang2025awm,suzgun2026dynamiccheatsheet,wei2025evomemory,zheng2026tfttcl}。然而，面向视觉语言模型（VLM），两个最核心的问题仍缺乏严谨答案：
+\emph{（1）机理层面：在没有任何真值奖励时，究竟是哪些认知阶段真正制约了无真值自进化？}
+\emph{（2）实证层面：在严格算力对齐的无状态对照与预注册评测下，在线自进化记忆是否真的优于简单的测试时多次采样？}
 
-将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植至 \textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}，在三基准独立留出集（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}；$N{=}300$）上触发了\textbf{灾难性自进化坍塌}：三库均值跌至 $78.90\%$，相对无记忆 \textsc{SC@5}（$84.03\%$）显著掉点 $-5.13\pp$（$p{=}0.017$），相对贪心（$83.03\%$）落后 $-4.13\pp$，调用量却增至 $3.3\times$（$4{,}959$ vs.\ $1{,}500$）。同时，两类常见直觉亦显露严格边界：（1）低复现随机 i.i.d.\ 流上，在线规则未能超越同算力自适应 \textsc{SC@10}（$85.70\%$ vs.\ $85.87\%$）；（2）高复现持续流上，在 8B 暴涨 $+6.0\pp$ 的同一算法在 3B 上却引发 $-3.0\pp$ \emph{记忆中毒}。
+现有测试时记忆工作大多仅将多轮调用的记忆框架与单次贪心解码对比，或依赖环境奖励/真值校验器，或在同一基准上事后挑选超参。在严格的\emph{无真值}多模态流 $\{(I_t, q_t)\}_{t=1}^{T}$ 中，记忆循环的每一步都必须依赖模型自身并不完美的伪标签、规则抽象能力与跨图判别力。
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.86\textwidth]{figures/fig1_phase_transition.pdf}
-  \vspace{-4pt}
-  \caption{\textbf{无真值多模态自进化中的能力--可靠性区间跃迁现象。}
-  \textbf{(a)} 留出 i.i.d.\ 流（$N{=}900$）上，盲目采样（\textsc{SC@10} $-$ Greedy）随基座锐度单调翻负（3B $+3.90\pp \to$ 7B $+2.84\pp \to$ 8B $-2.13\pp$），无损 $1.5\times$ 高清重检（\textsc{VisOnly}）全底座非负。
-  \textbf{(b)} \textsc{ScienceQA} 困难技能持续流（$N{=}300$）上，对比记忆（\texttt{hard\_only}）从 3B 中毒（$-3.0\pp$）经 7B 临界点（$0.0\pp$）跃迁至 8B $+6.0\pp$（后半段 $+11.54\pp$）；高可靠 \texttt{unanimous\_only} 全域非负（$0.0 \to +2.0 \to +4.0\pp$），形成精确容量交叉（$+3.0 \to +2.0 \to -2.0\pp$）。}
-  \label{fig:phase_transition}
+  \includegraphics[width=0.84\textwidth]{figures/fig1_crossfamily_regimes.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{六款开源 VLM 的跨家族运行区域（\textsc{ScienceQA} 困难技能，无标签）。}
+  \textbf{(a)} 在无标签 50 题校准流（\texttt{cal50}）上，不同家族的小模型（\textsc{Qwen2.5-VL-3B} 与 Google \textsc{Gemma-3-4B-IT}）呈现高度一致的\emph{区域 I 验证器奉承坍塌}（放行率 $96.8\%$ 与 $96.1\%$，$\theta_{\text{cal}}{=}0.16$）；\textsc{Qwen3-VL-4B} 遭遇 $100\%$ 结构化 JSON 抽象崩溃（$0$ 规则）；更大模型则恢复判别式验证（放行率 $20.0\%\text{--}30.1\%$）。
+  \textbf{(b)} 决定 \texttt{eval100} 自进化成败的是任务特定能力而非单纯参数规模：12B \textsc{Gemma-3}（\textsc{SC@10} 仅 $61\%$）退化 $-3.0\pp$，而 8B \textsc{Qwen3-VL}（$77\%$）最高提升 $+6.0\pp$。}
+  \label{fig:crossfamily_regimes}
 \end{figure*}
 
-本文聚焦核心问题：\emph{无真值多模态自进化在何种精确条件下从记忆中毒跃迁为稳定涨点，又如何无标签自诊工作区间？}我们提出 \mmttcl{}，并在三款跨代开源 VLM（\textsc{Qwen2.5-VL-3B/7B}、\textsc{Qwen3-VL-8B}；\citealt{bai2025qwen25vl,qwen2025qwen3vl}）上完成 $N{=}2{,}100$ 个加密审计零泄漏评测点，贡献如下：
+为系统回答上述问题，我们开展了总计超过 $5{,}000$ 条全流程审计评测的两阶段研究，覆盖三大独立模型家族的六款开源 VLM（\textsc{Qwen2.5-VL-3B/7B}、\textsc{Qwen3-VL-4B/8B}、Google \textsc{Gemma-3-4B/12B-IT}）以及六大基准（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}、\textsc{ScienceQA-NewSkills}、\textsc{ChartQA} 与 \textsc{ScreenSpot-Workflow}）。
 
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{诊断坍塌机理并构建 \mmttcl{}。} 定位直接移植四大根因，提出 \textsc{EviVerify-TextInject}、非对称置信门控、共识门控高可靠写入与模态自适应多视图融合。7B \texttt{heldout300}（$N{=}300$）上统一版大涨 $+6.80\pp$（$85.70\%$ vs.\ $78.90\%$，$p{=}0.0005$，CI $[+3.23,+10.57]$；Token 省 $43\%$），模态自适应版达 $86.93\%$（调用省 $61\%$），\textsc{TextVQA} 高清 \textsc{VisOnly} 零退化涨 $+3.20\pp$（$5/0$）。
-  \item \textbf{刻画能力--可靠性--流长运行规律（图~\ref{fig:phase_transition}）。} 综合 $N{=}1{,}300$ 跨模型与 $N{=}600$ 长程评测确立：（i）盲目采样符号翻转（$+3.90 \to -2.13\pp$）；（ii）普适无标签共识--可靠性规律（$5/5$ 全一致 $84.9\%$ vs.\ 分歧 $54.6\%$，断层 $+30.3\pp$，随规模拉大 $+24.8 \to +32.4 \to +40.5\pp$）；（iii）3B 验证器奉承坍塌（校准 $96.8\%$ / 评测 $100\%$ 放行）与 \texttt{unanimous\_only} 全域兜底（$0.0 \to +2.0 \to +4.0\pp$）；（iv）流长翻倍（$25 \to 50$）将 7B \texttt{hard\_only} 写入准确率推升至 $66.3\%$，使 7B \texttt{hard\_rec}（$79.5\%$）反超 \textsc{SC@10}。
-  \item \textbf{因果干预确立三阶段乘积瓶颈。} 仅将 3B 验证器换为 \textsc{Qwen3-VL-8B}（$N{=}400$）彻底治愈奉承（阈值 $0.16 \to 0.56$、评测拒判 $0\% \to 64.5\%$、Token 降 $24.6\%$、中毒清零），却仍未超 \textsc{SC@10}（$63.0\text{--}64.0\%$ vs.\ $66.0\%$），因果证实 $\text{净增益} \propto \text{抽象} \times \text{验证} \times \text{执行}$。
-  \item \textbf{长程显著涨点、4/4 顺序因果与无标签指南。} 7B+8B 联合 $N{=}600$ 上，固定算法 \texttt{v8.1 hard\_rec}（$78.67\%$）显著击败贪心（$+4.67\pp, p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp, p{=}0.0166$），领先 \textsc{SC@10} $+2.00\pp$（8B 上 $+3.33\pp$，CI $[+0.33,+6.67]$），最难物理技能飙升 $+9.33\pp$（$p{=}0.0066$）；4/4 流确立\textbf{顺序因果}（循环 $>$ 打乱 $+2.50\pp, p{=}0.0275$），异构 \textsc{MathVista-MC} $0/0$ 无损回退（$75.0\%$），并给出无标签 \texttt{cal50} 部署指南。
-\end{enumerate}
+\paragraph{第一阶段：探索性失效诊断与 5-Cell 因果拆解。}
+直接将纯文本测试时持续学习框架 \tfttcl{}~\citep{zheng2026tfttcl} 移植至 \textsc{Qwen2.5-VL-7B}，在 $3.3\times$ 调用开销下反较无状态 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$）。在重复技能 \textsc{ScienceQA} 上对六款 VLM 进行诊断（图~\ref{fig:crossfamily_regimes}），我们观察到三类清晰失效机制：
+（1）\emph{跨家族验证器奉承}：\textsc{Qwen2.5-VL-3B}（$96.8\%$）与完全非 Qwen 家族的 \textsc{Gemma-3-4B-IT}（$96.1\%$）几乎无条件放行全部候选规则；
+（2）\emph{阶段 1 结构化抽象崩溃}：\textsc{Qwen3-VL-4B} 虽达到 $72\%$ \textsc{SC@10}，却在 $100\%$ 的 JSON 规则提炼中失败；
+（3）\emph{任务能力与参数量分离}：12B \textsc{Gemma-3} 验证器具备判别力（$30.1\%$ 放行），但任务基线仅 $61\%$ \textsc{SC@10}，导致退化 $-3.0\pp$。
+随后，我们在 3B 与 8B 之间实施完整的 \textbf{5-Cell 反事实因果替换}（第~\ref{sec:method} 节）：仅替换验证器即可治愈奉承并节省 $24.6\%$ Token，但即便同时赋予 3B 执行器 8B 摘要器与 8B 验证器（\texttt{8B/8B/3B}），仍落后 3B \textsc{SC@10} $-6.0\pp$，定量确立了\textbf{三阶段乘积瓶颈}（$\text{抽象}\times\text{验证}\times\text{执行}$）。
+
+\paragraph{第二阶段：Git 预注册确证研究与混杂因素审计。}
+为杜绝探索性过拟合，我们冻结融合解耦多模态验证、纯文本规则注入与无标签校准控制器的 \autottcl{}，并在任何确证运行\emph{之前}将代码、数据切分 SHA-256、假设与 Holm-Bonferroni 检验方案锁定于 Git。在预注册主确证集（$N{=}1{,}200$：3 家族 $\times$ 2 未见领域 \textsc{ScienceQA-NewSkills} 与 \textsc{ChartQA}）上：
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
+  \item \textbf{主流记忆基线均发生静默退化：}三种 2024--2026 记忆基线——\textsc{MM-DynamicCheatsheet}（$83.42\%$，\citealp{suzgun2026dynamiccheatsheet}）、\textsc{MM-ExpeL}（$84.83\%$，\citealp{zhao2024expel}）与 \textsc{MM-ReMem}（$84.67\%$，\citealp{wei2025evomemory}）——全部低于算力对齐的 \textsc{Adaptive SC@10}（$86.25\%$）；7 次调用的 \textsc{MM-DynamicCheatsheet} 甚至低于单次 \textsc{Greedy}（$83.50\%$）。
+  \item \textbf{成功消除中毒，但主假设 H1/H2 严格为零假设：}\autottcl{}（$86.17\%$）显著领先 \textsc{MM-DynamicCheatsheet} $+2.75\pp$（$p_{\text{Holm}}{=}0.0179$），并在 \textsc{Qwen3-VL-8B} 全部 $500$ 条未见样本上实现 $4\text{W}/0\text{L}$ 零损伤；但相对 \textsc{SC@10}（H1：$-0.08\pp$）与乱序对照（H2：$0.00\pp$）均无显著差异（$p_{\text{Holm}}{=}1.0$）。
+  \item \textbf{三类隐蔽混杂因素：}机制消融表明：（i）去除两句长度限制后的单次 \textsc{Vanilla VLM} 在 \textsc{Qwen3-VL-8B} \textsc{ScienceQA}-Hard 上即达 $82.0\%$（受限贪心仅 $77.0\%$，721 次调用的在线记忆为 $83.0\%$）；（ii）严格因果的随机历史规则同样达到 $82.0\%$（$5/6\pp$ 安慰剂效应）；（iii）在 3B \textsc{ChartQA} 上，静态或随机提示仅靠降低空框率（$200 \to 32$）即复现了 \autottcl{} $+12.5\pp$ 中近三分之二（$+7.5\text{--}8.0\pp$）。
+\end{itemize}
+
+\paragraph{核心贡献。}
+\textbf{（1）因果诊断：}通过 5-Cell 反事实矩阵与 6 模型跨家族实验定量证实三阶段乘积瓶颈及跨家族验证器奉承。
+\textbf{（2）无标签安全架构：}提出 \autottcl{}，以解耦验证与无标签熔断显著消除记忆中毒（$+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$）。
+\textbf{（3）预注册实证检验：}完成 $2{,}200$ 样本的预注册确证研究（主集、安全组与 GUI 智能体），给出当前无真值 VLM 记忆在算力对齐下的真实边界。
+\textbf{（4）混杂审计与评测标准：}揭示三类高发评测混杂，并提炼出五项可落地的自进化智能体评测规范。

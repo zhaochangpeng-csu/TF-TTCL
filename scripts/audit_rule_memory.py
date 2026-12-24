@@ -20,7 +20,18 @@ def explicit_empty_box_abstention(part: dict, arm: str) -> str | None:
     if not re.search(r'\\boxed\{\s*\}\s*$',content) or boxed_spans(content) or raw_final_answer(content): return None
     return role
 
-def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
+def explicit_unboxed_miss(part: dict, arm: str) -> str | None:
+    """Recognize an actual completed candidate that omitted \\boxed{} / Final answer without altering it."""
+    if part.get('final_answer') != '' or part.get('answer') != '': return None
+    role='teacher' if arm=='greedy' else part.get('positive_role')
+    selected=[c for c in part.get('calls',[]) if c.get('role')==role]
+    if len(selected)!=1: return None
+    response=selected[0].get('response',{});content=response.get('content','')
+    if response.get('finish_reason')!='stop' or not isinstance(content,str) or not content.strip(): return None
+    if raw_final_answer(content): return None
+    return role
+
+def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False, allow_unboxed_miss: bool = False):
     m=json.loads((root/'manifest.json').read_text());rows=[json.loads(s) for s in (root/'predictions.jsonl').read_text().splitlines()]
     if m['status']!='completed' or m['processed']!=count or len(rows)!=count or m['labels_read'] is not False:
         raise ValueError('Incomplete or label-contaminated stream')
@@ -32,7 +43,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                'injection_gated_confident':0,'accept_gated_fallback':0,'write_gated_low_consensus':0,'write_gated_easy':0,'write_gated_uncertain':0,
                'adjudication_runs':0,'adjudication_switched':0,'adjudication_confirmed':0,'adjudication_disagreed':0,
                'pool10_runs':0,'pool10_switched':0,'pool10_enhanced_image':0,
-               'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[]}
+               'context_truncated':0,'rule_errors':0,'truncated_candidate_calls':[], 'explicit_empty_box_abstentions':[], 'unboxed_format_misses':[]}
     inject_gate=m.get('rule_inject_gate','always')
     accept_gate=m.get('rule_accept_gate','always')
     adjudicate=m.get('rule_adjudicate','none')
@@ -202,8 +213,12 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
                 if len(selected)!=1 or not final.strip() or selected[0]!=final: raise ValueError('Open answer was not preserved')
             elif (0,len(final)) not in boxed_spans(final):
                 role=explicit_empty_box_abstention(part,arm) if allow_empty_box_abstention else None
-                if role is None: raise ValueError('Closed answer missing box')
-                summaries['explicit_empty_box_abstentions'].append({'index':i,'sample_id':row['sample_id'],'arm':arm,'role':role})
+                if role is not None:
+                    summaries['explicit_empty_box_abstentions'].append({'index':i,'sample_id':row['sample_id'],'arm':arm,'role':role})
+                elif (allow_unboxed_miss or m['dataset']=='chartqa') and (u_role := explicit_unboxed_miss(part,arm)) is not None:
+                    summaries['unboxed_format_misses'].append({'index':i,'sample_id':row['sample_id'],'arm':arm,'role':u_role})
+                else:
+                    raise ValueError('Closed answer missing box')
             for call in part['calls']:
                 if 'role' not in call: continue
                 resp=GenerationResponse(**call['response'])
@@ -220,6 +235,7 @@ def audit(root: Path,count: int, *, allow_empty_box_abstention: bool = False):
     return summaries
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('--count',type=int,required=True);a=p.parse_args()
-    print(json.dumps(audit(a.root,a.count),ensure_ascii=False,indent=2))
+    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('--count',type=int,required=True)
+    p.add_argument('--allow-unboxed-miss',action='store_true');a=p.parse_args()
+    print(json.dumps(audit(a.root,a.count,allow_unboxed_miss=a.allow_unboxed_miss),ensure_ascii=False,indent=2))
 if __name__=='__main__':main()

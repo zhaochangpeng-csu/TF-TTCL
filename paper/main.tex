@@ -25,17 +25,22 @@
 \usepackage{amsfonts}
 
 \newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
+\newcommand{\autottcl}{\texorpdfstring{\textsc{Auto-MM-TTCL}}{Auto-MM-TTCL}}
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
 
-\icmltitlerunning{When Does Oracle-Free Self-Evolution Succeed?}
+\icmltitlerunning{When Does Oracle-Free Self-Evolution Beat Stateless Inference?}
 
 \begin{document}
 
 \twocolumn[
-  \icmltitle{When Does Oracle-Free Self-Evolution Succeed?\\
-    Diagnosing and Unlocking Multimodal Test-Time Continual Learning}
+  \icmltitle{When Does Oracle-Free Self-Evolution Beat Stateless Inference?\\
+    A Causal Decomposition and Preregistered Study in VLMs}
 
   \begin{icmlauthorlist}
     \icmlauthor{Anonymous Authors}{anon}
@@ -44,7 +49,7 @@
   \icmlaffiliation{anon}{Anonymous Institution}
   \icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
 
-  \icmlkeywords{Self-Evolving Agents, Test-Time Continual Learning, Multimodal Reasoning, Vision-Language Models, ICML}
+  \icmlkeywords{Self-Evolving Agents, Test-Time Continual Learning, Vision-Language Models, Preregistered Evaluation, ICML}
 
   \vskip 0.3in
 ]
@@ -52,7 +57,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Self-evolving agents aim to improve frozen foundation models at test time by distilling trajectories into reusable memory without gradient updates or external labels. Yet naively porting text-only continual learning (\tfttcl{}) to Vision-Language Models causes \emph{self-evolution collapse}: on a held-out 3-benchmark suite ($N{=}300$), \textsc{Qwen2.5-VL-7B} drops $-5.13\pp$ vs.\ stateless \textsc{SC@5} ($p{=}0.017$) at $3.3\times$ calls. We present \mmttcl{}, uniting decoupled multimodal verification with text-only rule injection (\textsc{EviVerify-TextInject}), consensus-gated memory writes, modality-adaptive multi-view fusion, and zero-label calibration. Across $N{=}2{,}100$ zero-leakage evaluations (\textsc{Qwen2.5-VL-3B/7B}, \textsc{Qwen3-VL-8B}), we map \textbf{Capability--Reliability--Horizon Operating Regimes}: blind \textsc{SC@10} flips sign ($+3.90\pp$ on 3B to $-2.13\pp$ on 8B), while $5/5$ unanimous pseudo-labels exceed disagreement majorities by $+30.3\pp$ ($84.9\%$ vs.\ $54.6\%$) and block 3B verifier-sycophancy poisoning. Swapping only the 3B verifier to 8B ($N{=}400$) cures sycophancy ($-24.6\%$ tokens, poisoning eliminated) yet trails \textsc{SC@10}, proving a \textbf{Three-Stage Multiplicative Bottleneck} ($\text{Abstraction}\times\text{Verification}\times\text{Execution}$). On scaled continual streams ($N{=}600$, 7B+8B), \mmttcl{} beats greedy ($+4.67\pp$, $p{=}0.00050$), \textsc{SC@5} ($+2.67\pp$, $p{=}0.0166$), and \textsc{SC@10} ($+2.00\pp$; $+9.33\pp$ on hard visual physics, $p{=}0.0066$), establishing \textbf{4/4 order causality} ($+2.50\pp$, $p{=}0.0275$) with lossless $0/0$ fallback on heterogeneous streams.
+Self-evolving agents promise to improve frozen Vision-Language Models (VLMs) at test time by distilling past trajectories into reusable memory without labels or gradient updates. Yet across $5{,}000+$ audited evaluations spanning six open VLMs from three families (\textsc{Qwen2.5-VL}, \textsc{Qwen3-VL}, and Google \textsc{Gemma-3}) and six benchmarks, we show that oracle-free self-evolution rarely beats compute-matched stateless inference---and often degrades below it. Through a complete 5-cell counterfactual swap ($N{=}100$) and cross-family diagnostics, we uncover a multiplicative three-stage bottleneck ($\text{Abstraction} \times \text{Verification} \times \text{Execution}$), cross-family verifier sycophancy ($96.1\%\text{--}96.8\%$ acceptance on 3B--4B models), and task-competence dissociation. We introduce \autottcl{}, combining decoupled multimodal verification, text-only rule injection, and a zero-label calibration controller, and evaluate it in a Git-preregistered confirmatory study ($N{=}1{,}200$ primary; $N{=}800$ safety; $N{=}200$ GUI agents). All three 2024--2026 memory baselines (\textsc{MM-DynamicCheatsheet}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}) trail compute-matched \textsc{Adaptive SC@10} by $1.42\text{--}2.83\pp$, whereas \autottcl{} eliminates memory poisoning ($+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$) while remaining statistically tied with \textsc{SC@10} ($-0.08\pp$, $p_{\text{Holm}}{=}1.0$). Targeted mechanism ablations further expose three hidden confounds---constrained-CoT suppression, random-rule placebos, and output-format scaffolding---establishing five mandatory evaluation standards for future self-evolving agent research.
 \end{abstract}
 
 \input{sections/01_intro}
@@ -63,7 +68,7 @@ Self-evolving agents aim to improve frozen foundation models at test time by dis
 \input{sections/06_discussion}
 
 \section*{Impact Statement}
-This paper advances oracle-free test-time continual learning for multimodal foundation-model agents. By exposing failure modes such as verifier sycophancy and memory poisoning---and providing a zero-label calibration protocol that prevents silent degradation on heterogeneous or low-capacity deployments---our work promotes safer, more transparent, and more compute-efficient deployment of self-evolving AI systems. Because \mmttcl{} stores only scrubbed procedural reasoning checklists without source questions, raw user identifiers, or parameter updates, it minimizes memorization risks relative to parametric test-time fine-tuning.
+This paper evaluates the reliability, safety, and true marginal utility of oracle-free self-evolving memory in Vision-Language Models. By demonstrating that unguarded online memory routinely underperforms compute-matched stateless voting---and by exposing hidden evaluation confounds such as format scaffolding and constrained baselines---our work helps prevent silent accuracy regressions and wasted test-time compute in deployed multimodal agents. Our zero-label calibration controller and preregistered evaluation standards promote safer, more transparent, and reproducible agent research.
 
 \bibliography{references}
 \bibliographystyle{icml2026}

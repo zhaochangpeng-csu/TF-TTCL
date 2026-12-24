@@ -1,189 +1,108 @@
-\section{实验结果}
+\section{确证研究结果与混杂因素审计}
 \label{sec:results}
 
-我们在总计 $N{=}2{,}100$ 个加密审计评测点上汇报五大实证发现：直接移植坍塌与盲目扩展符号翻转（\S\ref{sec:res_iid}）、共识--可靠性规律与三尺度区间跃迁（\S\ref{sec:res_phase}）、因果干预与三阶段乘积瓶颈（\S\ref{sec:res_causal}）、$N{=}600$ 长程显著性与 4/4 顺序因果（\S\ref{sec:res_n600}），以及异构安全边界（\S\ref{sec:res_hetero}）。
+我们如实汇报全部预注册主假设与次假设结果（$N{=}2{,}200$ 条确证评测），随后通过针对性机制消融（$N{=}1{,}000$）揭示为何表面上的自进化涨点往往具有误导性。
 
-\subsection{直接移植坍塌与盲目扩展符号翻转（\texttt{heldout300}，$N{=}900$）}
-\label{sec:res_iid}
-
-\begin{table*}[t]
-\centering
-\caption{\textbf{从直接移植坍塌到 \mmttcl{} 的演进消融（\textsc{Qwen2.5-VL-7B}，\texttt{heldout300}，$N{=}300$）。}直接移植 \tfttcl{} 相对 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$）；\texttt{v7.1\_full} 回升 $+6.80\pp$（$p{=}0.0005$）；模态自适应达 $86.93\%$（调用省 $61\%$）。}
-\label{tab:iid_progression}
-\vskip 0.05in
-\resizebox{\textwidth}{!}{%
-\small
-\begin{tabular}{lccccccc}
-\toprule
-\textbf{方法（\textsc{Qwen2.5-VL-7B}，$N{=}300$）} & \textbf{TextVQA} & \textbf{ScienceQA} & \textbf{MathVista} & \textbf{三库均值} & \textbf{vs.\ 直接移植} & \textbf{总调用} & \textbf{输入 Token (M)} \\
-\midrule
-直接移植 \tfttcl{}（\texttt{v1} 基线） & 77.7 & 85.0 & 74.0 & 78.90 & --- & 4,959 & 4.44 \\
-解耦无门控 \texttt{no\_acg}（\texttt{v3}） & 77.4 & 89.0 & 76.0 & 80.80 & $+1.90$ & 7,481 & 5.74 \\
-规则门控对比裁决（\texttt{v6.1\_rule}） & 79.4 & 89.0 & 80.0 & 82.80 & $+3.90^*$ & 3,282 & 2.26 \\
-单次贪心 \texttt{Greedy} & 81.1 & 89.0 & 79.0 & 83.03 & $+4.13$ & 300 & --- \\
-\texttt{ACG-Lite}（\texttt{v5}，三门控被动注入） & 80.0 & 90.0 & 80.0 & 83.33 & $+4.43$ & 3,026 & 1.92 \\
-无记忆 \textsc{SC@5}（\texttt{vote\_no\_rewrite}） & 80.1 & 90.0 & 82.0 & 84.03 & $+5.13^*$ & 1,500 & --- \\
-\midrule
-\textbf{\mmttcl{} \texttt{v7.1\_full}（多视图+在线规则）} & 84.1 & 91.0 & 82.0 & 85.70 & $\mathbf{+6.80^{***}}$ & 3,400 & 2.52 \\
-自适应 \textsc{SC@10}（无规则、无视图） & 81.6 & \textbf{93.0} & \textbf{83.0} & 85.87 & $+6.97$ & \textbf{1,916} & \textbf{1.26} \\
-\textbf{模态自适应（\textsc{VisOnly} + \textsc{SC@10}）} & \textbf{84.8} & \textbf{93.0} & \textbf{83.0} & \textbf{86.93} & $\mathbf{+8.03}$ & \textbf{1,916} & --- \\
-\bottomrule
-\end{tabular}
-}
-\end{table*}
-
-表~\ref{tab:iid_progression} 与图~\ref{fig:consensus_purity}b 给出 7B \texttt{heldout300} 的完整修复轨迹。直接移植 \tfttcl{}（\texttt{v1}）较 \textsc{SC@5} 掉点 $-5.13\pp$（$78.90\%$ vs.\ $84.03\%$，$p{=}0.017$，$4{,}959$ 调用、$4.44\text{M}$ 输入 Token）。解耦验证（\texttt{v3}，$+1.90\pp$）与非对称置信门控（\texttt{v5}，$83.33\%$，Token 省 $57\%$）逐步消除干扰；统一版 \texttt{v7.1\_full} 达 \textbf{$85.70\%$}，相对 \texttt{v1} 大涨 \textbf{$+6.80\pp$}（$28/7$，$p{=}0.0005$，CI $[+3.23,+10.57]$），相对 \texttt{no\_acg} $+4.90\pp$（$p{=}0.0015$），相对 \texttt{ACG-Lite} $+2.37\pp$（CI $[+0.03,+4.73]$）。
-
-同算力拆解揭示了 i.i.d.\ 流上的模态分工：\textsc{TextVQA} 上同图 \textsc{SC@10}（$81.6\%$）收益微弱，而无损 $1.5\times$ 高清 \textsc{VisOnly} 跃升至 \textbf{$84.8\%$}（\textbf{相对 \textsc{SC@10} $+3.20\pp$，$5/0$，CI $[+0.50,+6.70]$}）；闭集推理上自适应 \textsc{SC@10} 达 $93.0\%$ / $83.0\%$（模态自适应均值 \textbf{$86.93\%$}，调用省 $61\%$）。而在\emph{低复现随机 i.i.d.\ 流}上在线文本规则未超越同算力 \textsc{SC@10}（$85.70\%$ vs.\ $85.87\%$），表明持续规则记忆依赖任务流中的技能复现。
-
-\paragraph{跨尺度盲目扩展符号翻转（$N{=}900$）。}
-三底座 \texttt{heldout300}（图~\ref{fig:phase_transition}a；附录表~\ref{tab:wave1_full}）上，\textsc{SC@10} $-$ Greedy 随锐度单调翻负：3B 上大涨 \textbf{$+3.90\pp$}（$70.60\% \to 74.50\%$，$p{=}0.0227$；\textsc{MathVista-MC} $+12.0\pp, p{=}0.0018$），7B 上 $+2.84\pp$，而高锐度 \textsc{Qwen3-VL-8B}（5/5 一致率 $83.3\%$）上反降 \textbf{$-2.13\pp$}（$84.13\% \to 82.00\%$，\textsc{MathVista-MC} 相对 \textsc{SC@5} 掉 $-5.0\pp$，$0/5$）；高清 \textsc{VisOnly} 则全底座非负（$+0.30 / +3.20 / +0.30\pp$）。
-
-\subsection{共识--可靠性规律与三尺度持续学习区间跃迁（$N{=}300$）}
-\label{sec:res_phase}
+\subsection{预注册主确证池（$N{=}1{,}200$）：消除中毒，未超越无状态基线}
+\label{sec:res_primary}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.86\textwidth]{figures/fig2_consensus_purity.pdf}
-  \vspace{-4pt}
-  \caption{\textbf{普适无标签共识--可靠性规律与直接移植坍塌修复。}
-  \textbf{(a)} 无需标签，$5/5$ 全一致伪标签准确率在三底座上稳定达 $82.4\%\text{--}85.9\%$（$N{=}600$ 合并 $84.90\%$），相对分歧多数票的断层随规模拉大（$+24.8 \to +32.4 \to +40.5\pp$）。
-  \textbf{(b)} 留出集 \texttt{heldout300}（7B，$N{=}300$）渐进修复：直接移植跌至 $78.90\%$（$-5.13\pp$ vs.\ \textsc{SC@5}），\mmttcl{} \texttt{v7.1} 回升 $+6.80\pp$（$p{=}0.0005$），模态自适应达 $86.93\%$（调用省 $61\%$）。}
-  \label{fig:consensus_purity}
+  \includegraphics[width=0.86\textwidth]{figures/fig3_confirmatory_n1200.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{三大 VLM 家族与两大未见领域的预注册确证结果（$N{=}1{,}200$）。}
+  \textbf{(a)} 按汇总准确率排序的完整算力阶梯：三种 2024--2026 记忆基线全部低于 \textsc{Adaptive SC@10}（$86.25\%$），7 次调用的 \textsc{MM-DynamicCheatsheet}（$83.42\%$）甚至低于单次 \textsc{Greedy}（$83.50\%$）。
+  \textbf{(b)} 配对差值（\texttt{auto\_rec} $-$ 基线，10k 自助法 95\% CI 与 Holm-Bonferroni $p$ 值）：\autottcl{} 显著胜过 \textsc{MM-DynamicCheatsheet}（$+2.75\pp, p_{\text{Holm}}{=}0.0179$），而主假设 H1（vs.\ \textsc{SC@10}）与 H2（vs.\ 乱序）严格为零假设（$p_{\text{Holm}}{=}1.0$）。}
+  \label{fig:confirmatory_n1200}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{三尺度持续学习区间跃迁总表（\textsc{ScienceQA} \texttt{eval100}，$N{=}300$ 完整 $2{\times}2$ 矩阵）。}随容量从 3B 跃升至 8B，\texttt{hard\_only} 从 $-3.0\pp$ 中毒跃迁为 $+6.0\pp$ 爆发（后半段 $+11.54\pp$）；\texttt{unanimous\_only} 全域非负（$0.0 \to +2.0 \to +4.0\pp$）。}
-\label{tab:phase_transition}
-\vskip 0.05in
+\caption{\textbf{预注册主确证池汇总结果（$N{=}1{,}200$：\textsc{Qwen2.5-VL-7B}、\textsc{Qwen3-VL-8B}、\textsc{Gemma-3-12B-IT} $\times$ \textsc{ScienceQA-NewSkills} + \textsc{ChartQA}）。}列示 \autottcl{}（循环）减各基线的精确双侧配对符号检验、10k 自助法 95\% CI 及 Holm-Bonferroni $p_{\text{Holm}}$。}
+\label{tab:confirmatory_n1200}
+\vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \small
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccccccc}
 \toprule
-\textbf{机制与关键指标（\texttt{eval100}）} & \textbf{Qwen2.5-VL-3B} & \textbf{Qwen2.5-VL-7B} & \textbf{Qwen3-VL-8B} & \textbf{三模型 ($N{=}300$)} & \textbf{7B+8B ($N{=}200$)} \\
+\textbf{方法 / 基线（$N{=}1{,}200$）} & \textbf{汇总} & \textbf{SQA-New} & \textbf{ChartQA} & \textbf{调用/题} & \textbf{输入 Tok} & \textbf{\texttt{auto\_rec} $-$ 行（95\% CI）} & \textbf{$W/L$} & \textbf{$p_{\text{Holm}}$} \\
 \midrule
-Greedy / \textsc{SC@5} / \textsc{SC@10} (\%) & 64.0 / 65.0 / 66.0 & 72.0 / 70.0 / 72.0 & 77.0 / 79.0 / 77.0 & 71.0 / 71.3 / 71.7 & 74.5 / 74.5 / 74.5 \\
-共识--可靠性准确率断层（5/5 vs.\ 分歧） & $+24.8\pp$ & $+32.4\pp$ & $+40.5\pp$ & $+30.6\pp$ & $+36.1\pp$ \\
-\texttt{cal50} 阈值 $\theta_{\text{cal}}$（\texttt{hard} / \texttt{unan}） & \textbf{0.165 / 0.159} & 0.643 / 0.614 & 0.655 / 0.566 & --- & --- \\
-自验证器状态（\texttt{cal50} $F_1$） & \textbf{100\% 奉承坍塌} & 具判别力 (0.36 / 0.65) & 高锐度 (\textbf{0.77 / 0.77}) & --- & --- \\
+\textsc{Greedy}（单次 Teacher CoT） & 83.50\% & 88.50\% & 78.50\% & 1.00 & --- & $+2.67\pp$ & --- & --- \\
+\textsc{SC@5}（无状态投票） & 84.83\% & 90.83\% & 78.83\% & 5.00 & --- & $+1.33\pp$ & --- & --- \\
+\textbf{\textsc{Adaptive SC@10}}（无状态参照） & \textbf{86.25\%} & 91.83\% & \textbf{80.67\%} & \textbf{6.18} & \textbf{3.42M} & $-0.08\pp$ $[-1.08,+0.92]$ & 17 / 18 & 1.000 (H1 零假设) \\
+\textsc{Adaptive SC@15}（调用数对齐） & 86.08\% & \textbf{92.33\%} & 79.83\% & 7.39 & 4.12M & $+0.08\pp$ $[-0.92,+1.08]$ & 20 / 19 & 1.000 (S2) \\
 \midrule
-\texttt{hard\_rec} 写入准确率 (\%) & 58.7 (54/92) & 60.0 (15/25) & \textbf{70.0} (14/20) & --- & --- \\
-\texttt{hard\_rec} 准确率（vs.\ \textsc{SC@10}） & 63.0 (\textbf{$-3.0$}) & 72.0 ($0.0$) & \textbf{83.0 ($\mathbf{+6.0}$)} & 72.7 ($+1.0$) & \textbf{77.5 ($+3.0$)} \\
-\texttt{hard\_rec} 后半段（vs.\ \textsc{SC@10}） & 55.8 (\textbf{$-9.6$}) & 71.2 ($+1.9$) & \textbf{86.5 ($\mathbf{+11.5}$)} & 71.2 ($+1.3$) & \textbf{77.9 ($+5.8$)} \\
-\texttt{hard} 顺序因果（循环 $-$ 打乱） & \textbf{$-3.0\pp$} & $+1.0\pp$ & \textbf{$+4.0\pp$} (7/3) & $+0.7\pp$ & $+2.5\pp$ \\
+\textsc{MM-DynamicCheatsheet} & 83.42\% & 89.17\% & 77.67\% & 7.00 & 4.07M & $\mathbf{+2.75\pp}$ $[+1.08,+4.50]$ & \textbf{72 / 39} & $\mathbf{0.0179^*}$ (S2) \\
+\textsc{MM-ReMem}（Evo-Memory） & 84.67\% & 89.83\% & 79.50\% & 6.00 & 4.06M & $+1.50\pp$ $[-0.17,+3.17]$ & 60 / 42 & 0.643 (S2) \\
+\textsc{MM-ExpeL} & 84.83\% & 90.00\% & 79.67\% & 5.96 & 3.76M & $+1.33\pp$ $[-0.25,+2.83]$ & 53 / 37 & 0.680 (S2) \\
 \midrule
-\texttt{unanimous\_rec} 写入准确率 (\%) & \textbf{82.4} (28/34) & \textbf{83.6} (51/61) & \textbf{85.9} (67/78) & \textbf{83.9} & \textbf{84.8} \\
-\texttt{unanimous\_rec} 准确率（vs.\ \textsc{SC@10}） & \textbf{66.0 ($0.0$)} & \textbf{74.0 ($+2.0$, 2/0)} & \textbf{81.0 ($+4.0$, 6/2)} & \textbf{73.7 ($+2.0$)} & \textbf{77.5 ($+3.0$)} \\
-容量交叉（\texttt{unan\_rec} $-$ \texttt{hard\_rec}） & $\mathbf{+3.0\pp}$ & $\mathbf{+2.0\pp}$ & $\mathbf{-2.0\pp}$ & $+1.0\pp$ & $0.0\pp$ \\
+\autottcl{}（乱序流） & 86.17\% & 92.00\% & 80.33\% & 8.20 & 5.16M & $0.00\pp$ $[-1.00,+1.00]$ & 18 / 18 & 1.000 (H2 零假设) \\
+\textbf{\autottcl{}（循环流）} & 86.17\% & 92.17\% & 80.17\% & 8.35 & 5.45M & --- & --- & --- \\
 \bottomrule
 \end{tabular}
 }
 \end{table*}
 
-在 \textsc{ScienceQA} \texttt{eval100}（$N{=}300$，表~\ref{tab:phase_transition}、图~\ref{fig:phase_transition}b--\ref{fig:consensus_purity}a）上显现三大耦合现象：
+表~\ref{tab:confirmatory_n1200} 与图~\ref{fig:confirmatory_n1200} 给出主确证池结果（逐单元明细与全部 12 份冻结 \texttt{policy.json} 见附录表~\ref{tab:confirm_cells}--\ref{tab:confirm_policies}），呈现三项核心结论：
+
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{普适共识--可靠性规律。} 首轮 $5/5$ 全一致伪标签准确率达 $82.4\%\text{--}85.9\%$（$N{=}300$ 合并 $83.89\%$），而分歧 \textsc{SC@10} 仅 $57.6\% / 50.0\% / 45.5\%$；随规模增长，全一致覆盖率（$34\% \to 68\% \to 78\%$）与准确率断层单调拉大（\textbf{$+24.8 \to +32.4 \to +40.5\pp$}）。
-  \item \textbf{3B 验证器奉承坍塌。} 3B 自验证器在 \texttt{cal50} 上放行 $96.8\%$（\texttt{unan}）与 $58.4\%$（\texttt{hard}），阈值塌至 $0.1585 / 0.1647$，\texttt{eval100} 上 $65/65{=}100\%$ 全放行（0 拒判）；7B 恢复判别力（$0.61\text{--}0.64$），8B 达高锐度（$F_1{=}0.77$）。
-  \item \textbf{\texttt{hard\_only} 区间跃迁 vs.\ \texttt{unanimous\_only} 全域安全。} 3B 上含噪 \texttt{hard\_only}（$58.7\%$）叠加奉承验证器引发恶性滚雪球（$63.0\%$，$-3.0\pp$；后半段 $55.77\%$，$-9.61\pp$；落后打乱 $-3.0\pp$）；7B 处临界点（$0.0\pp$）；8B 上在盲目 \textsc{SC@10} 失效处飙升至 \textbf{$83.0\%$}（\textbf{$+6.0\pp$}，$9/3$，CI $[0,+13]$；后半段 \textbf{$86.54\%$}, $+11.54\pp$），领先打乱 $+4.0\pp$ 并触发\emph{写入准确率自增强}（$60.9\% \to 70.0\%$）。相反，\texttt{unanimous\_only} 全域非负（$0.0 \to +2.0 \to +4.0\pp$），在 3B 彻底阻断中毒并在溶液浓度上大涨 \textbf{$+24.0\pp$}（附录表~\ref{tab:perskill_eval100}），7B 达 $2/0$ 零退化（vs.\ \textsc{SC@5} $+4.0\pp, 4/0$），构成精确交叉（$+3.0 \to +2.0 \to -2.0\pp$）。
+  \item \textbf{现有自进化记忆基线普遍劣于无状态共识。}相对 \textsc{Adaptive SC@10}（$86.25\%$，每题 $6.18$ 次调用），三种 2024--2026 记忆框架在相近或更高算力下均显著掉点：\textsc{MM-ExpeL} 仅 $84.83\%$（$-1.42\pp$，在 $5.96$ 次调用下仅持平 5 次调用的 \textsc{SC@5}）；\textsc{MM-ReMem} 为 $84.67\%$（$-1.58\pp$，低于 \textsc{SC@5}）；\textsc{MM-DynamicCheatsheet} 跌至 $83.42\%$（$-2.83\pp$，在 $7.00$ 次调用下甚至低于单次 \textsc{Greedy} 的 $83.50\%$）。在 \textsc{Qwen3-VL-8B} \textsc{ScienceQA-NewSkills}（无状态 \textsc{SC@10} 已达 $98.5\%$）上，无防护记忆更导致 \textsc{MM-DynamicCheatsheet} 暴跌 $-10.0\pp$ 至 $88.5\%$、\textsc{MM-ReMem} 跌 $-5.0\pp$ 至 $93.5\%$。
+  \item \textbf{\autottcl{} 跨家族有效消除记忆中毒。}依托分歧读门控与验证后纯文本注入，\autottcl{}（$86.17\%$）显著领先 \textsc{MM-DynamicCheatsheet} $\mathbf{+2.75\pp}$（$72\text{W}/39\text{L}, p_{\text{raw}}{=}0.0022, p_{\text{Holm}}{=}0.0179$），并领先 \textsc{MM-ExpeL} 与 \textsc{MM-ReMem} $+1.33\text{--}1.50\pp$。在最强底座 \textsc{Qwen3-VL-8B} 上，\autottcl{} 于 \textsc{ScienceQA-NewSkills} 达 $99.5\%$（$+1.0\pp, 2/0$）、于 \textsc{ChartQA} 达 $85.5\%$（$+0.5\pp, 1/0$），$400$ 条主确证题零损伤。
+  \item \textbf{主假设 H1 与 H2 严格为零假设。}在汇总 $N{=}1{,}200$ 上，\autottcl{} 既未超越算力对齐的 \textsc{Adaptive SC@10}（H1：$-0.08\pp, 17\text{W}/18\text{L}$，95\% CI $[-1.08,+0.92], p_{\text{Holm}}{=}1.0$），也未优于乱序对照（H2：$0.00\pp, 18\text{W}/18\text{L}, p_{\text{Holm}}{=}1.0$），且多消耗 $35\%$ 调用（$8.35$ vs.\ $6.18$/题）与 $59\%$ 输入 Token（$5.45\text{M}$ vs.\ $3.42\text{M}$）。分领域检验 S1 同样为零假设（\textsc{SQA-New} $+0.33\pp$，\textsc{ChartQA} $-0.50\pp$，均 $p_{\text{Holm}}{=}1.0$）。
 \end{enumerate}
 
-\subsection{因果干预：三阶段乘积瓶颈（$N{=}400$）}
-\label{sec:res_causal}
+\subsection{安全组（\texttt{S3}，$N{=}800$）与 GUI 智能体（$N{=}200$）}
+\label{sec:res_safety_gui}
+
+\paragraph{低容量安全熔断（\texttt{S3}，$N{=}800$；附录表~\ref{tab:safety_s3}）。}
+在 \textsc{ScienceQA-NewSkills} 上，\textsc{Qwen2.5-VL-3B}（$130/0$ 放行）与 \textsc{Gemma-3-4B-IT}（$42/0$ 放行）均触发 $100\%$ 校准奉承；\autottcl{} 无标签控制器均准确触发 \texttt{regime\_1\_sycophancy\_abstain} 熔断至 \textsc{Adaptive SC@10}。\footnote{在 \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills} 上，逻辑完全相同的两次 \texttt{pool10\_sc} 运行相差 $-3.0\pp$（$87.5\%$ vs.\ $84.5\%$，$17/200$ 贪心输出差异），源自 \texttt{vllm} 连续批处理 FP16 非确定性；详见附录~\ref{app:transparency}。}在 \textsc{ChartQA} 上，\autottcl{} 汇总领先 \textsc{SC@10} $+6.25\pp$（$53.50\%$ vs.\ $47.25\%, p_{\text{Holm}}{=}0.0067$），全部来自 \textsc{Qwen2.5-VL-3B} 跳涨 $+12.5\pp$（$40.5\% \to 53.0\%$），而 \textsc{Gemma-3-4B} 持平（$54.0\%$）。我们在第~\ref{sec:res_confounds} 节立即审计这 $+12.5\pp$ 的真实来源。
+
+\paragraph{GUI 智能体能力边界（\textsc{ScreenSpot-Workflow}，$N{=}200$；图~\ref{fig:confounds_gui}c，附录表~\ref{tab:screenspot}）。}
+在 4 选 1 Set-of-Mark GUI 定位任务上，任务能力将两款跨家族模型截然切分：
+高能力 \textsc{Qwen3-VL-8B}（\textsc{SC@10} $92.0\%$）上，\autottcl{} 实现无损提升（$93.0\%, 1\text{W}/0\text{L}$，使其在全部 $500$ 条未见样本上达成 $4\text{W}/0\text{L}$），\textsc{MM-ExpeL} 达 $95.0\%$，而 \textsc{MM-DynamicCheatsheet} 降至 $90.0\%$。
+低能力 \textsc{Gemma-3-12B-IT}（\textsc{SC@10} 仅 $42.0\%$，接近 $25\%$ 随机基线，且校准奉承达 $89\%\text{--}100\%$）上，\textbf{所有}记忆方法全部退化：\textsc{MM-ExpeL} $40.0\%$、\autottcl{} $37.0\%$、\textsc{MM-DynamicCheatsheet} $35.0\%$、\textsc{MM-ReMem} $30.0\%$（掉点 $-2.0$ 至 $-12.0\pp$；汇总 $N{=}200$：\autottcl{} $65.0\%$ vs.\ \textsc{SC@10} $67.0\%, p_{\text{Holm}}{=}0.688$）。
+
+\subsection{机制消融：揭示三类隐蔽混杂因素}
+\label{sec:res_confounds}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.86\textwidth]{figures/fig3_causal_intervention.pdf}
-  \vspace{-4pt}
-  \caption{\textbf{单变量因果干预消融（\texttt{3B Solver + 8B Verifier}，$N{=}400$）。}
-  \textbf{(a)} 仅替换验证器为 \textsc{Qwen3-VL-8B} 即治愈 Stage 2 奉承坍塌（\texttt{cal50} 通过率 $96.8\% \to 7.1\%$ / $58.4\% \to 9.4\%$，阈值 $0.16 \to 0.56$，评测拒判 $0\% \to 64.5\%$，Token 降 $24.6\%$）。
-  \textbf{(b)} 但 3B 在消除循环中毒（$-3.0 \to 0.0\pp$）后仍未超 \textsc{SC@10}（$63.0\text{--}64.0\%$ vs.\ $66.0\%$），证实三阶段乘积瓶颈。}
-  \label{fig:causal_intervention}
-\end{figure*}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{因果干预对照（\textsc{ScienceQA} \texttt{eval100}，$N{=}400$ 配对）。}仅换 8B 验证器治愈奉承并清零中毒，但 Stage 1/3 瓶颈仍限制 3B 低于 \textsc{SC@10}（$66.0\%$）。}
-\label{tab:causal}
-\vskip 0.05in
-\resizebox{\columnwidth}{!}{%
-\footnotesize
-\begin{tabular}{lcc}
-\toprule
-\textbf{指标 / 方法臂（\texttt{eval100}）} & \textbf{3B 自验证} & \textbf{3B + 8B 验证器} \\
-\midrule
-\texttt{cal50} \texttt{unan} 通过 / $\theta_{\text{cal}}$ & 96.8\% / 0.1585 & \textbf{7.1\% / 0.5576} \\
-\texttt{cal50} \texttt{hard} 通过 / $\theta_{\text{cal}}$ & 58.4\% / 0.1647 & \textbf{9.4\% / 0.5721} \\
-\texttt{eval} \texttt{unan\_rec} 放行 / 拒判 & 65 / 0 (0\%) & \textbf{27 / 49 (64.5\%)} \\
-\texttt{eval} \texttt{hard\_rec} Token / 调用 & 739K / 521 & \textbf{557K ($-$24.6\%)} / 247 \\
-\midrule
-\texttt{hard\_rec} 准确率 / (循环$-$打乱) & 63.0\% / $-3.0$ & \textbf{64.0\% / $0.0\pp$} \\
-\texttt{unan\_rec} 准确率（vs.\ \textsc{SC@10}） & 66.0\% ($0.0$) & 63.0\% ($-3.0$, 2/5) \\
-\texttt{unan\_shuf} / \texttt{hard\_shuf} & 64.0 / 66.0 & 65.0 / 64.0 \\
-\bottomrule
-\end{tabular}
-}
-\end{table}
-
-保持 3B 求解器、摘要器、提示词、向量与种子不变，\emph{仅}将 $\mathcal{V}$ 替换为 \textsc{Qwen3-VL-8B}（$N{=}400$；表~\ref{tab:causal}、图~\ref{fig:causal_intervention}）。结果彻底治愈奉承坍塌（\texttt{cal50} 通过率 $96.8\% \to 7.1\%$ / $58.4\% \to 9.4\%$；阈值 $0.16 \to 0.56$；评测拒判 $0\% \to 64.5\%$；Token 省 $24.6\%$；\texttt{hard\_rec} 升至 $64.0\%$ 且循环中毒归零 $-3.0 \to 0.0\pp$），但 3B 仍无法突破 \textsc{SC@10}（$63.0\text{--}64.0\%$ vs.\ $66.0\%$）。逐题溯源显示 7 处翻转中 4 处注入 0 条规则（采样波动），真正由规则触发的 3 题（1 胜 2 负）中：\texttt{idx=36}（胜）3B 准确抽象并执行了溶液比率公式；\texttt{idx=18}（负，\texttt{src\_ok=True}）3B 摘要\textbf{遗漏了磁力与距离的反比方向}；\texttt{idx=69}（负，\texttt{src\_ok=False}）3B 从 5/5 错题写出了错误数磁极启发式。由此因果确立\textbf{三阶段乘积瓶颈}：
-\begin{equation}
-\begin{aligned}
-  \text{净增益} \;\propto\;\;
-  & \underbrace{\text{规则抽象质量}}_{\text{Stage 1（摘要器）}}
-    \;\times\; \underbrace{\text{迁移判别力}}_{\text{Stage 2（验证器）}} \\
-  & \;\times\; \underbrace{\text{规则执行力}}_{\text{Stage 3（求解器）}}。
-\end{aligned}
-  \label{eq:bottleneck}
-\end{equation}
-单独修复 Stage 2 虽杜绝中毒并省 25\% 算力，但正收益要求三阶段共同跨过能力阈值。
-
-\subsection{长程持续流显著性与 4/4 顺序因果（$N{=}600$）}
-\label{sec:res_n600}
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.86\textwidth]{figures/fig4_scaled_n600_and_order.pdf}
-  \vspace{-4pt}
-  \caption{\textbf{7B+8B 联合长程持续流（$N{=}600$）与 4/4 顺序因果检验。}
-  \textbf{(a)} $N{=}600$ 上固定算法 \texttt{v8.1 hard\_rec}（$78.67\%$）显著击败 Greedy（$+4.67\pp, p{=}0.00050$）与 \textsc{SC@5}（$+2.67\pp, p{=}0.0166$），领先 \textsc{SC@10} $+2.00\pp$；最难技能（磁极，$N{=}150$）跃升 $+9.33\pp$（$p{=}0.0066$）与 $+15.33\pp$（vs.\ Greedy，$p{=}0.00019$）。
-  \textbf{(b)} 全部 4 组独立流上循环流 $4/4$ 击败打乱流（$+2.50\pp, 28/13, p{=}0.0275$，CI $[+0.50,+4.50]$），8B 两次复现写入准确率自增强。}
-  \label{fig:scaled_n600}
+  \includegraphics[width=0.90\textwidth]{figures/fig4_confounds_and_gui.pdf}
+  \vspace{-7pt}
+  \caption{\textbf{三类隐蔽评测混杂与 GUI 智能体能力边界。}
+  \textbf{(a)} 在 \textsc{Qwen3-VL-8B} \textsc{ScienceQA}-Hard（$N{=}100$）上，单次 \textsc{Vanilla VLM}（$254$ tok/题）与 \textsc{Random Rules} 均达 $82.0\%$，距 721 次调用的在线验证记忆（$83.0\%$）仅差 $1.0\pp$。
+  \textbf{(b)} 在 \textsc{Qwen2.5-VL-3B} \textsc{ChartQA}（$N{=}200$）上，准确率随未加框空输出率（$100\% \to 16\%$）单调攀升；静态、通用与随机提示已复现 $+7.5\text{--}8.0\pp$。
+  \textbf{(c)} 在 \textsc{ScreenSpot}（$N{=}200$）上，记忆有助于高能力 \textsc{Qwen3-8B}（$92\% \to 93\text{--}95\%$），却令低能力 \textsc{Gemma-3-12B} 在所有方法下全线退化（$42\% \to 30\text{--}40\%$）。}
+  \label{fig:confounds_gui}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{长程翻倍持续流（\texttt{eval200}）与 7B+8B 联合显著性总表（$N{=}600$）。}全部数值源自离线标准磁盘 JSON，0 截断。}
-\label{tab:scaled_n600}
-\vskip 0.05in
+\caption{\textbf{两处最大表面涨点的机制消融审计。}严格因果的 \texttt{Random Rules}（$j{<}t$，无验证器）、静态规则、通用提示与单次无约束 \textsc{Vanilla VLM} 揭示了主导表面记忆增益的三类混杂因素。}
+\label{tab:mechanism_ablations}
+\vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \small
-\begin{tabular}{llccccc}
+\begin{tabular}{lcccc|lccc}
 \toprule
-\textbf{范围 / 配对比较} & \textbf{$N$} & \textbf{方法 A vs.\ 基线 B} & \textbf{净增益（$\Delta$）} & \textbf{$W/L$} & \textbf{精确符号检验 $p$} & \textbf{95\% Boot.\ CI} \\
+\multicolumn{5}{c|}{\textbf{(A) \textsc{Qwen3-VL-8B} @ \textsc{ScienceQA} 困难技能（$N{=}100$）}} & \multicolumn{4}{c}{\textbf{(B) \textsc{Qwen2.5-VL-3B} @ \textsc{ChartQA}（$N{=}200$）}} \\
+\textbf{实验臂} & \textbf{准确率} & \textbf{vs.\ 在线 ($p$)} & \textbf{调用} & \textbf{Tok/调用} & \textbf{实验臂} & \textbf{准确率} & \textbf{vs.\ \textsc{SC@10} ($p$)} & \textbf{空 \texttt{\textbackslash boxed} 题数} \\
 \midrule
-\multicolumn{7}{l}{\textit{单底座合并（\texttt{eval100} + 全新互斥 \texttt{eval200}，各 $N{=}300$）}} \\
-\textsc{Qwen3-VL-8B}：\texttt{hard\_rec} vs.\ \textsc{SC@10} & 300 & \textbf{80.33} vs.\ 77.00 & $\mathbf{+3.33\pp}$ & 17/7 & 0.0639 & $\mathbf{[+0.33,+6.67]}$ \\
-\textsc{Qwen3-VL-8B}：\texttt{hard\_rec} / \texttt{unan\_rec} vs.\ Greedy & 300 & \textbf{80.33} vs.\ 74.67 & $\mathbf{+5.67\pp}$ & 25/8 (23/6) & $\mathbf{0.0046 / 0.0023}$ & $[+2.00,+9.33]$ \\
-\textsc{Qwen2.5-VL-7B}：\texttt{hard\_rec} vs.\ Greedy / \textsc{SC@5} & 300 & \textbf{77.00} vs.\ 73.33 / 74.67 & $+3.67 / +2.33\pp$ & 20/9 (11/4) & 0.061 / 0.119 & $[+0.33,+7.33]$ \\
-\midrule
-\multicolumn{7}{l}{\textit{7B + 8B 跨代联合持续流（$N{=}600$，单一固定算法）}} \\
-\textbf{\texttt{v8.1 hard\_rec} vs.\ Greedy} & 600 & \textbf{78.67} vs.\ 74.00 & $\mathbf{+4.67\pp}$ & 45/17 & $\mathbf{0.00050^{***}}$ & $\mathbf{[+2.17,+7.33]}$ \\
-\textbf{\texttt{v8.2 unan\_rec} vs.\ Greedy} & 600 & \textbf{78.17} vs.\ 74.00 & $\mathbf{+4.17\pp}$ & 40/15 & $\mathbf{0.00102^{**}}$ & $\mathbf{[+1.83,+6.67]}$ \\
-\textbf{\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@5}} & 600 & \textbf{78.67} vs.\ 76.00 & $\mathbf{+2.67\pp}$ & 28/12 & $\mathbf{0.01659^{*}}$ & $\mathbf{[+0.67,+4.67]}$ \\
-\textbf{\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@10}（无记忆）} & 600 & \textbf{78.67} vs.\ 76.67 & $\mathbf{+2.00\pp}$ & 24/12 & 0.06525 & $\mathbf{[0.00,+4.00]}$ \\
-\midrule
-\multicolumn{7}{l}{\textit{顺序因果检验（4/4 流：7B \texttt{unan} + 8B \texttt{hard}）与最难视觉推理技能}} \\
-\textbf{顺序因果：循环流 vs.\ 打乱流} & 600 & \textbf{78.17} vs.\ 75.67 & $\mathbf{+2.50\pp}$ & \textbf{28/13} & $\mathbf{0.02753^{*}}$ & $\mathbf{[+0.50,+4.50]}$ \\
-\textbf{最难技能（磁极）：\texttt{unan\_rec} vs.\ \textsc{SC@10}} & 150 & \textbf{56.67} vs.\ 47.33 & $\mathbf{+9.33\pp}$ & \textbf{19/5} & $\mathbf{0.00661^{**}}$ & $\mathbf{[+3.33,+16.00]}$ \\
-\textbf{最难技能（磁极）：\texttt{unan\_rec} vs.\ Greedy} & 150 & \textbf{56.67} vs.\ 41.33 & $\mathbf{+15.33\pp}$ & \textbf{30/7} & $\mathbf{0.00019^{***}}$ & $\mathbf{[+8.00,+23.33]}$ \\
-\textbf{最难技能（磁极）：\texttt{hard\_rec} vs.\ \textsc{SC@10}} & 150 & \textbf{55.33} vs.\ 47.33 & $\mathbf{+8.00\pp}$ & \textbf{18/6} & $\mathbf{0.02266^{*}}$ & $\mathbf{[+2.00,+14.67]}$ \\
+\textsc{Greedy}（2 句受限 CoT） & 77.0\% & $-6.0\pp$ & 100 & 72.4 & \textsc{Vanilla VLM}（单次） & 0.0\% & $-40.5\pp$ & \textbf{200 / 200} \\
+\textsc{SC@5} / \textsc{Adaptive SC@10} & 79.0 / 77.0\% & $-4.0 / -6.0\pp$ & 500 / 610 & 68.6 & \textsc{Greedy}（结构化 CoT） & 24.0\% & $-16.5\pp$ & 112 / 200 \\
+\textsc{Static Rules}（静态规则） & 78.0\% & $-5.0\pp$ (.227) & 610 & 68.5 & \textsc{SC@5} / \textsc{SC@10} & 28.5 / 40.5\% & $-12.0$ / --- & 104 / 69 \\
+\textsc{Prompt Only}（通用清单） & 79.0\% & $-4.0\pp$ (.388) & 610 & 69.2 & \textsc{Prompt Only}（通用清单） & \textbf{48.5\%} & $+8.0\pp$ (.0037) & 61 / 200 \\
+\textbf{\textsc{Vanilla VLM}（单次自由 CoT）} & \textbf{82.0\%} & $-1.0\pp$ (1.00) & \textbf{100} & \textbf{253.6} & \textsc{Static Rules}（静态规则） & \textbf{48.0\%} & $+7.5\pp$ (.0041) & 56 / 200 \\
+\textbf{\textsc{Random Rules}（因果 $j{<}t$）} & \textbf{82.0\%} & $-1.0\pp$ (1.00) & 610 & 68.9 & \textsc{Random Rules}（因果随机） & \textbf{48.0\%} & $+7.5\pp$ (.0059) & 53 / 200 \\
+\textbf{\textsc{Online Verified}（\mmttcl{}）} & \textbf{83.0\%} & --- & 721 & 69.8 & \textbf{\autottcl{}（\texttt{hard}）} & \textbf{53.0\%} & $+12.5\pp$ (.0002) & \textbf{32 / 200} \\
 \bottomrule
 \end{tabular}
 }
 \end{table*}
 
-在全新互斥且流长翻倍的 \texttt{eval200}（$4{\times}50$，7B+8B 合并 $N{=}600$；表~\ref{tab:scaled_n600}、图~\ref{fig:scaled_n600}）上得出四项关键结论：（1）\emph{流长--可靠性交互}：50 题/技能下 7B \texttt{hard\_rec} 累计 62 次验证注入，写入准确率由 $60.0\% \to 66.3\%$，以 $79.5\%$ 反超 \textsc{SC@10}（$78.5\%$）与 \texttt{unanimous\_rec}（$77.0\%$）并成为 7B 合并冠军（$77.00\%$）；8B \texttt{eval200} 单次 \texttt{unanimous\_rec} 达 $80.0\%$（$+6.5\pp, p{=}0.0010$），\texttt{hard\_rec} 复现自增强（$52.3\% \to 59.5\%$）。（2）\emph{跨代统一冠军（$N{=}600$）}：固定 \texttt{v8.1 hard\_rec}（$78.67\%$）显著击败 Greedy（\textbf{$+4.67\pp$}, $p{=}0.00050$）与 \textsc{SC@5}（\textbf{$+2.67\pp$}, $p{=}0.0166$），领先 \textsc{SC@10} \textbf{$+2.00\pp$}（8B 单独 \textbf{$+3.33\pp$}, CI $[+0.33,+6.67]$）。（3）\emph{4/4 顺序因果}：全部 4 流上循环流均胜打乱流（合并 \textbf{$+2.50\pp$}, $28/13, p{=}0.0275$, CI $[+0.50,+4.50]$）。（4）\emph{最难技能跃升（$N{=}150$）}：磁极技能上 \texttt{unanimous\_rec} 相对 \textsc{SC@10} 飙升 \textbf{$+9.33\pp$}（$19/5, p{=}0.0066$）、相对 Greedy 飙升 \textbf{$+15.33\pp$}（$p{=}0.00019$），\texttt{hard\_rec} 亦涨 $+8.00\pp$（$p{=}0.0227$）。
-
-\subsection{异构安全边界（\textsc{MathVista-MC}，$N{=}100$）}
-\label{sec:res_hetero}
-在粗粒度 \textsc{MathVista-MC} 任务块持续流（7B，$4{\times}25$；完整分块见附录表~\ref{tab:hetero}）上，块内视觉题型高度异构。冻结 \texttt{method\_transfer\_v2} 验证器准确拒判 $37/38$ 候选；得益于 \texttt{pool10\_hard\_rule} 原生回退机制，\texttt{v8.1 hard\_rec} 相对 \textsc{SC@10} 保持精确\textbf{$0/0$ 无损回退}（$75.0\%$，相对 Greedy $+4.0\pp$、相对 \textsc{SC@5} $+3.0\pp$、几何 $+12.0\pp$）。
+为何探索阶段 \textsc{Qwen3-VL-8B} \textsc{ScienceQA}-Hard 提升了 $+6.0\pp$（$77\% \to 83\%$），确证阶段 \textsc{Qwen2.5-VL-3B} \textsc{ChartQA} 跃升了 $+12.5\pp$（$40.5\% \to 53.0\%$）？我们在两处运行四组无标签机制消融（表~\ref{tab:mechanism_ablations}，图~\ref{fig:confounds_gui}a--b）：
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{混杂 1 —— 受限思维链基线压制：}标准 Teacher 提示要求 2 句简短推理（均值 $72.4$ 生成 Token/调用），导致 \textsc{Qwen3-VL-8B} 的 \textsc{Greedy} 与 \textsc{SC@10} 均止步 $77.0\%$。仅撤掉长度约束，单次前向的 \textsc{Vanilla VLM}（$253.6$ Token/调用）即直达 $\mathbf{82.0\%}$（仅 $100$ 次调用），与 $721$ 次调用的在线验证记忆（$83.0\%$）无统计差异（$12\text{W}/11\text{L}, p{=}1.0$）。人为简短的基线会虚增表面记忆增益。
+  \item \textbf{混杂 2 —— 随机规则安慰剂效应：}向 \textsc{Qwen3-VL-8B} 均匀随机注入严格因果的历史规则（$j{<}t$，无语义检索、无验证器）同样达到 $\mathbf{82.0\%}$，吃掉了相对 \textsc{SC@10} $6\pp$ 涨幅中的 $5\pp$，语义检索与验证的真实增量仅余不显著的 $+1.0\pp$（$4\text{W}/3\text{L}, p{=}1.0$）。在 4 技能流中，随机历史规则主要起到领域风格推理提示的作用。
+  \item \textbf{混杂 3 —— 输出格式脚手架效应：}在 \textsc{Qwen2.5-VL-3B} \textsc{ChartQA} 上，\textsc{Vanilla VLM} 为 $0.0\%$ 纯因 $200/200$ 题均未输出 \texttt{\textbackslash boxed\{\}}。沿阶梯上升时，空框题数单调骤降（$200 \to 112 \to 69 \to 61 \to 56 \to 53 \to 32$）。关键在于，不含任何在线学习的 \textsc{Prompt Only}（$48.5\%, +8.0\pp, p{=}0.0037$）、\textsc{Static Rules}（$48.0\%, +7.5\pp$）与 \textsc{Random Rules}（$48.0\%, +7.5\pp$）已复现 \autottcl{} $+12.5\pp$ 涨幅的近三分之二，证明小模型上的巨额“自进化涨点”很大程度上来自格式遵循而非视觉推理迁移。
+\end{enumerate}

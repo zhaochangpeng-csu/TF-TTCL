@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate publication-grade vector figures (PDF + 300-DPI PNG) for the MM-TTCL paper.
+"""Generate 4 publication-grade ICML 2026 vector figures (PDF + 300-DPI PNG).
 
-All numbers are sourced strictly from verified offline scoring JSONs and reports in docs/results/.
+All numbers are sourced strictly from audited offline JSONs and reports in docs/results/.
 """
 from __future__ import annotations
 
@@ -9,42 +9,41 @@ from pathlib import Path
 import numpy as np
 import matplotlib as mpl
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "figures"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Clean NeurIPS / ICML publication styling (Okabe-Ito colorblind-safe palette)
 mpl.rcParams.update({
     "font.family": "DejaVu Sans",
-    "font.size": 10.5,
-    "axes.titlesize": 11.5,
+    "font.size": 10.0,
+    "axes.titlesize": 11.0,
     "axes.titleweight": "bold",
-    "axes.labelsize": 10.5,
+    "axes.labelsize": 10.0,
     "axes.labelweight": "bold",
-    "xtick.labelsize": 9.5,
-    "ytick.labelsize": 9.5,
-    "legend.fontsize": 9.0,
+    "xtick.labelsize": 9.0,
+    "ytick.labelsize": 9.0,
+    "legend.fontsize": 8.6,
     "legend.frameon": True,
-    "legend.framealpha": 0.92,
+    "legend.framealpha": 0.94,
     "legend.edgecolor": "#CCCCCC",
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
-    "grid.alpha": 0.25,
+    "grid.alpha": 0.24,
     "grid.linestyle": "--",
     "savefig.dpi": 300,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
 })
 
+# Okabe-Ito colorblind-safe palette
 C_BLUE = "#0072B2"
 C_TEAL = "#009E73"
 C_VERM = "#D55E00"
 C_ORANGE = "#E69F00"
 C_PURPLE = "#CC79A7"
 C_SKY = "#56B4E9"
-C_GRAY = "#666666"
+C_GRAY = "#6E6E6E"
 C_DARK = "#222222"
 
 
@@ -54,325 +53,357 @@ def save_fig(fig: plt.Figure, name: str) -> None:
     plt.close(fig)
 
 
-def make_fig1_phase_transition() -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.7))
-    fig.subplots_adjust(wspace=0.26)
-
-    # Panel (a): Blind Test-Time Scaling Sign-Flip on heldout300 (N=900)
-    models = ["Qwen2.5-VL-3B\n(Low Capacity)", "Qwen2.5-VL-7B\n(Mid Capacity)", "Qwen3-VL-8B\n(Sharp Next-Gen)"]
-    x = np.arange(len(models))
-    w = 0.34
-
-    avg_delta = [3.90, 2.84, -2.13]
-    mv_delta = [12.00, 4.00, -3.00]
-
-    ax1.axhspan(-7.5, 0, color="#FDECEA", alpha=0.55, zorder=0)
-    ax1.axhline(0, color=C_DARK, linewidth=1.1, linestyle="-", zorder=2)
-
-    b1 = ax1.bar(x - w / 2, avg_delta, w, color=C_BLUE, edgecolor=C_DARK, linewidth=0.7,
-                 label="3-Bench Avg (SC@10 − Greedy)", zorder=3)
-    b2 = ax1.bar(x + w / 2, mv_delta, w, color=C_ORANGE, edgecolor=C_DARK, linewidth=0.7,
-                 label="MathVista MC (SC@10 − Greedy)", zorder=3)
-
-    for bars, notes in [
-        (b1, ["+3.90*\n(p=.023)", "+2.84", "−2.13"]),
-        (b2, ["+12.0**\n(p=.0018)", "+4.0", "−3.0\n(−5.0 vs SC@5)"]),
-    ]:
-        for bar, txt in zip(bars, notes):
-            val = bar.get_height()
-            if val >= 0:
-                ax1.text(bar.get_x() + bar.get_width() / 2, val + 0.35, txt,
-                         ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=C_DARK)
-            else:
-                ax1.text(bar.get_x() + bar.get_width() / 2, val - 0.35, txt,
-                         ha="center", va="top", fontsize=8.2, fontweight="bold", color="#9B1C1C")
-
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(models)
-    ax1.set_ylabel("Accuracy Gain over Greedy (pp)")
-    ax1.set_ylim(-6.5, 15.2)
-    ax1.set_title("(a) Blind Test-Time Scaling Sign-Flip (heldout300, N=900)")
-    ax1.legend(loc="upper right", frameon=True)
-    ax1.text(0.03, 0.06, "Degradation Zone\n(high-temp noise dilutes greedy)",
-             transform=ax1.transAxes, fontsize=8.3, color="#9B1C1C", style="italic")
-
-    # Panel (b): Online Verified Memory Phase Transition (SQA Continual eval100, 2x2)
-    x2 = np.arange(3)
-    hard_vs_sc10 = [-3.0, 0.0, 6.0]
-    unan_vs_sc10 = [0.0, 2.0, 4.0]
-    hard_rec_shuf = [-3.0, 1.0, 4.0]
-
-    # Regime shading
-    ax2.axvspan(-0.35, 0.45, color="#FDECEA", alpha=0.45, zorder=0)
-    ax2.axvspan(0.45, 1.55, color="#FFF8E1", alpha=0.55, zorder=0)
-    ax2.axvspan(1.55, 2.35, color="#E8F5E9", alpha=0.55, zorder=0)
-    ax2.axhline(0, color=C_DARK, linewidth=1.1, linestyle="-", zorder=2)
-
-    ax2.plot(x2, hard_vs_sc10, "-o", color=C_VERM, linewidth=2.4, markersize=8,
-             label="Contrastive hard_rec − SC@10", zorder=4)
-    ax2.plot(x2, unan_vs_sc10, "-s", color=C_TEAL, linewidth=2.4, markersize=7.5,
-             label="High-Reliability unan_rec − SC@10", zorder=4)
-    ax2.plot(x2, hard_rec_shuf, "--^", color=C_PURPLE, linewidth=1.9, markersize=7,
-             label="Order Effect (hard Rec − Shuf)", zorder=3)
-
-    # Non-overlapping point labels
-    offsets_hard = [(0.0, -0.85), (0.06, -0.85), (-0.02, 0.72)]
-    for xi, yi, (dx, dy) in zip(x2, hard_vs_sc10, offsets_hard):
-        ax2.text(xi + dx, yi + dy, f"{yi:+.1f} pp", ha="center", va="center",
-                 fontsize=8.6, fontweight="bold", color=C_VERM)
-
-    offsets_unan = [(0.0, 0.72), (-0.04, 0.72), (0.02, -0.82)]
-    for xi, yi, (dx, dy) in zip(x2, unan_vs_sc10, offsets_unan):
-        ax2.text(xi + dx, yi + dy, f"{yi:+.1f} pp", ha="center", va="center",
-                 fontsize=8.6, fontweight="bold", color=C_TEAL)
-
-    ax2.text(0.0, 9.0, "Regime I\nSycophancy\n(th=0.16)", ha="center", va="top", fontsize=8.0, color="#9B1C1C", fontweight="bold")
-    ax2.text(1.0, 9.0, "Regime II\nCritical Zone\n(F1=0.36/0.65)", ha="center", va="top", fontsize=8.0, color="#8D6E00", fontweight="bold")
-    ax2.text(2.0, 9.0, "Regime III\nVirtuous Cycle\n(F1=0.77, Late 86.5%)", ha="center", va="top", fontsize=8.0, color="#1B5E20", fontweight="bold")
-
-    ax2.set_xticks(x2)
-    ax2.set_xticklabels(["Qwen2.5-VL-3B", "Qwen2.5-VL-7B", "Qwen3-VL-8B"])
-    ax2.set_ylabel("Continual Memory Gain (pp)")
-    ax2.set_xlim(-0.38, 2.38)
-    ax2.set_ylim(-4.8, 9.5)
-    ax2.set_title("(b) Online Self-Evolution Regime Shift (SQA Continual)")
-    ax2.legend(loc="lower right", frameon=True, fontsize=8.3)
-
-    save_fig(fig, "fig1_phase_transition")
-
-
-def make_fig2_consensus_purity() -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 4.7))
-    fig.subplots_adjust(wspace=0.46)
-
-    # Panel (a): Label-Free Consensus-Purity Law
-    groups = [
-        "3B\n(eval100)\n5/5 cov: 34%",
-        "7B\n(eval100)\n5/5 cov: 68%",
-        "8B-NextGen\n(eval100)\n5/5 cov: 78%",
-        "7B+8B Pooled\n(N=600)\n5/5 cov: 73%",
-    ]
-    unan_acc = [82.4, 82.4, 85.9, 84.9]
-    dis_acc = [57.6, 50.0, 45.5, 54.6]
-    gaps = [24.8, 32.4, 40.5, 30.3]
-
-    x = np.arange(len(groups))
-    w = 0.35
-    b1 = ax1.bar(x - w / 2, unan_acc, w, color=C_TEAL, edgecolor=C_DARK, linewidth=0.7,
-                 label="Unanimous 5/5 Pseudo-Labels")
-    b2 = ax1.bar(x + w / 2, dis_acc, w, color=C_VERM, edgecolor=C_DARK, linewidth=0.7, alpha=0.88,
-                 label="Disagreement Items (SC@10)")
-
-    for i, (u, d, g) in enumerate(zip(unan_acc, dis_acc, gaps)):
-        ax1.text(x[i] - w / 2, u + 1.2, f"{u:.1f}%", ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=C_TEAL)
-        ax1.text(x[i] + w / 2, d + 1.2, f"{d:.1f}%", ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=C_VERM)
-        ax1.annotate(f"+{g:.1f} pp", xy=(x[i], max(u, d) + 7.5), ha="center", va="bottom",
-                     fontsize=8.3, fontweight="bold", color=C_DARK,
-                     bbox=dict(boxstyle="round,pad=0.22", fc="#F3F4F6", ec="#9CA3AF", lw=0.7))
-
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(groups, fontsize=8.8)
-    ax1.set_ylabel("True Pseudo-Label Accuracy (%)")
-    ax1.set_ylim(25, 105)
-    ax1.set_title("(a) Universal Label-Free Consensus-Reliability Gap")
-    ax1.legend(loc="lower left", frameon=True)
-
-    # Panel (b): Diagnostic Evolution on Qwen2.5-VL-7B heldout300 (N=300)
-    methods = [
-        "Direct TF-TTCL (v1)",
-        "v3 Decoupled (no ACG)",
-        "v6.1 Adjudication",
-        "Greedy",
-        "v5 ACG-Lite",
-        "SC@5",
-        "v7.1 Full (MultiView+Mem)",
-        "Modality-Adaptive",
-    ]
-    scores = [78.90, 80.80, 82.80, 83.03, 83.33, 84.03, 85.70, 86.93]
-    colors = [C_VERM, "#E69F00", "#888888", C_GRAY, C_SKY, C_GRAY, C_BLUE, C_TEAL]
-
-    y = np.arange(len(methods))
-    bars = ax2.barh(y, scores, height=0.64, color=colors, edgecolor=C_DARK, linewidth=0.65)
-    ax2.axvline(84.03, color=C_GRAY, linestyle=":", linewidth=1.1)
-
-    notes = [
-        "78.90% (−5.13 vs SC@5, p=.017)",
-        "80.80%",
-        "82.80%",
-        "83.03%",
-        "83.33% (−57% tok)",
-        "84.03%",
-        "85.70% (+6.80 vs v1, p=.0005)",
-        "86.93% (−61% calls vs v1)",
-    ]
-    for bar, txt in zip(bars, notes):
-        ax2.text(bar.get_width() + 0.18, bar.get_y() + bar.get_height() / 2, txt,
-                 ha="left", va="center", fontsize=8.3, fontweight="bold", color=C_DARK)
-
-    ax2.set_yticks(y)
-    ax2.set_yticklabels(methods, fontsize=8.8)
-    ax2.set_xlabel("3-Benchmark Mean Accuracy on heldout300 (%, N=300)")
-    ax2.set_xlim(75.5, 93.8)
-    ax2.set_title("(b) From Direct-Transfer Collapse to MM-TTCL (7B)")
-
-    save_fig(fig, "fig2_consensus_purity")
-
-
-def make_fig3_causal_intervention() -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.7))
+def make_fig1_crossfamily_regimes() -> None:
+    """Fig 1: Cross-family verifier sycophancy & competence-vs-scale regimes on ScienceQA eval100 (6 models)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.4))
     fig.subplots_adjust(wspace=0.28)
 
-    # Panel (a): Stage 2 Cured (Sycophancy Eliminated)
-    metrics = ["cal50 Unan.\nAccept Rate", "cal50 Hard\nAccept Rate", "eval100 Unan.\nReject Rate", "Frozen Thresh.\n(Unan. ×100)"]
-    self_3b = [96.8, 58.4, 0.0, 15.85]
-    dec_3b8b = [7.1, 9.4, 64.5, 55.76]
+    models = [
+        "Qwen2.5\n3B",
+        "Qwen3\n4B*",
+        "Gemma-3\n4B",
+        "Gemma-3\n12B",
+        "Qwen2.5\n7B",
+        "Qwen3\n8B",
+    ]
+    x = np.arange(len(models))
 
-    x = np.arange(len(metrics))
+    # Panel (a): Zero-label cal50 verifier acceptance rate & sycophancy boundary
+    accept_unan = [96.8, 0.0, 96.1, 30.1, 25.0, 20.0]
+    theta_unan = [0.16, 0.0, 0.16, 0.52, 0.61, 0.57]
+    bar_colors = [C_VERM, C_GRAY, C_VERM, C_SKY, C_BLUE, C_TEAL]
+
+    ax1.axhspan(85, 108, color="#FDECEA", alpha=0.65, zorder=0)
+    ax1.axhline(85, color="#B91C1C", linewidth=1.2, linestyle="--", zorder=2)
+    bars = ax1.bar(x, accept_unan, width=0.58, color=bar_colors, edgecolor=C_DARK, linewidth=0.75, zorder=3)
+
+    labels_a = [
+        "96.8%\n($\\theta$=.16)",
+        "0 rules\n(JSON fail)",
+        "96.1%\n($\\theta$=.16)",
+        "30.1%\n($\\theta$=.52)",
+        "25.0%\n($\\theta$=.61)",
+        "20.0%\n($\\theta$=.57)",
+    ]
+    for bar, txt, val in zip(bars, labels_a, accept_unan):
+        y_pos = val + 2.0 if val < 88 else val + 1.5
+        ax1.text(bar.get_x() + bar.get_width() / 2, y_pos, txt,
+                 ha="center", va="bottom", fontsize=7.9, fontweight="bold", color=C_DARK)
+
+    ax1.text(3.85, 96.5, "Regime I Sycophancy\n(>85% accept)",
+             ha="center", va="center", fontsize=8.3,
+             fontweight="bold", color="#991B1B")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(models)
+    ax1.set_ylabel("cal50 Verifier Accept Rate (%)")
+    ax1.set_ylim(0, 116)
+    ax1.set_title("(a) Cross-Family Verifier Sycophancy (cal50, Zero Labels)")
+
+    # Panel (b): Task-specific SC@10 baseline vs hard_rec / unan_rec delta on ScienceQA eval100
+    sc10 = [66.0, 72.0, 61.0, 61.0, 72.0, 77.0]
+    hard_delta = [-3.0, 0.0, 5.0, -3.0, 0.0, 6.0]
+    unan_delta = [0.0, 0.0, -2.0, -1.0, 2.0, 4.0]
+    w = 0.34
+
+    ax2.axhspan(-5.5, 0, color="#FDECEA", alpha=0.45, zorder=0)
+    ax2.axhline(0, color=C_DARK, linewidth=1.1, zorder=2)
+
+    b_h = ax2.bar(x - w / 2, hard_delta, w, color=C_VERM, edgecolor=C_DARK, linewidth=0.7,
+                  label="hard_only − SC@10", zorder=3)
+    b_u = ax2.bar(x + w / 2, unan_delta, w, color=C_TEAL, edgecolor=C_DARK, linewidth=0.7,
+                  label="unanimous_only − SC@10", zorder=3)
+
+    for bars_grp in (b_h, b_u):
+        for bar in bars_grp:
+            val = bar.get_height()
+            if val > 0:
+                ax2.text(bar.get_x() + bar.get_width() / 2, val + 0.22, f"+{val:.0f}",
+                         ha="center", va="bottom", fontsize=8.0, fontweight="bold", color=C_DARK)
+            elif val < 0:
+                ax2.text(bar.get_x() + bar.get_width() / 2, val - 0.25, f"{val:.0f}",
+                         ha="center", va="top", fontsize=8.0, fontweight="bold", color="#991B1B")
+            else:
+                ax2.text(bar.get_x() + bar.get_width() / 2, 0.22, "0",
+                         ha="center", va="bottom", fontsize=7.8, color=C_GRAY)
+
+    # Annotate SC@10 baseline competence along bottom
+    for xi, base in zip(x, sc10):
+        ax2.text(xi, -4.95, f"SC10:{base:.0f}%", ha="center", va="bottom", fontsize=7.4, color=C_GRAY)
+
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(models)
+    ax2.set_ylabel("Accuracy Gain over SC@10 (pp)")
+    ax2.set_ylim(-5.4, 8.2)
+    ax2.set_title("(b) Competence vs. Scale on ScienceQA Hard-Skill (eval100)")
+    ax2.legend(loc="upper left", frameon=True)
+
+    fig.text(0.5, -0.02, "*Qwen3-VL-4B failed 100% of 160-tok JSON rule syntheses (0 rules); Auto-MM-TTCL abstained losslessly to SC@10 (72.0%).",
+             ha="center", fontsize=8.2, color=C_GRAY, style="italic")
+    save_fig(fig, "fig1_crossfamily_regimes")
+
+
+def make_fig2_causal_5cell() -> None:
+    """Fig 2: Complete 5-Cell Quantitative Causal Decomposition + Consensus-Reliability Gap."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.4))
+    fig.subplots_adjust(wspace=0.30)
+
+    # Panel (a): 5-Cell Causal Swap (ScienceQA eval100, N=100)
+    cells = [
+        "Cell 1\n3B/3B/3B",
+        "Cell 2\n3B/8B/3B",
+        "Cell 3\n8B/8B/3B",
+        "Cell 4\n3B/8B/8B",
+        "Cell 5\n8B/8B/8B",
+    ]
+    x = np.arange(len(cells))
+    hard_delta = [-3.0, -2.0, -6.0, 3.0, 6.0]
+    unan_delta = [0.0, -3.0, 0.0, 3.0, 4.0]
     w = 0.35
-    b1 = ax1.bar(x - w / 2, self_3b, w, color=C_VERM, edgecolor=C_DARK, linewidth=0.7, alpha=0.88,
-                 label="3B Self-Verified (Baseline)")
-    b2 = ax1.bar(x + w / 2, dec_3b8b, w, color=C_BLUE, edgecolor=C_DARK, linewidth=0.7,
-                 label="3B Solver + 8B Verifier (Intervention)")
 
-    labels_s = ["96.8%", "58.4%", "0.0%", "0.159"]
-    labels_d = ["7.1%", "9.4%", "64.5%", "0.558"]
-    for bar, txt in zip(b1, labels_s):
-        ax1.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 1.5, txt,
-                 ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=C_VERM)
-    for bar, txt in zip(b2, labels_d):
-        ax1.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 1.5, txt,
-                 ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=C_BLUE)
+    ax1.axvspan(-0.45, 2.45, color="#FDECEA", alpha=0.35, zorder=0)
+    ax1.axvspan(2.55, 4.45, color="#E8F5E9", alpha=0.45, zorder=0)
+    ax1.axhline(0, color=C_DARK, linewidth=1.1, zorder=2)
+
+    b1 = ax1.bar(x - w / 2, hard_delta, w, color=C_VERM, edgecolor=C_DARK, linewidth=0.75,
+                 label="hard_rec − Exec SC@10", zorder=3)
+    b2 = ax1.bar(x + w / 2, unan_delta, w, color=C_TEAL, edgecolor=C_DARK, linewidth=0.75,
+                 label="unan_rec − Exec SC@10", zorder=3)
+
+    for bars_grp in (b1, b2):
+        for bar in bars_grp:
+            val = bar.get_height()
+            if val > 0:
+                ax1.text(bar.get_x() + bar.get_width() / 2, val + 0.25, f"+{val:.0f}",
+                         ha="center", va="bottom", fontsize=8.4, fontweight="bold", color=C_DARK)
+            elif val < 0:
+                ax1.text(bar.get_x() + bar.get_width() / 2, val - 0.28, f"{val:.0f}",
+                         ha="center", va="top", fontsize=8.4, fontweight="bold", color="#991B1B")
+            else:
+                ax1.text(bar.get_x() + bar.get_width() / 2, 0.25, "0",
+                         ha="center", va="bottom", fontsize=8.2, color=C_GRAY)
+
+    ax1.text(1.0, 9.1, "3B Executor (SC@10=66%)\nStage-3 Bottleneck", ha="center", va="top",
+             fontsize=8.3, fontweight="bold", color="#991B1B")
+    ax1.text(3.5, 9.1, "8B Executor (SC@10=77%)\nStage-1 Worth +3.0 pp", ha="center", va="top",
+             fontsize=8.3, fontweight="bold", color="#065F46")
+
+    # Verifier rejection annotation on Cell 4 vs Cell 5
+    ax1.annotate("68.3% ver. rej.", xy=(3 - w / 2, 3.7), xytext=(2.95, 5.7),
+                 fontsize=7.6, color=C_DARK, ha="center",
+                 arrowprops=dict(arrowstyle="->", color=C_GRAY, lw=0.9))
+    ax1.annotate("17.4% rej.", xy=(4 - w / 2, 6.65), xytext=(4.05, 7.35),
+                 fontsize=7.6, color="#065F46", ha="center")
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels(metrics, fontsize=8.8)
-    ax1.set_ylabel("Percentage (%) / Scaled Threshold")
-    ax1.set_ylim(0, 114)
-    ax1.set_title("(a) Stage 2 Cured: 8B Verifier Eliminates 3B Sycophancy")
-    ax1.legend(loc="upper right", frameon=True, fontsize=8.5)
-    ax1.text(0.50, 0.72, "Input tokens cut −24.6%\n(739K → 557K on hard_rec)",
-             transform=ax1.transAxes, ha="center", fontsize=8.4, fontweight="bold", color=C_BLUE,
-             bbox=dict(boxstyle="round,pad=0.3", fc="#EFF6FF", ec=C_BLUE, lw=0.8))
+    ax1.set_xticklabels(cells)
+    ax1.set_ylabel("Accuracy Gain vs. Executor SC@10 (pp)")
+    ax1.set_ylim(-7.4, 9.6)
+    ax1.set_title("(a) 5-Cell Causal Swap (Abs / Ver / Exec, N=100)")
+    ax1.legend(loc="lower right", frameon=True)
 
-    # Panel (b): Yet 3B Still Cannot Beat SC@10 -> Falsifies Single-Bottleneck Hypothesis
-    arms = [
-        "3B SC@10\n(Memoryless)",
-        "3B Self\nUnan. Rec",
-        "3B+8B Dec.\nUnan. Rec",
-        "3B Self\nHard Rec",
-        "3B+8B Dec.\nHard Rec",
+    # Panel (b): Universal Consensus-Reliability Principle (5/5 Unanimous vs Disagreement)
+    b_models = ["Qwen2.5-3B", "Qwen2.5-7B", "Qwen3-8B"]
+    xb = np.arange(len(b_models))
+    unan_acc = [82.4, 83.6, 85.9]
+    disagr_acc = [57.6, 51.2, 45.4]
+    gaps = ["+24.8 pp", "+32.4 pp", "+40.5 pp"]
+
+    bu = ax2.bar(xb - w / 2, unan_acc, w, color=C_BLUE, edgecolor=C_DARK, linewidth=0.75,
+                 label="5/5 Unanimous Pseudo-Labels", zorder=3)
+    bd = ax2.bar(xb + w / 2, disagr_acc, w, color=C_ORANGE, edgecolor=C_DARK, linewidth=0.75,
+                 label="Disagreement Majority (SC@10)", zorder=3)
+
+    for bar, v in zip(bu, unan_acc):
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + 1.2, f"{v:.1f}%",
+                 ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=C_DARK)
+    for bar, v in zip(bd, disagr_acc):
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + 1.2, f"{v:.1f}%",
+                 ha="center", va="bottom", fontsize=8.3, fontweight="bold", color=C_DARK)
+    for xi, g in zip(xb, gaps):
+        ax2.text(xi, 95.0, g, ha="center", va="center", fontsize=8.5, fontweight="bold",
+                 color=C_BLUE, bbox=dict(boxstyle="round,pad=0.22", fc="#EBF5FB", ec=C_BLUE, lw=0.8))
+
+    ax2.set_xticks(xb)
+    ax2.set_xticklabels(b_models)
+    ax2.set_ylabel("True Pseudo-Label Accuracy (%)")
+    ax2.set_ylim(0, 105)
+    ax2.set_title("(b) Consensus–Reliability Gap (ScienceQA eval100)")
+    ax2.legend(loc="lower left", frameon=True)
+
+    save_fig(fig, "fig2_causal_5cell")
+
+
+def make_fig3_confirmatory_n1200() -> None:
+    """Fig 3: Preregistered N=1,200 Confirmatory Ladder & Compute-Accuracy Tradeoff."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 4.5))
+    fig.subplots_adjust(wspace=0.48)
+
+    # Panel (a): Full Baseline Ladder on Preregistered Primary Pool (N=1,200), monotonically sorted
+    methods = [
+        "MM-DynamicCheatsheet",
+        "Greedy (1 call)",
+        "MM-ReMem",
+        "SC@5 (stateless)",
+        "MM-ExpeL",
+        "Adaptive SC@15",
+        "Auto-MM-TTCL (Shuf)",
+        "Auto-MM-TTCL (Rec)",
+        "Adaptive SC@10",
     ]
-    accs = [66.0, 66.0, 63.0, 63.0, 64.0]
-    cols = [C_GRAY, C_TEAL, C_SKY, C_VERM, C_BLUE]
+    accs = [83.42, 83.50, 84.67, 84.83, 84.83, 86.08, 86.17, 86.17, 86.25]
+    colors = [C_VERM, C_GRAY, C_ORANGE, C_SKY, C_ORANGE, C_SKY, C_PURPLE, C_TEAL, C_BLUE]
+    y = np.arange(len(methods))
 
-    x2 = np.arange(len(arms))
-    bars2 = ax2.bar(x2, accs, width=0.56, color=cols, edgecolor=C_DARK, linewidth=0.7)
-    ax2.axhline(66.0, color=C_DARK, linestyle="--", linewidth=1.2, label="3B SC@10 Ceiling (66.0%)")
+    ax1.axvline(86.25, color=C_BLUE, linewidth=1.2, linestyle="--", alpha=0.75, zorder=1)
+    ax1.axvline(83.50, color=C_GRAY, linewidth=1.0, linestyle=":", alpha=0.8, zorder=1)
+    bars = ax1.barh(y, accs, height=0.64, color=colors, edgecolor=C_DARK, linewidth=0.75, zorder=3)
 
-    for bar, v in zip(bars2, accs):
-        ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.55, f"{v:.1f}%",
-                 ha="center", va="bottom", fontsize=9.0, fontweight="bold", color=C_DARK)
+    notes = [
+        "83.42% (7.0 calls)",
+        "83.50% (1.0 call)",
+        "84.67% (6.0 calls)",
+        "84.83% (5.0 calls)",
+        "84.83% (6.0 calls)",
+        "86.08% (7.4 calls)",
+        "86.17% (8.2 calls)",
+        "86.17% (8.4 calls)",
+        "86.25% (6.2 calls)",
+    ]
+    for bar, txt in zip(bars, notes):
+        w_val = bar.get_width()
+        ax1.text(w_val + 0.12, bar.get_y() + bar.get_height() / 2, txt,
+                 ha="left", va="center", fontsize=8.0, fontweight="bold", color=C_DARK)
 
-    ax2.set_xticks(x2)
-    ax2.set_xticklabels(arms, fontsize=8.5)
-    ax2.set_ylabel("ScienceQA Continual Accuracy (%)")
-    ax2.set_ylim(54, 75.5)
-    ax2.set_title("(b) Falsification: Fixing Stage 2 Alone Cannot Lift 3B > SC@10")
-    ax2.legend(loc="upper right", frameon=True, fontsize=8.4)
-    ax2.text(0.50, 0.10,
-             "3-Stage Multiplicative Bottleneck Proven:\n"
-             "Gain = Abstraction (3B) × Verification (Fixed) × Execution (3B)\n"
-             "• Hard Rec−Shuf poisoning cured (−3.0 → 0.0 pp)\n"
-             "• Trace audit: 3B omits inverse distance law & mis-applies rules",
-             transform=ax2.transAxes, ha="center", va="bottom", fontsize=8.1, color=C_DARK,
-             bbox=dict(boxstyle="round,pad=0.35", fc="#FFFBEB", ec="#D97706", lw=0.85))
+    ax1.set_yticks(y)
+    ax1.set_yticklabels(methods)
+    ax1.set_xlabel("Pooled Accuracy on Preregistered Primary Pool (%, N=1,200)")
+    ax1.set_xlim(80.0, 90.2)
+    ax1.set_title("(a) Preregistered Confirmatory Ladder (3 Families × 2 Domains)")
 
-    save_fig(fig, "fig3_causal_intervention")
+    # Panel (b): Paired Difference vs Auto-MM-TTCL (Rec) with 10k Paired Bootstrap 95% CIs
+    comp_labels = [
+        "vs. MM-DynamicCheatsheet\n(p_Holm = 0.018*)",
+        "vs. MM-ReMem\n(p_Holm = 0.643)",
+        "vs. MM-ExpeL\n(p_Holm = 0.680)",
+        "vs. Adaptive SC@15\n(p_Holm = 1.000)",
+        "vs. Auto-MM-TTCL Shuf\n(H2: p_Holm = 1.000)",
+        "vs. Adaptive SC@10\n(H1: p_Holm = 1.000)",
+    ]
+    deltas = [2.75, 1.50, 1.33, 0.08, 0.00, -0.08]
+    ci_lo = [1.08, -0.17, -0.25, -0.92, -1.00, -1.08]
+    ci_hi = [4.50, 3.17, 2.83, 1.08, 1.00, 0.92]
+    yc = np.arange(len(comp_labels))
+
+    ax2.axvline(0, color=C_DARK, linewidth=1.1, linestyle="-", zorder=2)
+    ax2.axvspan(-2.5, 0, color="#FDECEA", alpha=0.35, zorder=0)
+    ax2.axvspan(0, 5.5, color="#E8F5E9", alpha=0.35, zorder=0)
+
+    for yi, d, lo, hi in zip(yc, deltas, ci_lo, ci_hi):
+        col = C_TEAL if lo > 0 else (C_BLUE if d >= 0 else C_VERM)
+        ax2.errorbar(d, yi, xerr=[[d - lo], [hi - d]], fmt="o", color=col,
+                     ecolor=col, elinewidth=2.2, capsize=4.5, markersize=7.5, zorder=4)
+        ax2.text(hi + 0.16, yi, f"{d:+.2f} pp", ha="left", va="center",
+                 fontsize=8.3, fontweight="bold", color=C_DARK)
+
+    ax2.set_yticks(yc)
+    ax2.set_yticklabels(comp_labels)
+    ax2.invert_yaxis()
+    ax2.set_xlabel("Auto-MM-TTCL (Rec) − Baseline (pp, 95% Paired Bootstrap CI)")
+    ax2.set_xlim(-2.2, 5.7)
+    ax2.set_title("(b) Preregistered Paired Contrasts (Holm-Bonferroni)")
+
+    save_fig(fig, "fig3_confirmatory_n1200")
 
 
-def make_fig4_scaled_n600_and_order() -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 4.9))
+def make_fig4_confounds_and_gui() -> None:
+    """Fig 4: Three Boundaries & Hidden Confounds (Mechanism Ablations + Format Scaffolding + GUI Agent)."""
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15.4, 4.4))
     fig.subplots_adjust(wspace=0.46)
 
-    # Panel (a): Grand Pooled N=600 (7B 300 + 8B 300) & Hardest Skill (N=150)
-    labels = ["Greedy", "SC@5", "SC@10\n(No Mem)", "v8.2 Unan.\nRecurrent", "v8.1 Hard\nRecurrent"]
-    overall_600 = [74.00, 76.00, 76.67, 78.17, 78.67]
+    # Panel (a): Qwen3-VL-8B ScienceQA Hard-Skill Mechanism Ablations (N=100)
+    arms_a = ["Greedy\n(2-sent)", "SC@10", "Static\nRules", "Prompt\nOnly", "Vanilla\n(1-call)", "Random\nRules", "Online\nVerified"]
+    acc_a = [77.0, 77.0, 78.0, 79.0, 82.0, 82.0, 83.0]
+    col_a = [C_GRAY, C_BLUE, C_ORANGE, C_ORANGE, C_PURPLE, C_VERM, C_TEAL]
+    xa = np.arange(len(arms_a))
+    ba = ax1.bar(xa, acc_a, width=0.62, color=col_a, edgecolor=C_DARK, linewidth=0.7, zorder=3)
+    for bar, v in zip(ba, acc_a):
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"{v:.0f}%",
+                 ha="center", va="bottom", fontsize=7.9, fontweight="bold", color=C_DARK)
+    ax1.set_xticks(xa)
+    ax1.set_xticklabels(arms_a, fontsize=7.8)
+    ax1.set_ylabel("Accuracy (%)")
+    ax1.set_ylim(70, 88.0)
+    ax1.set_title("(a) Mechanism Controls (Qwen3-8B, SQA)")
+    ax1.text(0.04, 0.90, "Vanilla (254 tok/q) & Random Rules\nreach 82% (within 1 pp of Online 83%)",
+             transform=ax1.transAxes, fontsize=7.5, color=C_DARK,
+             bbox=dict(boxstyle="round,pad=0.22", fc="#FFF8E1", ec=C_ORANGE, lw=0.8))
 
-    # Use ONLY 100%-verified exact numbers for both sub-panels:
-    # Overall N=600: Greedy 74.00, SC@5 76.00, SC@10 76.67, Unan Rec 78.17, Hard Rec 78.67
-    # Magnet N=150: Greedy 41.33, SC@10 47.33, Hard Rec 55.33, Unan Rec 56.67
-    x_ov = np.arange(5)
-    c_ov = [C_GRAY, "#8FAADC", "#5B9BD5", C_TEAL, C_BLUE]
-    b_ov = ax1.bar(x_ov, overall_600, width=0.58, color=c_ov, edgecolor=C_DARK, linewidth=0.7)
-    ax1.axhline(76.67, color="#5B9BD5", linestyle="--", linewidth=1.0, alpha=0.8)
+    # Panel (b): Qwen2.5-VL-3B ChartQA Format-Scaffolding Confound (N=200)
+    arms_b = ["Vanilla", "Greedy", "SC@5", "SC@10", "Prompt", "Static", "Random", "Auto\nTTCL"]
+    acc_b = [0.0, 24.0, 28.5, 40.5, 48.5, 48.0, 48.0, 53.0]
+    empty_pct = [100.0, 56.0, 52.0, 34.5, 30.5, 28.0, 26.5, 16.0]
+    xb = np.arange(len(arms_b))
 
-    top_notes = [
-        "74.00%",
-        "76.00%",
-        "76.67%",
-        "78.17%\n(** vs Gr)",
-        "78.67%\n(*** vs Gr\n* vs SC@5)",
-    ]
-    for bar, txt in zip(b_ov, top_notes):
-        ax1.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.25, txt,
-                 ha="center", va="bottom", fontsize=8.1, fontweight="bold", color=C_DARK)
+    bb = ax2.bar(xb, acc_b, width=0.60, color=C_BLUE, edgecolor=C_DARK, linewidth=0.7,
+                 label="ChartQA Accuracy (%)", zorder=3)
+    ax2_r = ax2.twinx()
+    ax2_r.spines["top"].set_visible(False)
+    ax2_r.grid(False)
+    ax2_r.plot(xb, empty_pct, "-o", color=C_VERM, linewidth=2.1, markersize=5.6,
+               label="Empty / Unboxed (%)", zorder=4)
 
-    # Inset callout for Hardest Skill (N=150)
-    ax1.text(0.50, 0.10,
-             "Hardest Visual Skill (Identify Magnets, N=150):\n"
-             "Greedy 41.3% → SC@10 47.3% → Hard Rec 55.3% (* p=.023)\n"
-             "→ Unan Rec 56.7% (+9.33 pp vs SC@10, ** p=.0066; *** p=.00019 vs Gr)",
-             transform=ax1.transAxes, ha="center", va="bottom", fontsize=8.0, fontweight="bold", color="#0F3D3E",
-             bbox=dict(boxstyle="round,pad=0.35", fc="#E6FFFA", ec=C_TEAL, lw=0.9))
+    for idx_b, (bar, v) in enumerate(zip(bb, acc_b)):
+        lbl = "0" if v == 0 else f"{v:.1f}"
+        if idx_b == 2:
+            # Place inside top of SC@5 bar so orange empty-rate curve never collides
+            ax2.text(bar.get_x() + bar.get_width() / 2, v - 4.8, lbl,
+                     ha="center", va="center", fontsize=7.0, fontweight="bold", color="white", zorder=5)
+        else:
+            ax2.text(bar.get_x() + bar.get_width() / 2, v + 1.3, lbl,
+                     ha="center", va="bottom", fontsize=7.1, fontweight="bold", color=C_BLUE, zorder=5)
 
-    ax1.set_xticks(x_ov)
-    ax1.set_xticklabels(labels, fontsize=8.7)
-    ax1.set_ylabel("Pooled Accuracy on 7B+8B (%, N=600)")
-    ax1.set_ylim(68.0, 82.8)
-    ax1.set_title("(a) Grand Pooled Continual Accuracy (7B+8B, N=600)")
+    ax2.set_xticks(xb)
+    ax2.set_xticklabels(arms_b, fontsize=7.5)
+    ax2.set_ylabel("ChartQA Relaxed Acc (%)", color=C_BLUE)
+    ax2_r.set_ylabel("Empty / Unboxed Rate (%)", color=C_VERM)
+    ax2.set_ylim(0, 72)
+    ax2_r.set_ylim(0, 114)
+    ax2.set_title("(b) Format Confound (3B ChartQA)")
+    lines_l, labels_l = ax2.get_legend_handles_labels()
+    lines_r, labels_r = ax2_r.get_legend_handles_labels()
+    ax2.legend(lines_l + lines_r, labels_l + labels_r, loc="upper right", fontsize=7.3)
 
-    # Panel (b): 4/4 Order Causality (Recurrent - Shuffled) + Pooled N=600 CI
-    streams = [
-        "Qwen2.5-VL-7B\neval100 (N=100, Unan)",
-        "Qwen2.5-VL-7B\neval200 (N=200, Unan)",
-        "Qwen3-VL-8B\neval100 (N=100, Hard)",
-        "Qwen3-VL-8B\neval200 (N=200, Hard)",
-        "POOLED 7B+8B\n(N=600, 4/4 Streams)",
-    ]
-    deltas = [3.00, 1.50, 4.00, 2.50, 2.50]
-    wins_losses = ["4/1", "7/4", "7/3", "10/5", "28/13 (* p=.0275)"]
-    bar_cols = [C_SKY, C_SKY, C_ORANGE, C_ORANGE, C_TEAL]
+    # Panel (c): Domain 2B ScreenSpot-Workflow GUI Agent Competence Dichotomy (N=200)
+    arms_c = ["SC@10", "Auto\nRec", "MM-\nDC", "MM-\nExpeL", "MM-\nReMem"]
+    q8_gui = [92.0, 93.0, 90.0, 95.0, 92.0]
+    g12_gui = [42.0, 37.0, 35.0, 40.0, 30.0]
+    xc = np.arange(len(arms_c))
+    w = 0.36
 
-    y2 = np.arange(len(streams))
-    bars2 = ax2.barh(y2, deltas, height=0.56, color=bar_cols, edgecolor=C_DARK, linewidth=0.75)
-    # Exact 95% bootstrap CI on Pooled N=600: [+0.50, +4.50]
-    ax2.errorbar(2.50, 4, xerr=[[2.00], [2.00]], fmt="none", ecolor=C_DARK, elinewidth=2.0, capsize=5, zorder=5)
-    ax2.axvline(0, color=C_DARK, linewidth=1.1)
+    b_q8 = ax3.bar(xc - w / 2, q8_gui, w, color=C_TEAL, edgecolor=C_DARK, linewidth=0.7,
+                   label="Qwen3-VL-8B (High Comp.)", zorder=3)
+    b_g12 = ax3.bar(xc + w / 2, g12_gui, w, color=C_VERM, edgecolor=C_DARK, linewidth=0.7,
+                    label="Gemma-3-12B (Low Comp.)", zorder=3)
+    for bars_grp in (b_q8, b_g12):
+        for bar in bars_grp:
+            v = bar.get_height()
+            ax3.text(bar.get_x() + bar.get_width() / 2, v + 1.3, f"{v:.0f}",
+                     ha="center", va="bottom", fontsize=7.8, fontweight="bold", color=C_DARK)
 
-    for i, (bar, d, wl) in enumerate(zip(bars2, deltas, wins_losses)):
-        x_pos = d + (2.15 if i == 4 else 0.18)
-        ax2.text(x_pos, bar.get_y() + bar.get_height() / 2, f"+{d:.2f} pp ({wl})",
-                 ha="left", va="center", fontsize=8.4,
-                 fontweight="bold" if i == 4 else "normal", color=C_DARK)
+    ax3.axhline(25.0, color=C_GRAY, linewidth=1.1, linestyle=":", label="4-Choice Chance (25%)", zorder=2)
+    ax3.set_xticks(xc)
+    ax3.set_xticklabels(arms_c, fontsize=8.0)
+    ax3.set_ylabel("GUI Grounding Acc (%)")
+    ax3.set_ylim(0, 110)
+    ax3.set_title("(c) GUI Competence Boundary (ScreenSpot)")
+    ax3.legend(loc="center right", fontsize=7.3)
 
-    ax2.set_yticks(y2)
-    ax2.set_yticklabels(streams, fontsize=8.6)
-    ax2.invert_yaxis()
-    ax2.set_xlabel("Order Causality Gain: Recurrent − Shuffled (pp)")
-    ax2.set_xlim(-0.4, 12.4)
-    ax2.set_title("(b) 4/4 Order Causality Proof (Recurrent > Shuffled)")
-    ax2.text(0.98, 0.95,
-             "Self-Reinforcing Write Accuracy (8B):\n"
-             "eval100: 60.9% (shuf) → 70.0% (rec)\n"
-             "eval200: 52.3% (shuf) → 59.5% (rec)",
-             transform=ax2.transAxes, ha="right", va="top", fontsize=7.9, color=C_DARK,
-             bbox=dict(boxstyle="round,pad=0.3", fc="#F8FAFC", ec="#94A3B8", lw=0.8))
-
-    save_fig(fig, "fig4_scaled_n600_and_order")
+    save_fig(fig, "fig4_confounds_and_gui")
 
 
 if __name__ == "__main__":
-    make_fig1_phase_transition()
-    make_fig2_consensus_purity()
-    make_fig3_causal_intervention()
-    make_fig4_scaled_n600_and_order()
-    print("Generated 4 figures in", OUT_DIR)
+    make_fig1_crossfamily_regimes()
+    make_fig2_causal_5cell()
+    make_fig3_confirmatory_n1200()
+    make_fig4_confounds_and_gui()
+    print("Generated all 4 ICML 2026 figures in", OUT_DIR)

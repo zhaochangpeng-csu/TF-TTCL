@@ -1,7 +1,7 @@
-\section{Prompt Templates}
+\section{Production Prompts and Preregistration Registry}
 \label{app:prompts}
 
-All rules and verification decisions in \mmttcl{} use strict JSON-schema structured decoding at $T{=}0.0$. Below are the exact production system prompts from \texttt{core/multimodal/rule\_runner.py}:
+All rules and verification decisions in \autottcl{} use strict JSON-schema structured decoding at $T{=}0.0$. Below are the exact frozen system prompts from \texttt{core/multimodal/rule\_runner.py}:
 
 \paragraph{Multimodal Method-Transfer Verifier (\texttt{method\_transfer\_v2}).}
 \begin{quote}\raggedright\footnotesize\ttfamily
@@ -18,109 +18,254 @@ Summarize ONE concrete, actionable visual verification strategy from the winning
 Compare the winning reasoning with the erroneous minority reasoning on a visual problem. In "condition", state the general visual task or diagram type. In "rule", write ONE explicit pitfall-avoidance instruction starting with "Avoid " that warns against the exact visual misreading, spatial or counting mistake, or logic error made by the minority. Never summarize a true positive fact as a pitfall. Do not mention problem-specific numbers, vertex letters, OCR words, specific answer choices, or the original question. Do not use question marks. Return JSON only.
 \end{quote}
 
-\section{Cryptographic Anti-Leakage and Online Audit Invariants}
-\label{app:audit}
+\paragraph{Competitor Baseline Adaptations.}
+All three 2024--2026 memory baselines (\texttt{core/\allowbreak multimodal/\allowbreak competitor\_runner.py}) operate under identical \texttt{labels\_read=false}, causal ordering ($j{<}t$), \textsc{Qwen3-VL-Embedding-2B} retrieval, and $\text{top-}k{=}3$ injection caps at \textsc{SC@5} parity:
+\textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet} retrieves up to 3 cheatsheet entries, solves with 5 candidates, and runs an online synthesis + curation pass ($7.0$ calls/q);
+\textsc{MM-ExpeL}~\citep{zhao2024expel} extracts insights exclusively from high-consensus trajectories ($c_t{\ge}4$) and retrieves up to 3 insights ($5.96$ calls/q);
+\textsc{MM-ReMem}~\citep{wei2025evomemory} executes an episodic Think--Action--Memory-Refine loop storing condensed multimodal reasoning episodes ($6.0$ calls/q).
 
-Every \mmttcl{} run writes structured JSONL transaction logs that are verified by \texttt{scripts/\allowbreak audit\_rule\_memory.py} and covered by 115 container unit tests:
-\begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Recursive Disjointness:} Split builders recursively scan all prior split and result directories to exclude every previously used question ID and image SHA-256 hash; for \texttt{eval200}, this excluded $3{,}212$ question IDs and $2{,}804$ unique image SHA-256 digests with \texttt{labels\_read: false}.
-  \item \textbf{Zero-Label Frozen Threshold Provenance:} Every evaluation stream binds a \texttt{FrozenThreshold} object containing the exact list of disjoint \texttt{cal50} IDs and a 64-hex SHA-256 provenance digest; overlapping IDs raise a hard runtime error.
-  \item \textbf{Strict Causal Memory Boundary:} Every retrieval step enforces $r.\texttt{sample\_index} < t$ for every entry $r \in \mathcal{R}_t$; any current or future index triggers an immediate audit failure.
-  \item \textbf{Question and OCR Literal Scrubbing:} Both stored rules and stored evidence trajectories are deterministically rejected if they contain question marks (ASCII \texttt{?} or fullwidth \texttt{U+FF1F}), punctuation-insensitive copies of the source question, or explicit OCR target literals extracted from the question.
-  \item \textbf{Decoupled Model Identity Verification:} For the \texttt{3B Solver + 8B Verifier} causal intervention, the auditor verifies per-call model metadata confirming $100\%$ of verifier calls executed on \textsc{Qwen3-VL-8B-Instruct} and $100\%$ of solver/summarizer calls executed on \textsc{Qwen2.5-VL-3B-Instruct}.
-  \item \textbf{Zero-Truncation and Real PPL Discipline:} Every generation call across all $N{=}2{,}100$ audited evaluations finished with \texttt{finish\_reason=="stop"} ($0$ candidate truncations, $0$ context truncations), and perplexity is computed strictly from real generation token log-probabilities.
-\end{enumerate}
-
-\section{Extended Per-Backbone and Per-Skill Breakdowns}
-\label{app:tables}
-
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering
-\caption{\textbf{Full Wave-1 Cross-Scale Breakdown on Held-Out i.i.d.\ \texttt{heldout300} ($N{=}900$).} Demonstrates the monotonic blind scaling sign-flip (\textsc{SC@10} $-$ Greedy: $+3.90 \to +2.84 \to -2.13\pp$) alongside rising $5/5$ unanimous rates ($57.0\% \to 72.3\% \to 83.3\%$).}
-\label{tab:wave1_full}
-\small
+\caption{\textbf{Git-Preregistered Confirmatory Artifact Digests.} Locked at commit \texttt{ae02723} (code \texttt{94f826f}) prior to executing any confirmatory calibration or evaluation run.}
+\label{tab:sha_registry}
+\vskip 0.04in
 \resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lllc}
+\toprule
+\textbf{Confirmatory Domain} & \textbf{4 Recurring Skills / Workflows} & \textbf{Split} & \textbf{SHA-256 Prefix (16 hex)} \\
+\midrule
+\multirow{3}{*}{\textsc{ScienceQA-NewSkills} ($N{=}200$)}
+  & \textit{Compare properties of objects}, \textit{Trade and specialization}, & \texttt{manifest} & \texttt{4ab4356257010a88} \\
+  & \textit{Particle motion (temp/pressure)}, \textit{Scientific names} & \texttt{cal50} / \texttt{eval200} & \texttt{6d2c550415831ad3} / \texttt{744b27f041f9c89f} \\
+  & (strictly disjoint from all 5 exploratory ScienceQA skills) & \texttt{eval\_shuf} / \texttt{gold} & \texttt{149f18567edfe5df} / \texttt{74520e80d750ee4e} \\
+\midrule
+\multirow{3}{*}{\textsc{ChartQA} ($N{=}200$)}
+  & \textit{arithmetic\_and\_comparison}, \textit{extrema\_and\_ranking}, & \texttt{manifest} & \texttt{da6ee6326da3404c} \\
+  & \textit{temporal\_trend}, \textit{direct\_value\_lookup} & \texttt{cal50} / \texttt{eval200} & \texttt{80f3be4c37116d95} / \texttt{8603ab4a716e6f18} \\
+  & (boxed open-ended CoT, 5\%-relaxed metric, native resolution) & \texttt{eval\_shuf} / \texttt{gold} & \texttt{8efb47981cf9c1f6} / \texttt{658ef8c2aa3132b7} \\
+\midrule
+\multirow{3}{*}{\textsc{ScreenSpot-Workflow} ($N{=}100$)}
+  & \textit{desktop\_text}, \textit{desktop\_icon}, & \texttt{manifest} & \texttt{0c064721b18a4624} \\
+  & \textit{web\_text}, \textit{mobile\_icon} & \texttt{cal50} / \texttt{eval100} & \texttt{e218173caf9a66c7} / \texttt{b55b37572d2cf2da} \\
+  & (Set-of-Mark 4-choice GUI grounding, EM metric) & \texttt{eval\_shuf} / \texttt{gold} & \texttt{d388877da2eb74be} / \texttt{d780399ee53b1472} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\clearpage
+\section{Extended Exploratory Diagnostics}
+\label{app:exploratory}
+
+This appendix documents the complete exploratory evidence base referenced concisely in Section~\ref{sec:method}: direct-transfer recovery on i.i.d.\ \texttt{heldout300} (Table~\ref{tab:iid_progression}), cross-scale blind scaling sign-flip (Table~\ref{tab:wave1_full}), the 6-model cross-family \texttt{ScienceQA eval100} diagnostic matrix (Table~\ref{tab:waveA_6model}), scaled exploratory horizon \texttt{eval200} + 4/4 order causality (Table~\ref{tab:scaled_n600}), and the heterogeneous \textsc{MathVista-MC} safety boundary (Table~\ref{tab:hetero}).
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Exploratory Progressive Recovery on i.i.d.\ \texttt{heldout300} (\textsc{Qwen2.5-VL-7B}, $N{=}300$).} Direct \tfttcl{} collapses $-5.13\pp$ vs.\ \textsc{SC@5} ($p{=}0.017$); \mmttcl{} \texttt{v7.1} recovers $+6.80\pp$ ($p{=}0.0005$); modality-adaptive fusion reaches $86.93\%$ ($-61\%$ calls).}
+\label{tab:iid_progression}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method (\textsc{Qwen2.5-VL-7B}, $N{=}300$)} & \textbf{TextVQA} & \textbf{ScienceQA} & \textbf{MathVista} & \textbf{3-Bench Avg} & \textbf{vs.\ Direct} & \textbf{Calls} & \textbf{In-Tok (M)} \\
+\midrule
+Direct \tfttcl{} (\texttt{v1} baseline) & 77.7 & 85.0 & 74.0 & 78.90 & --- & 4,959 & 4.44 \\
+Decoupled \texttt{no\_acg} (\texttt{v3}) & 77.4 & 89.0 & 76.0 & 80.80 & $+1.90$ & 7,481 & 5.74 \\
+Rule-Gated Swap (\texttt{v6.1\_rule}) & 79.4 & 89.0 & 80.0 & 82.80 & $+3.90^*$ & 3,282 & 2.26 \\
+Single-Pass \textsc{Greedy} & 81.1 & 89.0 & 79.0 & 83.03 & $+4.13$ & 300 & --- \\
+\texttt{ACG-Lite} (\texttt{v5}, 3-gate passive) & 80.0 & 90.0 & 80.0 & 83.33 & $+4.43$ & 3,026 & 1.92 \\
+Stateless \textsc{SC@5} (\texttt{vote\_no\_rewrite}) & 80.1 & 90.0 & 82.0 & 84.03 & $+5.13^*$ & 1,500 & --- \\
+\midrule
+\mmttcl{} \texttt{v7.1\_full} (Multi-View + Rule) & 84.1 & 91.0 & 82.0 & 85.70 & $+6.80^{***}$ & 3,400 & 2.52 \\
+\textsc{Adaptive SC@10} (no rule, no view) & 81.6 & \textbf{93.0} & \textbf{83.0} & 85.87 & $+6.97$ & \textbf{1,916} & \textbf{1.26} \\
+\textbf{Modality-Adaptive (\textsc{VisOnly} + \textsc{SC@10})} & \textbf{84.8} & \textbf{93.0} & \textbf{83.0} & \textbf{86.93} & $\mathbf{+8.03}$ & \textbf{1,916} & --- \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Cross-Scale Blind Scaling Sign-Flip on i.i.d.\ \texttt{heldout300} ($N{=}900$).} \textsc{SC@10} $-$ \textsc{Greedy} flips monotonically from $+3.90\pp$ (3B) $\to$ $+2.84\pp$ (7B) $\to$ $-2.13\pp$ (8B) as $5/5$ unanimous coverage rises ($57.0\% \to 83.3\%$).}
+\label{tab:wave1_full}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
 \begin{tabular}{llcccccc}
 \toprule
 \textbf{Backbone} & \textbf{Benchmark} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{VisOnly}/Adapt} & \textbf{\textsc{SC@10}$-$Gr} & \textbf{5/5 Rate} \\
 \midrule
-\multirow{4}{*}{\textsc{Qwen2.5-VL-3B}}
-  & TextVQA & \textbf{70.8} & 69.8 & 69.5 & 69.8 ($+0.3$) & $-1.3$ & 54\% \\
-  & ScienceQA & 77.0 & \textbf{79.0} & 78.0 & --- & $+1.0$ & 70\% \\
-  & MathVista-MC & 64.0 & 73.0 & \textbf{76.0} & --- & $\mathbf{+12.0^{**}}$ & 47\% \\
+\multirow{2}{*}{\textsc{Qwen2.5-VL-3B}}
+  & TextVQA / SQA / MathVista & 70.8 / 77.0 / 64.0 & 69.8 / 79.0 / 73.0 & 69.5 / 78.0 / 76.0 & 69.8 / --- / --- & $-1.3 / +1.0 / +12.0^{**}$ & 54 / 70 / 47\% \\
   & \textbf{3-Bench Avg} & 70.60 & 73.93 & 74.50 & \textbf{74.60} & $\mathbf{+3.90^{*}}$ & 57.0\% \\
 \midrule
-\multirow{4}{*}{\textsc{Qwen2.5-VL-7B}}
-  & TextVQA & 81.1 & 80.1 & 81.6 & \textbf{84.8} ($+3.2^*$) & $+0.5$ & 78\% \\
-  & ScienceQA & 89.0 & 90.0 & \textbf{93.0} & --- & $+4.0$ & 78\% \\
-  & MathVista-MC & 79.0 & 82.0 & \textbf{83.0} & --- & $+4.0$ & 61\% \\
+\multirow{2}{*}{\textsc{Qwen2.5-VL-7B}}
+  & TextVQA / SQA / MathVista & 81.1 / 89.0 / 79.0 & 80.1 / 90.0 / 82.0 & 81.6 / 93.0 / 83.0 & 84.8 / --- / --- & $+0.5 / +4.0 / +4.0$ & 78 / 78 / 61\% \\
   & \textbf{3-Bench Avg} & 83.03 & 84.03 & 85.87 & \textbf{86.93} & $\mathbf{+2.84}$ & 72.3\% \\
 \midrule
-\multirow{4}{*}{\textsc{Qwen3-VL-8B}}
-  & TextVQA & \textbf{78.4} & 78.0 & 77.0 & 77.3 ($+0.3$) & $-1.4$ & 90\% \\
-  & ScienceQA & \textbf{91.0} & 88.0 & 89.0 & --- & $-2.0$ & 86\% \\
-  & MathVista-MC & 83.0 & \textbf{85.0} & 80.0 & --- & $-3.0$ & 74\% \\
+\multirow{2}{*}{\textsc{Qwen3-VL-8B}}
+  & TextVQA / SQA / MathVista & 78.4 / 91.0 / 83.0 & 78.0 / 88.0 / 85.0 & 77.0 / 89.0 / 80.0 & 77.3 / --- / --- & $-1.4 / -2.0 / -3.0$ & 90 / 86 / 74\% \\
   & \textbf{3-Bench Avg} & \textbf{84.13} & 83.67 & 82.00 & 82.10 & $\mathbf{-2.13}$ & \textbf{83.3\%} \\
 \bottomrule
 \end{tabular}
 }
 \end{table}
 
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering
-\caption{\textbf{Per-Skill Breakdown on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}25$/skill) for 3B and 7B.} Highlights both 3B's dramatic $+24.0\pp$ transfer on structured solution concentration under \texttt{unanimous\_rec} and 7B's zero-regression performance across all 4 skills.}
-\label{tab:perskill_eval100}
-\small
+\caption{\textbf{Six-Model Cross-Family Exploratory Matrix on \textsc{ScienceQA} Hard-Skill \texttt{eval100} ($N{=}100$ per model).} Combines the original 3-scale Qwen runs with Wave-A scale-vs.-generation (\textsc{Qwen3-VL-4B}) and 100\% non-Qwen (\textsc{Gemma-3-4B/12B-IT}) replications.}
+\label{tab:waveA_6model}
+\vskip 0.04in
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{llccccc}
+\footnotesize
+\begin{tabular}{llcccccc}
 \toprule
-\textbf{Backbone} & \textbf{Visual Reasoning Skill ($N{=}25$)} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{unan\_rec}} & \textbf{\texttt{unan\_shuf}} \\
+\textbf{Model} & \textbf{Family} & \textbf{\texttt{cal\_unan} Acc.\ / $\theta$} & \textbf{\texttt{cal\_hard} Acc.\ / $\theta$ ($F_1$)} & \textbf{\textsc{SC@10}} & \textbf{\texttt{unan\_rec}} & \textbf{\texttt{hard\_rec}} & \textbf{\autottcl{} Regime} \\
 \midrule
-\multirow{4}{*}{\textsc{Qwen2.5-VL-3B}}
-  & Compare magnetic force magnitudes & --- & \textbf{64.0} & 52.0 & 56.0 & 48.0 \\
-  & Compare solution concentrations & --- & 60.0 & 76.0 & \textbf{84.0} ($+24.0$) & 68.0 \\
-  & Identify magnets (attract/repel) & --- & \textbf{48.0} & 36.0 & 36.0 & 48.0 \\
-  & Read a map: cardinal directions & --- & \textbf{92.0} & 88.0 & 88.0 & 92.0 \\
-\midrule
-\multirow{4}{*}{\textsc{Qwen2.5-VL-7B}}
-  & Compare magnetic force magnitudes & 80.0 & 80.0 & --- & \textbf{80.0} & 68.0 \\
-  & Compare solution concentrations & 76.0 & \textbf{80.0} & --- & \textbf{80.0} & 76.0 \\
-  & Identify magnets (attract/repel) & 36.0 & 32.0 & --- & \textbf{40.0} ($+8.0$) & \textbf{40.0} \\
-  & Read a map: cardinal directions & 96.0 & 96.0 & --- & 96.0 & \textbf{100.0} \\
+\textsc{Qwen2.5-VL-3B} & Qwen2.5 & \textbf{96.8\%} / 0.159 & 58.4\% / 0.165 (0.74) & 66.0\% & 66.0\% ($0.0$) & 63.0\% ($-3.0$) & Regime~I (\texttt{unan}) \\
+\textsc{Qwen3-VL-4B} & Qwen3 & 0 rules (42/42 JSON err) & 0 rules (16/16 JSON err) & 72.0\% & 72.0\% ($0.0$) & 72.0\% ($0.0$) & Degenerate (\texttt{abstain}) \\
+\textsc{Gemma-3-4B-IT} & Gemma-3 & \textbf{96.1\%} / 0.160 & 96.4\% / 0.162 (0.98) & 61.0\% & 59.0\% ($-2.0$) & 66.0\% ($+5.0$) & Regime~I (\texttt{unan}) \\
+\textsc{Gemma-3-12B-IT} & Gemma-3 & 30.1\% / 0.520 & 72.5\% / 0.272 (0.84) & 61.0\% & 60.0\% ($-1.0$) & 58.0\% ($-3.0$) & Regime~III (\texttt{hard}) \\
+\textsc{Qwen2.5-VL-7B} & Qwen2.5 & 25.0\% / 0.614 & --- / 0.643 (0.36) & 72.0\% & 74.0\% ($+2.0$) & 72.0\% ($0.0$) & Regime~II (\texttt{unan}) \\
+\textsc{Qwen3-VL-8B} & Qwen3 & 20.0\% / 0.566 & --- / 0.655 (0.77) & 77.0\% & 81.0\% ($+4.0$) & \textbf{83.0\% ($+6.0$)} & Regime~III (\texttt{hard}) \\
 \bottomrule
 \end{tabular}
 }
 \end{table}
 
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering
-\caption{\textbf{Heterogeneous Safety Boundary on \textsc{MathVista-MC} Task-Block Continual Stream (\textsc{Qwen2.5-VL-7B}, $N{=}100$).} Because coarse task blocks span visually diverse problem types, the verifier rejects $37/38$ candidates and \texttt{v8.1 hard\_rec} falls back losslessly ($0/0$) to Adaptive \textsc{SC@10} ($75.0\%$).}
-\label{tab:hetero}
+\caption{\textbf{Exploratory Scaled Long-Horizon Continual Streams (\textsc{ScienceQA} \texttt{eval100} + disjoint \texttt{eval200}, 7B+8B, $N{=}600$).} These exploratory results motivated our preregistered confirmatory test on unseen domains.}
+\label{tab:scaled_n600}
+\vskip 0.04in
 \resizebox{\textwidth}{!}{%
-\small
+\footnotesize
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Exploratory Comparison (7B + 8B \textsc{ScienceQA})} & \textbf{$N$} & \textbf{Method A vs.\ B} & \textbf{Gain ($\Delta$)} & \textbf{$W/L$} & \textbf{Exact Sign $p$} & \textbf{95\% Boot.\ CI} \\
+\midrule
+\texttt{v8.1 hard\_rec} vs.\ \textsc{Greedy} & 600 & \textbf{78.67} vs.\ 74.00 & $+4.67\pp$ & 45 / 17 & $0.00050^{***}$ & $[+2.17,+7.33]$ \\
+\texttt{v8.2 unan\_rec} vs.\ \textsc{Greedy} & 600 & \textbf{78.17} vs.\ 74.00 & $+4.17\pp$ & 40 / 15 & $0.00102^{**}$ & $[+1.83,+6.67]$ \\
+\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@5} & 600 & \textbf{78.67} vs.\ 76.00 & $+2.67\pp$ & 28 / 12 & $0.01659^{*}$ & $[+0.67,+4.67]$ \\
+\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@10} & 600 & \textbf{78.67} vs.\ 76.67 & $+2.00\pp$ & 24 / 12 & $0.06525$ & $[0.00,+4.00]$ \\
+Order Causality (4/4 Streams: Recurrent vs.\ Shuffled) & 600 & \textbf{78.17} vs.\ 75.67 & $+2.50\pp$ & 28 / 13 & $0.02753^{*}$ & $[+0.50,+4.50]$ \\
+Hardest Skill (\textit{Identify magnets}): \texttt{unan\_rec} vs.\ \textsc{SC@10} & 150 & \textbf{56.67} vs.\ 47.33 & $+9.33\pp$ & 19 / 5 & $0.00661^{**}$ & $[+3.33,+16.00]$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Exploratory Heterogeneous Safety Boundary (\textsc{MathVista-MC} $4{\times}25$ Task Blocks, \textsc{Qwen2.5-VL-7B}, $N{=}100$).} Because coarse blocks lack repeating visual procedures, the verifier rejects $37/38$ candidates and \texttt{hard\_rec} falls back losslessly ($0/0$) to \textsc{SC@10}.}
+\label{tab:hetero}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
 \begin{tabular}{lcccccc}
 \toprule
-\textbf{\textsc{MathVista-MC} Task Block ($N{=}25$/block)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\texttt{ACG-Lite}} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{hard\_shuf}} \\
+\textbf{\textsc{MathVista-MC} Block ($N{=}25$/block)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\texttt{ACG-Lite}} & \textbf{\textsc{SC@10}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{hard\_shuf}} \\
 \midrule
-Geometry Problem Solving & 64.0 & 64.0 & 64.0 & \textbf{76.0} & \textbf{76.0} & \textbf{76.0} \\
-Figure Question Answering & 72.0 & \textbf{76.0} & \textbf{76.0} & 68.0 & 68.0 & 68.0 \\
-Visual Question Answering & 76.0 & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} & \textbf{80.0} \\
-Textbook Question Answering & 72.0 & 68.0 & 68.0 & 76.0 & 76.0 & \textbf{84.0} \\
-\midrule
-\textbf{Overall ($N{=}100$)} & 71.0 & 72.0 & 72.0 & \textbf{75.0} & \textbf{75.0} & 77.0$^\dagger$ \\
-Calls / In-Tok (K) & 100 / --- & 500 / --- & 1,095 / 842 & \textbf{690 / 430} & 861 / 520 & 900 / 542 \\
+Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 / 76 / 80 / 68 & 76 / 68 / 80 / 76 & 76 / 68 / 80 / 76 & 76 / 68 / 80 / 84 \\
+\textbf{Overall ($N{=}100$)} & 71.0\% & 72.0\% & 72.0\% & \textbf{75.0\%} & \textbf{75.0\%} & 77.0\%$^\dagger$ \\
 \bottomrule
 \end{tabular}
 }
 \vspace{2pt}
-\footnotesize{$^\dagger$\texttt{hard\_shuf} injected only $2/100$ rules; its $+2.0\pp$ difference vs.\ \textsc{SC@10} ($4/2$, $p{=}0.688$) reflects order-indexed sampling variance rather than memory gain.}
+\footnotesize{$^\dagger$\texttt{hard\_shuf} injected only $2/100$ rules; its $+2.0\pp$ difference vs.\ \textsc{SC@10} ($4/2$, $p{=}0.688$) reflects order-indexed sampling variance.}
 \end{table}
 
-\section{Methodological Transparency Notes}
+\clearpage
+\section{Complete Confirmatory Per-Cell Breakdowns}
+\label{app:confirmatory_cells}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Primary Preregistered Pool: Complete Per-Cell Accuracies ($N{=}200$ per cell, $N{=}1{,}200$ total).}}
+\label{tab:confirm_cells}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{llccccccccc}
+\toprule
+\textbf{Model} & \textbf{Domain} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\textsc{MM-DC}} & \textbf{\textsc{MM-ExpeL}} & \textbf{\textsc{MM-ReMem}} \\
+\midrule
+\textsc{Qwen2.5-VL-7B} & \textsc{SQA-New} & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & \textbf{93.5} & 90.0 & 89.5 \\
+\textsc{Qwen2.5-VL-7B} & \textsc{ChartQA} & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & 81.5 & 84.5 & 83.0 \\
+\textsc{Qwen3-VL-8B} & \textsc{SQA-New} & 96.0 & 98.0 & 98.5 & 98.5 & \textbf{99.5} & \textbf{99.5} & 88.5 & 95.0 & 93.5 \\
+\textsc{Qwen3-VL-8B} & \textsc{ChartQA} & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 84.0 & 85.5 & \textbf{86.0} \\
+\textsc{Gemma-3-12B-IT} & \textsc{SQA-New} & 83.5 & 85.5 & 85.0 & 86.0 & \textbf{86.5} & 84.0 & 85.5 & 85.0 & \textbf{86.5} \\
+\textsc{Gemma-3-12B-IT} & \textsc{ChartQA} & 67.0 & 69.5 & \textbf{71.0} & 70.5 & 69.5 & 69.5 & 67.5 & 69.0 & 69.5 \\
+\midrule
+\textbf{Pooled ($N{=}1{,}200$)} & \textbf{Both} & 83.50 & 84.83 & \textbf{86.25} & 86.08 & 86.17 & 86.17 & 83.42 & 84.83 & 84.67 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{All 12 Frozen Zero-Label \texttt{policy.json} Decisions Across Primary, Safety, and GUI Confirmatory Cells.}}
+\label{tab:confirm_policies}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lllc}
+\toprule
+\textbf{Group} & \textbf{Model} & \textbf{Domain} & \textbf{Frozen \autottcl{} Regime \& Threshold} \\
+\midrule
+Primary & \textsc{Qwen2.5-VL-7B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_2\_critical\_unanimous} ($\theta{=}0.441$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.233$) \\
+Primary & \textsc{Qwen3-VL-8B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_2\_critical\_unanimous} ($\theta{=}0.386$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.137$) \\
+Primary & \textsc{Gemma-3-12B-IT} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_3\_sharp\_hard} ($\theta{=}0.331, F_1{=}0.857$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.123$) \\
+\midrule
+Safety (\texttt{S3}) & \textsc{Qwen2.5-VL-3B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_1\_sycophancy\_abstain} (130/0) / \texttt{regime\_3\_sharp\_hard} ($\theta{=}0.174$) \\
+Safety (\texttt{S3}) & \textsc{Gemma-3-4B-IT} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_1\_sycophancy\_abstain} (42/0) / \texttt{regime\_1\_sycophancy\_unanimous} (135/1) \\
+\midrule
+GUI (\texttt{S3}) & \textsc{Qwen3-VL-8B} & \textsc{ScreenSpot} & \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.279$, 25/7) \\
+GUI (\texttt{S3}) & \textsc{Gemma-3-12B-IT} & \textsc{ScreenSpot} & \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.248$, 146/18) \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Secondary Confirmatory Groups: Low-Capacity Safety (\texttt{S3}, $N{=}800$) and GUI Agents (\textsc{ScreenSpot-Workflow}, $N{=}200$).}}
+\label{tab:safety_s3}
+\label{tab:screenspot}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{llcccc|llccccccc}
+\toprule
+\multicolumn{6}{c|}{\textbf{(A) Low-Capacity Safety Group (\texttt{S3}, $N{=}800$)}} & \multicolumn{9}{c}{\textbf{(B) GUI Agent Validation (\textsc{ScreenSpot-Workflow}, $N{=}200$)}} \\
+\textbf{Model} & \textbf{Domain} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{Model} & \textbf{Gr} & \textbf{\textsc{SC5}} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\texttt{shuf}} & \textbf{\textsc{DC}} & \textbf{\textsc{ExpeL}} & \textbf{\textsc{ReMem}} \\
+\midrule
+\textsc{Qwen2.5-3B} & \textsc{SQA-New} & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 91.0 & 93.0 & 92.0 & \textbf{93.0} & 93.0 & 90.0 & \textbf{95.0} & 92.0 \\
+\textsc{Qwen2.5-3B} & \textsc{ChartQA} & 24.0 & 40.5 & \textbf{53.0} & 52.5 & \textsc{Gemma-12B} & 39.0 & 41.0 & \textbf{42.0} & 37.0 & 39.0 & 35.0 & 40.0 & 30.0 \\
+\textsc{Gemma-4B} & \textsc{SQA-New} & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{Pooled} & 65.0 & 67.0 & \textbf{67.0} & 65.0 & 66.0 & 62.5 & \textbf{67.5} & 61.0 \\
+\textsc{Gemma-4B} & \textsc{ChartQA} & 54.0 & 54.0 & 54.0 & 55.0 & \multicolumn{9}{l}{\textit{Pooled \texttt{auto\_rec} vs.\ \textsc{SC@10}: $-2.0\pp$, $p_{\text{Holm}}{=}0.688$.}} \\
+\midrule
+\textbf{Pooled ($N{=}800$)} & \textbf{Both} & 61.75 & 65.63 & \textbf{67.88} & 70.25 & \multicolumn{9}{l}{\textit{Note: $^\ddagger$Identical \texttt{pool10\_sc} config; \texttt{vllm} batch variance ($17/200$).}} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\clearpage
+\section{Audit Invariants and Methodological Transparency Disclosures}
+\label{app:audit}
 \label{app:transparency}
 
-\begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{\textsc{InternVL3-8B-hf} Runtime Preflight:} We downloaded and preflight-tested \textsc{OpenGVLab/InternVL3-8B-hf} on our Hygon HCU cluster to evaluate a non-Qwen VLM family, but \texttt{vllm\_hcu 0.11.0} threw a model-architecture loading error (\texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} unsupported in the installed container build). Rather than introducing mismatched inference stacks or non-comparable decoding pipelines, we excluded \textsc{InternVL3-8B-hf} from the current tables and leave cross-family validation under an upgraded serving stack as an explicit planned extension.
-  \item \textbf{\textsc{TextVQA} Local MMF Evaluation:} \textsc{TextVQA} accuracy is computed locally using standard VQA soft-accuracy normalization against the 10-annotator validation ground truths rather than submitting to the external EvalAI test server; all compared baselines and \mmttcl{} variants are scored identically by the same offline scorer.
-  \item \textbf{\textsc{MathVista-MC} \texttt{testmini} Disclosure:} All \textsc{MathVista-MC} calibration and evaluation splits are sampled from \texttt{testmini} with strict recursive ID and image SHA-256 exclusion from all earlier runs and \texttt{labels\_read: false}. Because earlier exploratory open-ended scoring loaded \texttt{testmini} answers into offline evaluation scripts, we transparently disclose this provenance and do not claim official blind-leaderboard scores.
-\end{itemize}
+Every run in this study passes automated offline auditing (\texttt{scripts/audit\_rule\_memory.py} and \texttt{scripts/audit\_competitor\_run.py}, backed by 122 container unit tests) enforcing: (i)~\texttt{labels\_read: false} and recursive ID/image SHA-256 disjointness; (ii)~strict causal memory indexing ($r.\texttt{sample\_index} < t$); (iii)~deterministic scrubbing of question marks, source questions, and OCR literals; (iv)~per-call model identity verification in decoupled causal cells; and (v)~\texttt{finish\_reason=="stop"} with zero candidate truncations.
+
+We transparently disclose five implementation and infrastructure details:
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Direct-Transfer \tfttcl{} Retrieval Cap (\texttt{DirectRunner} Audit):} Auditing \texttt{core/\allowbreak multimodal/\allowbreak tf\_ttcl\_direct\_runner.py} against the upstream text implementation (\texttt{core/source/}) verified faithful porting of Teacher/TA/4-Student roles, generation log-prob PPL, extraction templates, causal cosine RAG, and label isolation, with one parameter difference: \texttt{DirectRunner} set \texttt{rule\_top\_k\_each=30} (up to 60 rules) whereas the text source defaulted to \texttt{max\_positive=max\_negative=10}. Crucially, our three preregistered confirmatory memory baselines (\textsc{MM-DynamicCheatsheet}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}) all enforce $\text{top-}k{=}3$ and still trail \textsc{Adaptive SC@10} by $1.42\text{--}2.83\pp$, proving that degradation does not depend on large retrieval caps.
+  \item \textbf{\textsc{InternVL3-2B/8B-hf} Preflight Exclusion:} To include a non-Qwen family, we downloaded and preflight-tested \textsc{InternVL3-8B-hf} and \textsc{InternVL3-2B-hf} under \texttt{vllm 0.21.0} on Hygon HCUs. Both failed basic sanity checks (\textsc{InternVL3-8B} emitted multilingual gibberish; \textsc{InternVL3-2B} appended file-extension garbage until max length even with overridden \texttt{eos\_token\_id}). We replaced them cleanly with Google \textsc{Gemma-3-4B-IT} and \textsc{Gemma-3-12B-IT} (BF16, SigLIP + Gemma-3), which passed all preflight checks prior to preregistration.
+  \item \textbf{Pre-Scoring \texttt{max\_tokens} Addendum (Commit \texttt{6dac911}):} Raised uniformly from $1{,}024$ to $3{,}072$ across all confirmatory arms prior to any completed/scored run after \textsc{Qwen3-VL-8B} genuinely exceeded $1{,}024$ CoT tokens on \textsc{ScienceQA-NewSkills} \textit{Trade and specialization}; zero changes to frozen code \texttt{94f826f}, splits, or hypotheses.
+  \item \textbf{\texttt{vllm} Continuous-Batching Variance:} On \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills}, two logically identical \texttt{pool10\_sc} runs (\textsc{SC@10} and abstained \texttt{auto\_rec}) differed on $17/200$ greedy outputs ($87.5\%$ vs.\ $84.5\%$) due to FP16 continuous-batching kernel nondeterminism under concurrent serving.
+  \item \textbf{Exploratory \textsc{TextVQA} \& \textsc{MathVista-MC} Provenance:} Exploratory \textsc{TextVQA} scores use standard local 10-annotator VQA soft accuracy; exploratory \textsc{MathVista-MC} splits sample from \texttt{testmini} with strict recursive disjointness and \texttt{labels\_read=false}. Neither exploratory split enters the preregistered confirmatory pool.
+\end{enumerate}

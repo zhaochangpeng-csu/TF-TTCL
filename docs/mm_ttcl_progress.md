@@ -383,3 +383,16 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
   2. 全部 8 个 `.tex` 文件通过结构与编译兼容性审计（0 非 ASCII 字符、括号/环境完全平衡、30 个标签与 26 处引用、33 处核实 BibTeX 引文、4 张主图路径及全部表格列数 0 错误 0 警告，Overleaf / TeXLive 开箱编译）；
   3. 正文第 6.2 节与附录 D、以及 `paper/README.md` 已为后续扩展实验 **A（第二个正向持续流 / 多步 Agent 领域）** 与 **B（非 Qwen 家族 VLM 底座）** 预留清晰插入位。
 - **同步中文版与双语 PDF 编译完成**：已完成全套同步中文 LaTeX 稿件（`paper/main_zh.tex`、`paper/sections_zh/01_intro.tex`–`07_appendix.tex`），并于本地通过清华 TUNA 镜像安装 TeX Live 2026（含 `pdflatex`、`xelatex`、`bibtex`、`ctex`/`xeCJK`/`fandol`）完成双语三轮完整编译，生成 [main.pdf](paper/main.pdf)（20 页，0 错误、0 未定义引用、0 超宽表格）与 [main_zh.pdf](paper/main_zh.pdf)（21 页，0 错误、0 未定义引用）。
+
+
+### 2026-12-20 至 2026-12-24：ICML 2026 顶会升级（5-Cell 因果拆解、跨家族预注册确证、机制消融与 Best-Paper 级双语终稿）
+
+- **Phase 1 — 完整 5-Cell 定量因果矩阵（`ScienceQA eval100`, `N = 100`）**：新增 `Cell 3 (8B/8B/3B)`（`hard_rec 60.0% [-6.0 pp]` / `unan_rec 66.0% [0.0 pp]`）与 `Cell 4 (3B/8B/8B)`（`hard_rec 80.0% [+3.0 pp]`, `68.3%` 拒判 vs `Cell 5` `83.0% [+6.0 pp]`, `17.4%` 拒判），定量确立 $\text{Abstraction} \times \text{Verification} \times \text{Execution}$ 三阶段乘积瓶颈。报告：`docs/results/mm_ttcl_4cell_causal_sqa.md`。
+- **Phase 3 Wave A — 跨代与完全非 Qwen 跨家族复现（`ScienceQA eval100`, 18/18 审计通过）**：`Gemma-3-4B-IT`（Google SigLIP + Gemma-3）精确复现 3B 验证器奉承坍塌（`96.1%` 放行，$\theta=0.1603$）；`Qwen3-VL-4B` 遭遇 100% 结构化 JSON 抽象崩溃并被 `Auto-MM-TTCL` 无损熔断至 `SC@10`（`72.0%`）；`Gemma-3-12B-IT` 展现任务能力高于参数规模（`SC@10 61.0%` → `hard_rec 58.0%`）。报告：`docs/results/mm_ttcl_scale_gen_crossfamily.md`。
+- **Phase 3 Waves B & C — Git 预注册确证研究（`ae02723`，主集 `N = 1,200` + 安全组 `N = 800` + GUI 智能体 `N = 200`，92/92 审计通过）**：
+  - 主集 `N = 1,200`（`Qwen2.5-VL-7B` / `Qwen3-VL-8B` / `Gemma-3-12B-IT` × `ScienceQA-NewSkills` + `ChartQA`）：三种 2024–2026 记忆基线（`MM-DynamicCheatsheet 83.42%`、`MM-ReMem 84.67%`、`MM-ExpeL 84.83%`）全部低于算力对齐的 `Adaptive SC@10`（`86.25%`）；`Auto-MM-TTCL`（`86.17%`）显著击败 `MM-DynamicCheatsheet` **`+2.75 pp`（$p_{\text{Holm}}=0.0179$）** 并消除中毒，而主假设 H1（`-0.08 pp`）与 H2（`0.00 pp`）严格为零假设（$p_{\text{Holm}}=1.0$）。
+  - GUI 智能体（`ScreenSpot-Workflow`, `N = 200`）：呈现鲜明任务能力二分——高能力 `Qwen3-VL-8B`（`92% -> 93%`, 1W/0L；全部 500 条未见样本 4W/0L）vs 低能力 `Gemma-3-12B-IT`（`42% -> 30–40%`，全部记忆方法退化）。报告：`docs/results/mm_ttcl_confirmatory_icml2026.md`、`docs/results/mm_ttcl_screenspot_gui.md`。
+- **机制消融与隐蔽混杂审计（`scripts/run_mechanism_ablations.py`, 8/8 审计通过）**：在 `Qwen3-VL-8B ScienceQA-Hard` 上揭示受限思维链压制（无约束单次 `Vanilla VLM` 达 `82.0%`）与随机规则安慰剂（`Random Rules` 达 `82.0%`）；在 `Qwen2.5-VL-3B ChartQA` 上揭示输出格式脚手架混杂（`Prompt Only 48.5%` / `Static 48.0%` / `Random 48.0%` 仅凭压缩空框 `200 -> 32` 即复现 `+12.5 pp` 涨幅的近三分之二）。报告：`docs/results/mm_ttcl_mechanism_ablations.md`。
+- **Phase 4 — Best-Paper 级 ICML 2026 中英文终稿与 4 张全新矢量图交付**：
+  - 全文精炼为「因果诊断 + 预注册确证检验 + 三类混杂审计 + 五项自进化评测标准」的高密度故事线（正文仅保留 3 张核心主表与 4 张经逐像素视觉审计的新主图，探索明细与逐单元结果全部归入附录 A–D）；
+  - 双语 PDF 零报错、零未定义引用、零 Overfull hbox 编译通过：[paper/main.pdf](paper/main.pdf)（**严格 8 页正文** + 第 9 页参考文献 + 第 10–15 页附录 A–D）与 [paper/main_zh.pdf](paper/main_zh.pdf)（17 页同步中文版）。

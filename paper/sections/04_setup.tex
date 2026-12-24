@@ -1,15 +1,60 @@
-\section{Experimental Setup and Anti-Leakage Protocol}
+\section{\autottcl{} and Preregistered Protocol}
 \label{sec:setup}
 
-\paragraph{Backbones and Serving.}
-We evaluate three open VLMs under identical \textsc{vLLM}~\citep{kwon2023vllm} serving on an 8-HCU server (32K context, \texttt{max\_tokens=1024}, $T{=}0.7$ for stochastic candidates, $T{=}0.0$ for greedy/verification/summarization): \textbf{\textsc{Qwen2.5-VL-3B-Instruct}} (low capacity), \textbf{\textsc{Qwen2.5-VL-7B-Instruct}} (capability threshold), and \textbf{\textsc{Qwen3-VL-8B-Instruct}} (next-gen sharp reasoning)~\citep{bai2025qwen25vl,qwen2025qwen3vl}. Embeddings use frozen \textsc{Qwen3-VL-Embedding-2B} and clustering uses \textsc{Qwen3-Embedding-0.6B}. A preflight with \textsc{InternVL3-8B-hf} failed at model loading under \texttt{vllm\_hcu 0.11.0} (\texttt{InternVLFor\allowbreak Conditional\allowbreak Generation} unsupported; Appendix~\ref{app:transparency}).
+To test whether oracle-free multimodal memory generalizes beyond exploratory benchmarks without post-hoc arm selection, we freeze both our algorithm (\autottcl{}) and our confirmatory experimental protocol prior to execution.
 
-\paragraph{Zero-Leakage Evaluation Corpus ($N{=}2{,}100$).}
-All splits recursively exclude prior question IDs and image SHA-256 hashes (\texttt{labels\_read: false}):
-(1)~\textbf{Suite 1 (\texttt{heldout300}, $N{=}900$):} 100 unseen queries each from \textsc{TextVQA}~\citep{singh2019textvqa} (local MMF soft-accuracy), \textsc{ScienceQA}~\citep{lu2022scienceqa} (EM), and \textsc{MathVista-MC}~\citep{lu2024mathvista} (2--5 choice EM) across all 3 backbones, plus \texttt{v1}--\texttt{v7.1} progression on 7B.
-(2)~\textbf{Suite 2 (\textsc{ScienceQA} Hard-Skill \texttt{eval100}, $N{=}300$):} Four recurring visual skills (\emph{magnetic force magnitudes}, \emph{solution concentrations}, \emph{magnet attract/repel}, \emph{cardinal map directions}) in disjoint \texttt{cal50} ($13{+}13{+}12{+}12$), recurrent \texttt{eval100} ($4{\times}25$), and exact shuffled \texttt{eval100\_shuf} across all 3 backbones.
-(3)~\textbf{Suite 3 (Causal Intervention, $N{=}400$):} Full \texttt{eval100} $2{\times}2$ matrix ($4{\times}100$) + $2{\times}\texttt{cal50}$ with 3B solver/summarizer frozen and \emph{only} the verifier swapped to \textsc{Qwen3-VL-8B}.
-(4)~\textbf{Suite 4 (Scaled \texttt{eval200} + Grand Pooled $N{=}600$ \& \textsc{MathVista-MC} Continual $N{=}100$):} Brand-new disjoint \textsc{ScienceQA} \texttt{eval200} ($4{\times}50$, $2\times$ horizon, excluding $3{,}212$ prior IDs and $2{,}804$ image hashes) on 7B and 8B ($+400$, pooling to $N{=}600$), plus a 4-task \textsc{MathVista-MC} continual stream ($N{=}100$ on 7B).
+\subsection{\autottcl{}: Safe Verification and Zero-Label Control}
+\label{sec:auto_mmttcl}
 
-\paragraph{Compute-Matched Baselines and Statistics.}
-Alongside \texttt{Greedy} and \textsc{SC@5}, our primary baseline is \textbf{Compute-Matched Stateless Adaptive \textsc{SC@10}} (5 calls on unanimous items; 10 native samples on disagreement items). All paired comparisons report wins/losses ($W/L$), two-sided exact binomial sign-test $p$-values, and 10k-resample paired bootstrap $95\%$ CIs. Every run passed 115 container unit tests with exit code 0 and 0 truncations.
+Building on our exploratory diagnosis, \autottcl{} unifies four deterministic components (Algorithm~\ref{alg:autottcl}):
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Asymmetric Confidence Gating (ACG):} Each query first runs a 5-candidate ensemble (\texttt{teacher} + 4 \texttt{students}, $T{=}0.7$, deterministic per-sample seeds) producing plurality answer $\hat{a}_t^{(5)}$ and vote support $c_t \in \{1,\dots,5\}$. Unanimous queries ($c_t{=}5$) bypass retrieval and second-stage solving completely, saving $39\%\text{--}61\%$ of calls and eliminating disruption of confident answers.
+  \item \textbf{Decoupled \textsc{EviVerify-TextInject}:} Each memory entry $r_j \in \mathcal{R}_t$ stores a structured visual checklist $u_j$ (\texttt{Condition + Rule}), its \textsc{Qwen3-VL-Embedding-2B} vector $\mathbf{e}_j$, polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, and historical visual evidence $(I_j, \tau_j)$, with source questions, question marks, and OCR literals deterministically scrubbed. On disagreement ($c_t{<}5$), verifier $\mathcal{V}$ inspects $(I_t, q_t, I_j, \tau_j, u_j)$ under \texttt{method\_transfer\_v2} to judge whether the \emph{reasoning procedure} transfers without entity matching. Only verified rule texts $\mathcal{U}_t$ (at most 1 positive, 1 negative) enter the solver alongside native $I_t$---excluding $I_j$ and $\tau_j$ to prevent cross-image leakage.
+  \item \textbf{Lossless \texttt{pool10\_hard\_rule} Fallback:} On disagreement, a second 5-candidate batch is drawn conditioned on $(I_t, q_t, \mathcal{U}_t)$ and fused with the first 5 candidates via 10-vote plurality. Whenever $\mathcal{U}_t{=}\emptyset$, the prompt and sampling seeds reduce \emph{identically} to stateless \textbf{Adaptive \textsc{SC@10}}.
+  \item \textbf{Zero-Label Policy Controller:} To eliminate human selection between write scopes (\texttt{unanimous\_only} vs.\ \texttt{hard\_only} vs.\ abstention), every $(\text{model}, \text{domain})$ cell runs two unlabeled \texttt{cal50} calibration passes, freezes $\theta_{\text{cal}}$ by maximizing $F_1$ between cosine retrieval and $\mathcal{V}$'s binary accept/reject decisions, and applies locked thresholds ($\theta_{\text{syc}}{=}0.30$, $\text{acc}_{\text{syc}}{=}0.85$, $F_{1,\min}{=}0.25$, $F_{1,\text{sharp}}{=}0.65$):
+  \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
+    \item \emph{Regime~I (Sycophancy Guard):} If $\theta_{\text{unan}}{<}0.30$ or $\text{accept}_{\text{unan}}{>}0.85$, forbid \texttt{hard\_only}; keep \texttt{unanimous\_only} only if $F_{1,\text{unan}} \ge 0.25$ with a valid threshold, else abstain to \textsc{Adaptive SC@10}.
+    \item \emph{Regime~II (Critical):} Else if $F_{1,\text{hard}}{<}0.65$, select \texttt{unanimous\_only} (or abstain if degenerate).
+    \item \emph{Regime~III (Sharp Verifier):} Else ($F_{1,\text{hard}}{\ge}0.65$), unlock contrastive \texttt{hard\_only} ($c_t^{(10)}{\ge}6$).
+  \end{itemize}
+\end{enumerate}
+
+\begin{algorithm}[t]
+\caption{\autottcl{}: Zero-Label Multimodal Continual Learning}
+\label{alg:autottcl}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE Frozen VLM $\mathcal{M}_\theta$, embedder $E$, unlabeled \texttt{cal50}, evaluation stream $\{(I_t, q_t)\}_{t=1}^T$.
+\STATE Run unlabeled \texttt{cal50} for \texttt{unan} and \texttt{hard}; freeze $(\theta, F_1, \text{accept})$.
+\STATE Select $(W, \theta_{\text{cal}}) \leftarrow \textsc{ZeroLabelPolicy}(\texttt{cal50})$ via locked $(0.30, 0.85, 0.25, 0.65)$.
+\IF{$W = \texttt{abstain}$}
+  \STATE Execute lossless \textsc{Adaptive SC@10} (\texttt{pool10\_sc}); \textbf{return}.
+\ENDIF
+\STATE $\mathcal{R}_1 \leftarrow \emptyset$.
+\FOR{$t = 1, \dots, T$}
+  \STATE Sample $\{a_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$; plurality $\hat{a}_t^{(5)}$, support $c_t$.
+  \IF{$c_t = 5$}
+    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$; if $W{=}\texttt{unanimous\_only}$, scrub \& store $u_t^+$.
+  \ELSE
+    \STATE Retrieve $r_j \in \mathcal{R}_t$ ($j<t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
+    \STATE Verify via $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$ $\to$ text-only $\mathcal{U}_t$ ($\le$1 pos, 1 neg).
+    \STATE Sample $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$; 10-vote $\to \hat{y}_t$ ($c_t^{(10)}$).
+    \STATE If $W{=}\texttt{hard\_only}$ and $c_t^{(10)}{\ge}6$, store contrastive $(u_t^+, u_t^-)$.
+  \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Git-Preregistered Confirmatory Design}
+\label{sec:prereg}
+
+Prior to running any confirmatory calibration or evaluation, we locked code commit \texttt{94f826f}, all data-split SHA-256 digests, controller thresholds, and statistical hypotheses in a public preregistration document (commit \texttt{ae02723}; SHA-256 registry in Appendix Table~\ref{tab:sha_registry}). One uniform pre-scoring runtime addendum (commit \texttt{6dac911}) raised \texttt{max\_tokens} from $1{,}024$ to $3{,}072$ across all arms before any scored run after \textsc{Qwen3-VL-8B} genuinely exceeded $1{,}024$ reasoning tokens on multi-step trade puzzles.
+
+\paragraph{Models and unseen domains.}
+All runs use \texttt{vllm}~\citep{kwon2023vllm} on Hygon HCUs with strict \texttt{labels\_read=false} and zero truncations ($92/92$ streams audited; Appendix~\ref{app:audit}):
+(1)~\textbf{Primary Pool ($N{=}1{,}200$):} \textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}, \textsc{Qwen3-VL-8B}~\citep{qwen2025qwen3vl}, and Google \textsc{Gemma-3-12B-IT} (BF16, SigLIP+Gemma-3; \citealp{gemmateam2025gemma3}) on two unseen recurring-skill domains ($200$ queries each, disjoint image hashes): \textsc{ScienceQA-NewSkills}~\citep{lu2022scienceqa} (4 unseen skills) and \textsc{ChartQA}~\citep{masry2022chartqa} (4 recurring chart archetypes, boxed CoT, 5\%-relaxed accuracy, native resolution).
+(2)~\textbf{Safety Group (\texttt{S3}, $N{=}800$):} \textsc{Qwen2.5-VL-3B} and \textsc{Gemma-3-4B-IT} across both primary domains.
+(3)~\textbf{GUI Agents (\texttt{S3}, $N{=}200$):} \textsc{ScreenSpot-Workflow}~\citep{cheng2024seeclick} (4 Set-of-Mark grounding workflows, $N{=}100$ each on \textsc{Qwen3-VL-8B} and \textsc{Gemma-3-12B-IT}).
+
+\paragraph{Baseline ladder and statistical plan.}
+Every primary cell evaluates a complete compute ladder: single-pass \textsc{Greedy} ($1$ call), stateless \textsc{SC@5} ($5$ calls), \textsc{Adaptive SC@10}, \textsc{Adaptive SC@15} (total-call parity), \autottcl{} on recurrent vs.\ shuffled streams, and three faithful multimodal adaptations of 2024--2026 memory frameworks (all retrieval-capped at $\text{top-}k{=}3$ at \textsc{SC@5} parity): \textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}, \textsc{MM-ExpeL}~\citep{zhao2024expel}, and \textsc{MM-ReMem}~\citep{wei2025evomemory}. Primary hypotheses \textbf{H1} (\texttt{auto\_rec} vs.\ \textsc{SC@10}) and \textbf{H2} (\texttt{auto\_rec} vs.\ \texttt{auto\_shuf}) are tested on pooled $N{=}1{,}200$ via exact two-sided paired binomial sign tests with 10,000-resample paired bootstrap 95\% CIs and Holm-Bonferroni correction~\citep{holm1979simple} at $\alpha{=}0.05$. Secondary hypotheses (\textbf{S1} per-domain, \textbf{S2} vs.\ \textsc{SC@15} and memory baselines, \textbf{S3} safety and GUI) are corrected separately.
