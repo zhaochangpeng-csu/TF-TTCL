@@ -1,76 +1,73 @@
-\section{探索性失效诊断与 5-Cell 因果拆解}
+\section{\mmttcl{}：视觉语言模型的选择性规则迁移}
 \label{sec:method}
 
-我们研究无真值多模态测试时持续学习：冻结 VLM $\mathcal{M}_\theta$ 顺序处理样本流 $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$，仅基于严格因果历史（$j < t$）维护外部记忆 $\mathcal{R}_t$，且\textbf{永不观测真实标签 $y_t^*$ 或外部奖励}。在运行任何确证实验前，我们先在探索性流上定位直接移植的失效原因并完成因果瓶颈拆解。
+本文研究冻结视觉语言模型（VLM）$\mathcal{M}_\theta$ 在在线图文流 $\mathcal{S} = \{(I_t, q_t)\}_{t=1}^{T}$ 上的测试时规则迁移问题，其中 $I_t$ 为当前图像、$q_t$ 为当前问题，记忆库 $\mathcal{R}_t$ 严格仅由历史样本 $j < t$ 因果构建。在无外部答案反馈设定（第~\ref{sec:res_primary}--\ref{sec:res_confounds} 节）中，$\mathcal{M}_\theta$ 永不接触真实答案 $y_t^*$ 或外部奖励；第~\ref{sec:res_visconv} 节进一步在受控的 1-bit 对/错反馈设定下刻画反馈边界。
 
-\subsection{直接移植坍塌与跨家族运行区域}
-\label{sec:diag_regimes}
+\subsection{非对称置信门控与两轮共识融合}
+\label{sec:acg}
 
-\paragraph{朴素移植在 VLM 上触发坍塌。}
-将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植至 \textsc{Qwen2.5-VL-7B}，在独立同分布三基准集合（\texttt{heldout300}：\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}，$N{=}300$；完整消融见附录表~\ref{tab:iid_progression}）上，准确率由无状态 \textsc{SC@5}（$1{,}500$ 次调用）的 $84.03\%$ 跌至 $78.90\%$（$-5.13\pp, p{=}0.017$），调用量却膨胀至 $4{,}959$ 次（$4.44\text{M}$ 输入 Token）。根因包括：（i）文本改写破坏视觉锚点；（ii）历史图片 $I_j$ 拼接引发跨图串扰；（iii）对全一致题目强行注入规则导致翻错；（iv）从分歧题盲目写入大量错误伪标签。此外，在三尺度 \texttt{heldout300}（$N{=}900$，附录表~\ref{tab:wave1_full}）上，连无状态 \textsc{SC@10} $-$ \textsc{Greedy} 也随模型锐度单调翻号（3B $+3.90\pp \to$ 7B $+2.84\pp \to$ \textsc{Qwen3-VL-8B} $-2.13\pp$）。
+将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植到 VLM 会导致准确率明显下降，因为无条件文本改写会破坏视觉锚点，无条件规则注入会扰动原本高置信的视觉判断（第~\ref{sec:res_causal} 节定量验证）。为此，\mmttcl{} 移除问题改写，将推理组织为非对称两轮流程（图~\ref{fig:arch}、算法~\ref{alg:mmttcl}）：
 
-\paragraph{跨家族奉承坍塌与能力--规模分离。}
-在零泄漏 4 技能 \textsc{ScienceQA} 困难流（\texttt{cal50} $\to$ \texttt{eval100}）上评测三大模型家族六款 VLM（图~\ref{fig:crossfamily_regimes}，附录表~\ref{tab:waveA_6model}），无标签 \texttt{cal50} 诊断直接揭示三类机制：
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{跨家族验证器奉承（区域~I）：}\textsc{Qwen2.5-VL-3B}（放行率 $96.8\%, \theta_{\text{cal}}{=}0.159$）与完全独立的 Google \textsc{Gemma-3-4B-IT}（$96.1\%, \theta_{\text{cal}}{=}0.160$）均无差别放行候选规则，证明小模型验证器奉承并非 Qwen 家族特有现象。
-  \item \textbf{阶段 1 结构化抽象崩溃：}\textsc{Qwen3-VL-4B} 的 \textsc{SC@10} 基线高达 $72.0\%$（持平 7B \textsc{Qwen2.5-VL}），但 $160$-token JSON 规则提炼 $100\%$ 失败（\texttt{cal\_unan} $42/42$、\texttt{cal\_hard} $16/16$），产出零条可用规则。
-  \item \textbf{任务特定能力高于参数规模：}\textsc{Gemma-3-12B-IT} 在 \texttt{cal\_unan} 上具备判别式验证（放行率 $30.1\%, \theta_{\text{cal}}{=}0.520$），但其在困难科学图表上的 \textsc{SC@10} 仅 $61.0\%$（低于 7B 的 $72.0\%$ 与 8B 的 $77.0\%$）；因此对比写入 \texttt{hard\_rec} 退化至 $58.0\%$（$-3.0\pp$），而 8B \textsc{Qwen3-VL} 跃升 $+6.0\pp$ 至 $83.0\%$。
-\end{enumerate}
+\paragraph{第一轮（5 候选原生集成）。}
+给定 $(I_t, q_t)$，$\mathcal{M}_\theta$ 在不接触任何记忆的前提下生成 5 条原生图像回答：1 条贪心 \texttt{teacher}（$T{=}0.0$）与 4 条采样 \texttt{student}（$T{=}0.7$，$\text{top-}p{=}0.9$，按样本确定性设种子；确证实验统一 $\text{max\_tokens}{=}3{,}072$；贪心长度截断时按 \texttt{presence\_penalty} $1.0 \to 1.5$ 渐进重试）。答案按等价聚类计票，最大簇给出多数答案 $\hat{a}_t^{(5)}$ 与票数支持度 $c_t \in \{1,\dots,5\}$；簇票数相同时以簇内最小生成困惑度破平（\texttt{tied\_cluster\_min\_ppl}）。
 
-\paragraph{共识--可靠性普适规律。}
-在无真值条件下，首轮 $5/5$ 全一致伪标签在 \textsc{Qwen2.5-3B/7B} 与 \textsc{Qwen3-8B} 上的真实准确率达 $82.4\%\text{--}85.9\%$，领先分歧多数票（$57.6\% / 51.2\% / 45.4\%$）达单调拉大的 $+24.8 \to +32.4 \to +40.5\pp$（图~\ref{fig:causal_5cell}b）。因此仅从全一致样本写入（\texttt{unanimous\_only}）可有效阻断 3B 在 \texttt{hard\_only} 下遭遇的 $-3.0\pp$ 中毒。
+\paragraph{选择性读取门控（ACG）。}
+若第一轮达成 5/5 全票一致（$c_t{=}5$），\mmttcl{} 直接输出 $\hat{y}_t = \hat{a}_t^{(5)}$，完全跳过检索、验证与第二轮求解。仅当首轮出现分歧（$c_t < 5$）时才查询历史记忆，从而在简单题上节省调用开销，并避免历史规则干扰已确信的视觉读数。
 
-\subsection{完整 5-Cell 定量因果拆解}
-\label{sec:causal_5cell}
+\subsection{证据记忆库与 \textsc{EviVerify-TextInject} 信息隔离}
+\label{sec:eviverify}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.84\textwidth]{figures/fig2_causal_5cell.pdf}
-  \vspace{-7pt}
-  \caption{\textbf{5-Cell 定量因果替换与共识--可靠性落差（\textsc{ScienceQA} \texttt{eval100}）。}
-  \textbf{(a)} 在 3B 与 8B 之间解耦规则抽象、跨图验证与求解执行：凡采用 3B 执行器的三组实验均无法超越 3B \textsc{SC@10}（即便 \texttt{8B/8B/3B} 仍掉 $-6.0\pp$）；固定 8B 执行器与验证器、仅将摘要器降级为 3B（\texttt{3B/8B/8B} vs.\ \texttt{8B/8B/8B}）使净增益腰斩（$+6.0 \to +3.0\pp$），且验证器拒判率暴增近四倍（$17.4\% \to 68.3\%$）。
-  \textbf{(b)} 无标签 $5/5$ 全一致伪标签准确率持续领先分歧多数票 $+24.8\pp$ 至 $+40.5\pp$。}
-  \label{fig:causal_5cell}
-\end{figure*}
+多模态规则迁移的核心两难在于：历史图像与轨迹有助于判断规则是否真实可靠，但若将历史图像直接交给求解器，模型可能照搬旧图中的具体数字或选项标签。\mmttcl{} 在验证与求解之间设立显式的\emph{信息隔离边界}以解耦二者：
 
-\begin{table*}[t]
-\centering
-\caption{\textbf{无真值自进化的完整 5-Cell 反事实因果替换矩阵（\textsc{ScienceQA} 困难技能 \texttt{eval100}，$N{=}100$）。}所有单元均通过逐条调用模型身份审计且零截断；正向自进化要求三个阶段同时跨过能力阈值。}
-\label{tab:causal_5cell}
-\vskip 0.04in
-\resizebox{\textwidth}{!}{%
-\small
-\begin{tabular}{lccccccc}
-\toprule
-\textbf{单元 / 基线} & \textbf{阶段 1 (抽象)} & \textbf{阶段 2 (验证)} & \textbf{阶段 3 (执行)} & \textbf{\texttt{hard\_rec}（较执行器 \textsc{SC@10}）} & \textbf{\texttt{unan\_rec}（较执行器 \textsc{SC@10}）} & \textbf{\texttt{hard} 验证放行 / 拒判（拒判率）} & \textbf{\texttt{hard} 输入 Tok} \\
-\midrule
-无状态 3B \textsc{SC@10} & --- & --- & 3B & 66.0\% & 66.0\% & --- & 258K \\
-\textbf{Cell 1}（全 3B） & 3B & 3B & 3B & 63.0\% ($-3.0\pp$) & 66.0\% ($0.0\pp$) & 106 / 415 (\texttt{unan} 65/0, 0\% 拒判) & 739K \\
-\textbf{Cell 2}（换验证） & 3B & \textbf{8B} & 3B & 64.0\% ($-2.0\pp$) & 63.0\% ($-3.0\pp$) & 75 / 172 (69.6\% 拒判) & 557K \\
-\textbf{Cell 3}（换抽+验） & \textbf{8B} & \textbf{8B} & 3B & \textbf{60.0\% ($-6.0\pp$, 5/11)} & \textbf{66.0\% ($0.0\pp$, 3/3)} & 91 / 122 (57.3\% 拒判) & 560K \\
-\midrule
-无状态 8B \textsc{SC@10} & --- & --- & 8B & 77.0\% & 77.0\% & --- & 172K \\
-\textbf{Cell 4}（3B 抽象） & 3B & \textbf{8B} & \textbf{8B} & \textbf{80.0\% ($+3.0\pp$, 5/2)} & \textbf{80.0\% ($+3.0\pp$, 4/1)} & \textbf{19 / 41 (68.3\% 拒判)} & 262K \\
-\textbf{Cell 5}（全 8B） & \textbf{8B} & \textbf{8B} & \textbf{8B} & \textbf{83.0\% ($+6.0\pp$, 9/3)} & \textbf{81.0\% ($+4.0\pp$, 6/2)} & \textbf{19 / 4 (17.4\% 拒判)} & \textbf{224K} \\
-\bottomrule
-\end{tabular}
-}
-\end{table*}
+\paragraph{因果证据规则库 $\mathcal{R}_t$。}
+每条历史条目 $r_j = (u_j, k_j, \mathbf{e}_j, I_j, \tau_j) \in \mathcal{R}_t$（$j < t$）保存：(i)~按 \texttt{visual\_checklist\_v3} 提炼的结构化 JSON 视觉检查规则 $u_j = (\texttt{condition}, \texttt{rule})$（摘要器 $T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$）；(ii)~极性 $k_j \in \{\texttt{pos}, \texttt{neg}\}$；(iii)~由 \textsc{Qwen3-VL-Embedding-2B}~\citep{li2026qwen3vlembedding} 编码的图文向量 $\mathbf{e}_j = E(I_j, q_j)$；(iv)~历史视觉证据，即源图像 $I_j$ 与源推理轨迹 $\tau_j$。入库前先经确定性清洗去除问号、原题干与 OCR/选项字面量，再经 $T{=}0.0$ JSON 内容审计过滤泄露原题的条目。
 
-小模型自进化失败是否仅因验证器奉承所致？我们在 \textsc{Qwen2.5-VL-3B} 与 \textsc{Qwen3-VL-8B} 之间严格解耦阶段 1 规则摘要器（抽象）、阶段 2 跨图验证器（验证）与阶段 3 求解器（执行），在 \texttt{eval100} 上完成 5-Cell 反事实矩阵（表~\ref{tab:causal_5cell}，图~\ref{fig:causal_5cell}a）：
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{仅升级阶段 2 可止毒但不足以涨点（Cell~1 $\to$ Cell~2）：}仅将验证器由 3B 换为 8B 即可彻底消除 \texttt{cal50} 奉承（放行率 $96.8\% \to 7.1\%$），将评测拒判率由 $0\%$ 提至 $64.5\%$（\texttt{unan}）与 $69.6\%$（\texttt{hard}），消除循环顺序中毒（$-3.0 \to 0.0\pp$）并压缩 $24.6\%$ 输入 Token（$739\text{K} \to 557\text{K}$），但准确率仍低于 3B \textsc{SC@10}（$63\text{--}64\%$ vs.\ $66\%$）。
-  \item \textbf{阶段 3 执行保真度是硬必要条件（Cell~3 vs.\ Cell~5）：}即使同时赋予 3B 执行器 8B 规则抽象器与 8B 验证器（\texttt{8B/8B/3B}），准确率依旧无法突破 3B \textsc{SC@10}（\texttt{unan\_rec} 持平 $66.0\%, 3/3$；\texttt{hard\_rec} 跌至 $60.0\%, -6.0\pp, 5/11$），证明弱执行器难以在视觉语境中稳定落实高质量规则。
-  \item \textbf{阶段 1 规则抽象贡献一半净增益（Cell~4 vs.\ Cell~5）：}固定 8B 验证器与 8B 执行器、仅将摘要器降级为 3B（\texttt{3B/8B/8B}），\texttt{hard\_rec} 净增益恰好腰斩（$+6.0\pp \to +3.0\pp$，$83.0\% \to 80.0\%$），同时迫使 8B 验证器拒判 $68.3\%$（$41/60$）的 3B 候选规则（面对 8B 规则仅拒判 $17.4\%, 4/23$），输入 Token 上升 $+17.0\%$。
-\end{itemize}
-综上，Cells~1--5 定量确立了\textbf{三阶段乘积瓶颈}：
+\paragraph{跨图多模态验证（\textsc{EviVerify}）。}
+当 $c_t < 5$ 时，系统计算查询向量 $\mathbf{e}_t = E(I_t, q_t)$，按余弦相似度检索满足 $\cos(\mathbf{e}_t, \mathbf{e}_j) \ge \theta_{\text{cal}}$ 的因果条目（$j < t$）。冻结跨图验证器 $\mathcal{V}$（$T{=}0.0, \text{max\_tokens}{=}320$，严格 JSON 输出）在 \texttt{method\_transfer\_v2} 提示下（附录~\ref{app:prompts}）同时审阅当前题 $(I_t, q_t)$ 与历史证据 $(I_j, \tau_j, u_j)$，判断\emph{推理步骤}是否可迁移（而非比较两张图是否包含相同实体或数值），并利用 $(I_j, \tau_j)$ 核对 $u_j$ 是否源于真实依据而非幻觉。通过验证的规则最多保留 1 条正向与 1 条负向，构成集合 $\mathcal{U}_t$。
+
+\paragraph{纯文本规则注入（\textsc{TextInject}）与两轮 10 票融合。}
+跨越图~\ref{fig:arch} 中的红色隔离墙后，第二轮求解器仅接收当前图像 $I_t$、问题 $q_t$ 与通过验证的纯文本规则 $\mathcal{U}_t$，严格屏蔽历史图像 $I_j$ 与轨迹 $\tau_j$。求解器再生成 5 条候选（1 贪心 + 4 采样），与第一轮 5 条候选按相同聚类计票与最小困惑度破平规则融合为 10 票结果 $(\hat{y}_t, c_t^{(10)})$（\texttt{pool10\_hard\_rule}）。每当 $\mathcal{U}_t = \emptyset$ 时，求解器自动回到与无状态 \textbf{\textsc{Adaptive SC@10}} 完全相同的提示与采样配置。
+
+\paragraph{预测后严格因果写入。}
+仅在最终预测 $\hat{y}_t$ 锁定之后，样本才允许写入 $\mathcal{R}_{t+1}$：在 \texttt{unanimous\_only} 策略下，仅首轮全票样本（$c_t{=}5$）提炼正向规则 $u_t^+$；在对比式 \texttt{hard\_only} 策略下，首轮分歧且 10 票多数支持度 $c_t^{(10)} \ge 6$ 的样本同时提炼正向规则 $u_t^+$ 与对比负向避坑规则 $u_t^-$。
+
+\begin{algorithm}[t]
+\caption{\mmttcl{}（\textsc{EviVerify-TextInject}）在线推理与读写算法}
+\label{alg:mmttcl}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE 冻结 VLM $\mathcal{M}_\theta$、编码器 $E$、在无标签 \texttt{cal50} 上冻结的策略 $(W, \theta_{\text{cal}})$、在线流 $\{(I_t, q_t)\}_{t=1}^T$。
+\IF{$W = \texttt{abstain}$}
+  \STATE 执行无状态 \textsc{Adaptive SC@10}（\texttt{pool10\_sc}）并直接返回。
+\ENDIF
+\STATE $\mathcal{R}_1 \leftarrow \emptyset$。
+\FOR{$t = 1, \dots, T$}
+  \STATE 生成 5 条原生候选 $\{a_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$（1 贪心 $T{=}0.0$，4 采样 $T{=}0.7$）；聚类计票得 $(\hat{a}_t^{(5)}, c_t)$。
+  \IF{$c_t = 5$}
+    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \hfill $\triangleright$ 非对称置信门控早退
+    \STATE 若 $W{=}\texttt{unanimous\_only}$，提炼、清洗并提交 $r_t^+$。
+  \ELSE
+    \STATE 因果检索 $r_j \in \mathcal{R}_t$（$j<t$）满足 $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$。
+    \STATE 跨图验证 $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$（$T{=}0.0$）$\to$ 纯文本集合 $\mathcal{U}_t$（$\le$1 正 1 负）。
+    \STATE 在\textbf{隔离} $(I_j, \tau_j)$ 条件下采样 $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$；10 票聚类得 $(\hat{y}_t, c_t^{(10)})$。
+    \STATE 若 $W{=}\texttt{hard\_only}$ 且 $c_t^{(10)} \ge 6$，提炼并提交对比规则 $(r_t^+, r_t^-)$。
+  \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{无标签策略选择：\texttt{v1} \autottcl{} 与 \texttt{v2} 合成诱饵校准（SDC）}
+\label{sec:controllers}
+
+在不接触测试标签的情况下于 \texttt{unanimous\_only}、\texttt{hard\_only} 与弃权回退之间抉择，需要无标签策略控制器。本文严格区分预注册的 \texttt{v1} 控制器与审计后提出的 \texttt{v2} 改进版本：
+
+\paragraph{预注册 \texttt{v1}（\autottcl{}）。}
+每个（模型，任务域）单元在独立的 50 题无标签校准流（\texttt{cal50}）上运行 \texttt{unan} 与 \texttt{hard} 两遍校准，以最大化检索余弦相似度与验证器 $\mathcal{V}$ 二值放行判决之间的 $F_1$ 冻结阈值 $\theta_{\text{cal}}$，并按锁定参数（$\theta_{\text{syc}}{=}0.30$、$\text{acc}_{\text{syc}}{=}0.85$、$F_{1,\min}{=}0.25$、$F_{1,\text{sharp}}{=}0.65$）分派三类工作区：(i)~\emph{Regime~I}（$\theta_{\text{unan}}{<}0.30$ 或放行率 $>0.85$）：禁用 \texttt{hard\_only}，仅在 $F_{1,\text{unan}} \ge 0.25$ 时保留 \texttt{unanimous\_only}，否则弃权回退至 \textsc{Adaptive SC@10}；(ii)~\emph{Regime~II}（$F_{1,\text{hard}}{<}0.65$）：采用 \texttt{unanimous\_only}；(iii)~\emph{Regime~III}（$F_{1,\text{hard}}{\ge}0.65$）：启用对比式 \texttt{hard\_only}。
+
+\paragraph{\texttt{v1} $F_1$ 下界缺陷与 \texttt{v2} 合成诱饵校准（\textsc{MM-TTCL-SDC}）。}
+全放行阈值（$\theta{=}0$）在数学上必然获得下界
 \begin{equation}
-\begin{aligned}
-  \Delta_{\text{self-evol}} \;\propto\;\;
-  &\underbrace{\text{规则抽象}}_{\text{阶段 1 (摘要器)}}
-   \times \underbrace{\text{跨图验证}}_{\text{阶段 2 (验证器)}} \\
-  &\times \underbrace{\text{执行保真度}}_{\text{阶段 3 (求解器)}}.
-\end{aligned}
-  \label{eq:bottleneck}
+  F_1(\theta{=}0) = \frac{2p}{1 + p},
+  \label{eq:f1_bound}
 \end{equation}
-在扩展探索流（7B+8B \textsc{ScienceQA} \texttt{eval100}+\texttt{eval200}，$N{=}600$；附录表~\ref{tab:scaled_n600}）上，该架构取得较 Greedy $+4.67\pp$（$p{=}0.0005$）、较 \textsc{SC@10} $+2.00\pp$ 与 $4/4$ 循环优于乱序的顺序因果（$+2.50\pp, p{=}0.0275$），并在异构 \textsc{MathVista-MC} 上实现 $0/0$ 无损回退（附录表~\ref{tab:hetero}）。但单一探索基准的成功不足以证明泛化——下文转向冻结且预注册的确证检验。
+其中 $p$ 为验证器在 \texttt{cal50} 上的放行率。当验证器对候选规则几乎全盘放行时（如 \textsc{Gemma-3-12B} 在 \textsc{ScreenSpot} 上 $p{=}0.89$），式~\eqref{eq:f1_bound} 会机械地将 $F_1$ 抬高至 $\ge 0.942$，从而绕过 \texttt{v1} 的 $F_{1,\min}{=}0.25$ 保护阈值，即便验证器并无真实判别力。为此，\textbf{\textsc{MM-TTCL-SDC}（\texttt{v2}）} 将无标签 \texttt{cal50} 查询与跨簇最低余弦历史规则（无需任何金标即可确认为不可迁移的合成诱饵）配对，直接测量验证器的诱饵假阳性率 $\text{FPR}_{\text{decoy}}$、匹配放行率 $\text{TPR}_{\text{match}}$、基率不变的约登指数 $J = \text{TPR}_{\text{match}} - \text{FPR}_{\text{decoy}}$ 以及阈值化平衡准确率 $\text{BalAcc}(\theta_{\text{sdc}})$。锁定默认规则（$\text{FPR}_{\text{decoy}} > 0.35$ 或 $J < 0.20$）在无须依赖高基率敏感 $F_1$ 或跨领域余弦硬阈值的前提下触发安全弃权，回退至 \textsc{Adaptive SC@10}。后文始终严格分列 \texttt{v1} 与 \texttt{v2} 的结果。

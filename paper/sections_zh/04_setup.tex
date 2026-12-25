@@ -1,60 +1,35 @@
-\section{\autottcl{} 与预注册确证协议}
+\section{实验设置与审计协议}
 \label{sec:setup}
 
-为检验无真值多模态记忆能否在杜绝事后人工选臂的前提下泛化至未见领域，我们在运行任何确证任务之前完整冻结算法（\autottcl{}）与实验协议。
+本文将实证证据严格划分为三个层级：(i)~\textbf{Git 预注册确证研究}（$N{=}2{,}200$ 个模型--题目对）；(ii)~\textbf{受控因果与混杂审计}，分别剥离规则内容、验证器视觉输入、求解器信息隔离与提示/格式的影响；以及 (iii)~\textbf{非预训练视觉规范持续适应基准（\textsc{VisConv-200}）}，刻画受控 1-bit 反馈下的适应边界。所有实验均在海光 HCU 上通过 \texttt{vllm}~\citep{kwon2023vllm} 运行，并经自动化离线审计强制校验 \texttt{labels\_read=false}、严格因果顺序（$j{<}t$）、样本 ID 与图像 SHA-256 不重叠及零候选截断（附录~\ref{app:audit}）。
 
-\subsection{\autottcl{}：安全验证与无标签策略控制}
-\label{sec:auto_mmttcl}
+\subsection{预注册确证基准与模型}
+\label{sec:setup_conf}
 
-基于上述探索性诊断，\autottcl{} 整合四项确定性模块（算法~\ref{alg:autottcl}）：
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{非对称置信度门控（ACG）：}每题先执行 5 候选采样（1 \texttt{teacher} + 4 \texttt{students}，$T{=}0.7$，逐题固定种子），得到多数答案 $\hat{a}_t^{(5)}$ 与票数 $c_t \in \{1,\dots,5\}$。全一致题目（$c_t{=}5$）直接跳过检索与二次求解，节省 $39\%\text{--}61\%$ 调用并杜绝对高置信答案的破坏。
-  \item \textbf{解耦验证与纯文本注入（\textsc{EviVerify-TextInject}）：}每条记忆 $r_j \in \mathcal{R}_t$ 存储结构化视觉核对清单 $u_j$（\texttt{Condition + Rule}）、\textsc{Qwen3-VL-Embedding-2B} 向量 $\mathbf{e}_j$、极性 $k_j \in \{\texttt{pos}, \texttt{neg}\}$ 与历史视觉证据 $(I_j, \tau_j)$，并确定性清洗源问题、问号与 OCR 字面量。仅在分歧题（$c_t{<}5$）上，验证器 $\mathcal{V}$ 在 \texttt{method\_transfer\_v2} 下审查 $(I_t, q_t, I_j, \tau_j, u_j)$ 的\emph{方法可迁移性}；仅放行的纯文本规则 $\mathcal{U}_t$（至多 1 正 1 负）与原图 $I_t$ 输入求解器，彻底排除 $I_j$ 与 $\tau_j$ 以消除跨图串扰。
-  \item \textbf{无损 \texttt{pool10\_hard\_rule} 回退：}分歧题在 $(I_t, q_t, \mathcal{U}_t)$ 下补充采样 5 候选并与首轮融合为 10 票表决。当 $\mathcal{U}_t{=}\emptyset$ 时，提示与随机种子逐位退化为无状态 \textbf{\textsc{Adaptive SC@10}}。
-  \item \textbf{无标签策略控制器：}为彻底移除人工在写入策略（\texttt{unanimous\_only}、\texttt{hard\_only}、熔断弃权）间的事后选择，每个（模型，领域）单元运行两轮无标签 \texttt{cal50} 校准，以最大化余弦检索与 $\mathcal{V}$ 判决的 $F_1$ 冻结 $\theta_{\text{cal}}$，并执行锁定阈值（$\theta_{\text{syc}}{=}0.30$、$\text{acc}_{\text{syc}}{=}0.85$、$F_{1,\min}{=}0.25$、$F_{1,\text{sharp}}{=}0.65$）：
-  \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
-    \item \emph{区域~I（奉承防护）：}若 $\theta_{\text{unan}}{<}0.30$ 或 $\text{accept}_{\text{unan}}{>}0.85$，严禁 \texttt{hard\_only}；仅当 $F_{1,\text{unan}} \ge 0.25$ 且存在有效阈值时保留 \texttt{unanimous\_only}，否则熔断弃权至 \textsc{Adaptive SC@10}。
-    \item \emph{区域~II（临界判别）：}否则若 $F_{1,\text{hard}}{<}0.65$，选择 \texttt{unanimous\_only}（若退化则弃权）。
-    \item \emph{区域~III（锐利验证）：}否则（$F_{1,\text{hard}}{\ge}0.65$），解锁对比写入 \texttt{hard\_only}（$c_t^{(10)}{\ge}6$）。
-  \end{itemize}
-\end{enumerate}
+在启动任何确证校准或评测前，我们将代码提交 \texttt{94f826f}、全部数据划分 SHA-256 摘要、\texttt{v1} 控制器参数及假设检验计划冻结于提交 \texttt{ae02723}（附录表~\ref{tab:sha_registry}）。在评分前仅做过一次统一运行增补（提交 \texttt{6dac911}）：因 \textsc{Qwen3-VL-8B} 在多步交易推理题中真实超出 $1{,}024$ token，遂对全部对比臂统一将 \texttt{max\_tokens} 提升至 $3{,}072$。
 
-\begin{algorithm}[t]
-\caption{\autottcl{}：无标签多模态持续学习控制器}
-\label{alg:autottcl}
-\footnotesize
-\begin{algorithmic}[1]
-\REQUIRE 冻结 VLM $\mathcal{M}_\theta$、向量器 $E$、无标签 \texttt{cal50}、评测流 $\{(I_t, q_t)\}_{t=1}^T$。
-\STATE 在无标签 \texttt{cal50} 上运行 \texttt{unan} 与 \texttt{hard} 校准，冻结 $(\theta, F_1, \text{accept})$。
-\STATE 依据锁定参数 $(0.30, 0.85, 0.25, 0.65)$ 计算 $(W, \theta_{\text{cal}}) \leftarrow \textsc{ZeroLabelPolicy}(\texttt{cal50})$。
-\IF{$W = \texttt{abstain}$}
-  \STATE 执行无损 \textsc{Adaptive SC@10}（\texttt{pool10\_sc}）；\textbf{返回}。
-\ENDIF
-\STATE $\mathcal{R}_1 \leftarrow \emptyset$。
-\FOR{$t = 1, \dots, T$}
-  \STATE 采样 $\{a_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$，得多数票 $\hat{a}_t^{(5)}$ 与支持度 $c_t$。
-  \IF{$c_t = 5$}
-    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$；若 $W{=}\texttt{unanimous\_only}$，清洗并写入 $u_t^+$。
-  \ELSE
-    \STATE 检索因果历史 $r_j \in \mathcal{R}_t$（$j<t$）满足 $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$。
-    \STATE 经 $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$ 验证，保留纯文本 $\mathcal{U}_t$（$\le$1 正 1 负）。
-    \STATE 采样 $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$，10 票表决得 $\hat{y}_t$（$c_t^{(10)}$）。
-    \STATE 若 $W{=}\texttt{hard\_only}$ 且 $c_t^{(10)}{\ge}6$，写入对比规则 $(u_t^+, u_t^-)$。
-  \ENDIF
-\ENDFOR
-\end{algorithmic}
-\end{algorithm}
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{主确证池（$N{=}1{,}200$ 个模型--题目对；$400$ 道独立题目）：} 跨越三个模型家族的三款开源 VLM——\textsc{Qwen2.5-VL-7B-Instruct}~\citep{bai2025qwen25vl}、\textsc{Qwen3-VL-8B-Instruct}~\citep{qwen2025qwen3vl} 与 Google \textsc{Gemma-3-12B-IT}（BF16；\citealp{gemmateam2025gemma3}）——在两个全新的循环技能域（各 $200$ 题，与所有探索集技能和图像哈希严格不重叠）上评测：\textsc{ScienceQA-NewSkills}~\citep{lu2022scienceqa}（4 项未见技能；精确选项数分布为 $10$ 道二选、$140$ 道三选、$50$ 道四选）与 \textsc{ChartQA}~\citep{masry2022chartqa}（4 类循环图表原型，原图分辨率，5\% 容差准确率；同步报告官方 Pix2Struct 百分号缩放口径敏感性）。
+  \item \textbf{小容量安全组（\texttt{S3}，$N{=}800$）：} \textsc{Qwen2.5-VL-3B-Instruct} 与 \textsc{Gemma-3-4B-IT} 覆盖上述两主域。
+  \item \textbf{单步 GUI 定位（\texttt{S3}，$N{=}200$）：} \textsc{ScreenSpot-Workflow}~\citep{cheng2024seeclick}（4 类 UI 工作流上的 $100$ 道单步四选 Set-of-Mark 定位题，由 \textsc{Qwen3-VL-8B} 与 \textsc{Gemma-3-12B-IT} 评测）。
+\end{itemize}
 
-\subsection{Git 预注册确证实验设计}
-\label{sec:prereg}
+\subsection{基线阶梯、因果反事实协议与 \textsc{VisConv-200}}
+\label{sec:setup_controls}
 
-在执行任何确证校准或评测之前，我们将冻结代码提交 \texttt{94f826f}、全部数据切分 SHA-256 摘要、控制器阈值与统计检验计划锁定至 Git 预注册文档（提交 \texttt{ae02723}；SHA-256 清单见附录表~\ref{tab:sha_registry}）。在任何正式计分流完成前仅作一次全臂统一运行时增补（提交 \texttt{6dac911}）：因 \textsc{Qwen3-VL-8B} 在多步贸易推理题上真实超过 $1{,}024$ 推理 Token，将 \texttt{max\_tokens} 统一提升至 $3{,}072$。
+\paragraph{无状态与记忆基线阶梯。}
+每个主确证单元均报告完整基线阶梯：无约束单次 \textsc{Vanilla VLM}（仅原图、原题与必要答案格式要求，去除 Teacher 角色与字数限制）、结构化单次 \textsc{Greedy}、无状态 \textsc{SC@5}、\textsc{Adaptive SC@10}（一致时 5 候选，分歧时最多 10 候选）及 \textsc{Adaptive SC@15}。外部记忆竞品包括 \textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}、\textsc{MM-ExpeL}~\citep{zhao2024expel} 与 \textsc{MM-ReMem}~\citep{wei2025evomemory}（均严格因果、无标签，经 \textsc{Qwen3-VL-Embedding-2B} 检索 $\text{top-}k{=}3$），我们同时报告预注册的 \textsc{SC@5} 脚手架及对齐的 \textsc{ACG+SC@10} 重跑结果（完整适配参数见附录~\ref{app:prompts}）。
 
-\paragraph{模型与未见领域。}
-全部推理在海光 HCU 上通过 \texttt{vllm}~\citep{kwon2023vllm} 完成，严格执行 \texttt{labels\_read=false} 且零候选截断（$92/92$ 条流通过审计；附录~\ref{app:audit}）：
-（1）\textbf{主确证池（$N{=}1{,}200$）：}\textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}、\textsc{Qwen3-VL-8B}~\citep{qwen2025qwen3vl} 与 Google \textsc{Gemma-3-12B-IT}（BF16，SigLIP+Gemma-3；\citealp{gemmateam2025gemma3}），评测于两个严格未见重复技能领域（各 $200$ 题，图片哈希完全不相交）：\textsc{ScienceQA-NewSkills}~\citep{lu2022scienceqa}（4 项全新技能）与 \textsc{ChartQA}~\citep{masry2022chartqa}（4 类图表推理范式，框定开放推理，标准 5\% 宽松准确率，保持原图分辨率）。
-（2）\textbf{低容量安全组（\texttt{S3}，$N{=}800$）：}\textsc{Qwen2.5-VL-3B} 与 \textsc{Gemma-3-4B-IT}（覆盖两主领域）。
-（3）\textbf{多模态 GUI 智能体（\texttt{S3}，$N{=}200$）：}\textsc{ScreenSpot-Workflow}~\citep{cheng2024seeclick}（4 类 Set-of-Mark GUI 定位工作流，\textsc{Qwen3-VL-8B} 与 \textsc{Gemma-3-12B-IT} 各 $N{=}100$）。
+\paragraph{三项受控因果归因协议。}
+为将真实规则内容的贡献从二次作答机会、提示脚手架与视觉证据角色中彻底剥离，我们执行三项定向反事实审计：
+(1)~\textbf{固定首轮候选反事实重放（$N{=}208$）：} 针对主确证池中 \autottcl{} 实际注入规则的全部 $208$ 个模型--题目对，冻结归档的同一组首轮 5 候选，采用绑定 \texttt{sample\_id} 的确定性种子重放 7 组受控第二轮臂：\texttt{A}（无规则）、\texttt{A2}（无规则重复性检验）、\texttt{B}（真实已验证纯文本规则）、\texttt{C}（严格因果随机历史规则 $j{<}t$，取 3 次抽样均值）、\texttt{D}（任务匹配静态检查表）、\texttt{E}（空格式外壳）以及 \texttt{F}（已验证文本规则\emph{附加}历史图像 $I_j$ 与轨迹 $\tau_j$，刻意打破求解器信息隔离墙）。
+(2)~\textbf{验证器视觉证据消融：} 在全部 6 个主确证单元的固定匹配/诱饵规则对上，对比 $\mathcal{V}$ 的四种视觉输入：\texttt{text\_only\_curr\_img}、\texttt{hist\_img\_no\_trace}、\texttt{full\_evi\_verify} 以及用无关历史图替换原历史图的负对照 \texttt{mismatched\_hist\_img}。
+(3)~\textbf{正交 $2{\times}2$ 提示与格式因子分解：} 交叉检验推理长度限制（\texttt{len2} vs.\ \texttt{free}）与输出格式提示（\texttt{boxed} vs.\ \texttt{native}），附加 \texttt{vanilla\_free\_boxed}，同时按严格 \texttt{\textbackslash boxed\{\}} 与全文回退两种抽取口径计分。
 
-\paragraph{基线阶梯与统计检验。}
-每个主单元均评测完整算力阶梯：单次 \textsc{Greedy}（$1$ 次调用）、无状态 \textsc{SC@5}（$5$ 次）、\textsc{Adaptive SC@10}、\textsc{Adaptive SC@15}（总调用数对齐）、\autottcl{} 循环流与乱序流，以及三种 2024--2026 主流记忆框架的忠实多模态适配（均限 $\text{top-}k{=}3$ 检索与 \textsc{SC@5} 对齐）：\textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}、\textsc{MM-ExpeL}~\citep{zhao2024expel} 与 \textsc{MM-ReMem}~\citep{wei2025evomemory}。主假设 \textbf{H1}（\texttt{auto\_rec} vs.\ \textsc{SC@10}）与 \textbf{H2}（\texttt{auto\_rec} vs.\ \texttt{auto\_shuf}）在汇总 $N{=}1{,}200$ 上采用精确双侧配对二项符号检验、10,000 次配对自助法 95\% 置信区间及 Holm-Bonferroni 校正~\citep{holm1979simple}（$\alpha{=}0.05$）；次假设（\textbf{S1} 分领域、\textbf{S2} 对比 \textsc{SC@15} 与记忆基线、\textbf{S3} 安全组与 GUI）独立校正。
+\paragraph{非预训练视觉规范流（\textsc{VisConv-200}）。}
+\textsc{ScienceQA} 与 \textsc{ChartQA} 高度依赖预训练先验知识。为检验当预训练先验失效时 \mmttcl{} 能否迁移真正的新视觉规则，我们构建了 \textsc{VisConv-200}：涵盖 4 类合成视觉工作区（每块 $50$ 题：\texttt{ledger\_chart}、\texttt{route\_graph}、\texttt{sensor\_panel}、\texttt{signal\_matrix}）的 $200$ 道四选题，每类工作区由未写入提示词的隐含视觉规范决定答案。实验扫描 1-bit 二值对/错环境反馈比例（$\text{fb} \in \{0\%, 25\%, 100\%\}$，提示词严格零规范提示、零真值泄露），系统对比无状态基线、同脚手架记忆竞品、\mmttcl{} 及乱序流。
+
+\subsection{统计推断与完整成本核算}
+\label{sec:setup_stats}
+
+所有配对准确率差异均采用精确双侧二项符号检验（报告净胜/净负 $W/L$）与 10,000 次配对 Bootstrap 95\% 置信区间。由于三款模型共同评测同一批 $400$ 道主确证题（或 $100$ 道 GUI 题），我们同步报告行级与\textbf{按题目聚类（item-clustered）}的 95\% CI 及 Holm-Bonferroni 多重检验校正 $p$ 值~\citep{holm1979simple}（主假设族 \textbf{H1/H2}，$m{=}2$；统一副假设族 \textbf{S1/S2/S3}，$m{=}16$）。全文避免笼统宣称“等算力”，而是逐项报告实测推理成本（每题调用次数、输入/输出 token、墙钟耗时及 \texttt{cal50} 校准开销）。

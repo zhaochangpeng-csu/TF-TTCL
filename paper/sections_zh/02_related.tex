@@ -1,8 +1,17 @@
 \section{相关工作}
 \label{sec:related}
 
-\paragraph{基于外部记忆的自进化智能体。}
-测试时记忆方法通过将历史轨迹提炼为文本经验或工作流，在不更新参数的前提下持续改进智能体表现。\textsc{Reflexion}~\citep{shinn2023reflexion}、\textsc{Voyager}~\citep{wang2024voyager}、\textsc{ExpeL}~\citep{zhao2024expel} 与 \textsc{Agent Workflow Memory}（\textsc{AWM}，\citealp{wang2025awm}）均从历史回合中抽提经验，但通常依赖外部环境奖励或离线训练集。近期全测试时框架去除了离线监督：\textsc{Dynamic Cheatsheet}~\citep{suzgun2026dynamiccheatsheet} 动态维护测试时速查手册，\textsc{Evo-Memory}（\textsc{ReMem}，\citealp{wei2025evomemory}）将情景检索与思考--行动--精炼循环结合，\tfttcl{}~\citep{zheng2026tfttcl} 则在纯文本基准上采用多智能体投票与对比规则抽提。本文将上述范式在严格无真值条件下迁移至 VLM，并在预注册框架下与算力对齐的无状态基线正面交锋。
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_mmttcl_architecture.pdf}
+  \vspace{-8pt}
+  \caption{\textbf{\mmttcl{}（\textsc{EviVerify-TextInject}）框架与非对称信息隔离边界总览。}
+  每条输入题目 $(I_t, q_t)$ 先执行 5 候选原生推理（\texttt{teacher} $T{=}0.0$ + 4 位 \texttt{student} $T{=}0.7$）。一致样本（$c_t{=}5$）直接早退（主确证池中占 $921/1{,}200$ 个模型--题目对）；仅在首轮出现分歧时（$c_t{<}5$，$279/1{,}200$），经 \textsc{Qwen3-VL-Embedding-2B} 严格因果检索历史条目（$j{<}t$）。冻结跨图验证器 $\mathcal{V}$ 同时审查当前题 $(I_t, q_t)$ 与历史证据 $(I_j, \tau_j, u_j)$，而红色隔离墙阻止 $(I_j, \tau_j)$ 进入第二轮求解器，求解器仅接收通过验证的纯文本规则 $\mathcal{U}_t$ 与原图原题（主确证池中 $208/1{,}200$ 注入规则、$71/1{,}200$ 无规则回退；注意 $208$ 次注入不等于 $208$ 次纠错）。记忆写入严格发生在最终预测 $\hat{y}_t$ 确定之后。}
+  \label{fig:arch}
+\end{figure*}
 
-\paragraph{内在自我纠错极限与测试时算力扩展。}
-\citet{huang2024selfcorrect} 指出在缺乏外部反馈时，LLM 的迭代自我改进~\citep{madaan2023selfrefine} 常因无法可靠验证自身推理而发生退化。我们将这一诊断拓展至多模态持续记忆场景：验证失误不仅影响单题，更会驻留于 $\mathcal{R}_t$ 并经由跨家族奉承坍塌向后续题目级联放大。与参数化测试时自适应（\textsc{TTT}，\citealp{sun2020ttt}；\textsc{Tent}，\citealp{wang2021tent}）不同，记忆智能体单题已消耗 $6\text{--}10$ 次前向调用；因此无状态自一致性（\textsc{SC@K}，\citealp{wang2023selfconsistency}；\citealp{snell2025scaling}）与无约束单次 \textsc{Vanilla VLM} 才是恰当的算力对齐反事实基线。
+\paragraph{测试时记忆与规则迁移智能体。}
+非参数记忆智能体通过从历史轨迹提炼可复用策略或工作流来改进冻结模型，无需参数更新。早期框架如 \textsc{Reflexion}~\citep{shinn2023reflexion}、\textsc{Voyager}~\citep{wang2024voyager}、\textsc{ExpeL}~\citep{zhao2024expel} 与 \textsc{Agent Workflow Memory}（\textsc{AWM}，\citealp{wang2025awm}）通常依赖环境奖励、单元测试或离线训练划分。近期测试时框架移除了离线标签：\textsc{Dynamic Cheatsheet}~\citep{suzgun2026dynamiccheatsheet} 通过在线综合与整理维护备忘表；\textsc{Evo-Memory}（\textsc{ReMem}，\citealp{wei2025evomemory}）将情景检索与思考--行动--精炼循环结合；\tfttcl{}（\emph{Training-Free Test-Time Contrastive Learning}，\citealp{zheng2026tfttcl}）在文本基准上结合问题改写、多候选困惑度选择与正负对比规则。在多模态方向，\textsc{M2Note}~\citep{li2026m2note} 基于 VLM 错题笔记与批级验证回滚演化记忆，但假设可获得失败信号并对批次重评，而非严格单遍在线流。\mmttcl{} 继承自 \tfttcl{} 的对比规则抽取思想，但聚焦无外部答案反馈的在线多模态流，并明确切分验证与求解阶段的视觉信息权限。由于将纯文本记忆基线（\textsc{Dynamic Cheatsheet}、\textsc{ExpeL}、\textsc{ReMem}）适配到无标签 VLM 流会改变反馈、提示与写入条件，我们在附录~\ref{app:prompts} 逐项记录适配细节，并同时测试其原 \textsc{SC@5} 脚手架与对齐的 \textsc{ACG+SC@10} 脚手架，不将适配版表现外推为原作结论。
+
+\paragraph{多模态验证、视觉记忆与评测审计。}
+在缺乏外部反馈时，迭代自精炼~\citep{madaan2023selfrefine} 常因自验证不可靠而发生性能退化~\citep{huang2024selfcorrect}。在视觉推理领域，\citet{wu2025ahamoment}（\emph{Aha Moment Revisited}）对比了 VLM 单题投票与自验证；\mmttcl{} 进一步检验更困难的跨题跨图迁移判定，即模型能否判断从\emph{另一张}历史图像提炼的规则是否适用于当前新图。近期评测框架也强调区分在线得分、保持与泛化（\textsc{SeqMem-Eval}，\citealp{dong2026seqmemeval}），以及检验视觉证据本身的价值（\textsc{MemEye}，\citealp{guo2026memeye}）。最后，不同于参数更新式的测试时自适应（\textsc{TTT}，\citealp{sun2020ttt}；\textsc{Tent}，\citealp{wang2021tent}），非参数记忆循环每题已消耗 $6\text{--}10$ 次 VLM 调用，因此必须同时报告无状态多次采样投票（\textsc{SC@K}，\citealp{wang2023selfconsistency}；\citealp{snell2025scaling}）、无约束单次 \textsc{Vanilla VLM} 以及固定首轮候选的反事实重放对照，才能把规则内容贡献从额外算力与提示脚手架中剥离出来。

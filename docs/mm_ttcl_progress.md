@@ -396,3 +396,19 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
 - **Phase 4 — Best-Paper 级 ICML 2026 中英文终稿与 4 张全新矢量图交付**：
   - 全文精炼为「因果诊断 + 预注册确证检验 + 三类混杂审计 + 五项自进化评测标准」的高密度故事线（正文仅保留 3 张核心主表与 4 张经逐像素视觉审计的新主图，探索明细与逐单元结果全部归入附录 A–D）；
   - 双语 PDF 零报错、零未定义引用、零 Overfull hbox 编译通过：[paper/main.pdf](paper/main.pdf)（**严格 8 页正文** + 第 9 页参考文献 + 第 10–15 页附录 A–D）与 [paper/main_zh.pdf](paper/main_zh.pdf)（17 页同步中文版）。
+
+
+### 2026-12-25：路线 A 方法主线重构 + GPT 审稿全量复核与因果闭环（ICML 2026 终稿定版）
+
+- **标题与叙事定位定版（路线 A：方法为主体 + 机制与混杂分析为亮点）**：
+  - 英文定题：`MM-TTCL for Selective Rule Transfer in Vision-Language Models`（[paper/main.pdf](paper/main.pdf)，严格 8 页正文 + 第 9 页 Impact Statement 与参考文献 + 第 11–15 页附录 A–E，0 报错、0 未定义引用、0 Overfull hbox）；
+  - 中文同步定题：《MM-TTCL：视觉语言模型测试时的选择性规则迁移》（[paper/main_zh.pdf](paper/main_zh.pdf)，20 页同步中文版，0 报错、0 未定义引用）。
+- **P0 零卡归档深度审计**（[docs/results/mm_ttcl_p0_forensic_audit.md](docs/results/mm_ttcl_p0_forensic_audit.md)）：补齐 400 题按题聚类 95% 置信区间（item-clustered bootstrap）、16 项统一 Holm-Bonferroni 校正（`Auto vs MM-DC` $+2.75\pp, p_{\text{Holm16}}=0.0358^*$，其中 $+22/33$ 集中于 `8B SQA-New`）、竞品选项归一化（`0/1,800` 胜者变化）、ChartQA 官方 Pix2Struct 百分号缩放敏感性（一致下移 $18\text{--}31$ 题不改变相对排序）、`cal50` $F_1(\theta=0)=2p/(1+p)$ 理论下界、精确调用/Token 账本以及 `eval100` 六模型第一轮 5/5 全一致与非全一致精确分母。
+- **核心新增海光因果实验与控制组（全部 HCU 完成后核验 `0%` 显存释放）**（[docs/results/mm_ttcl_pathA_p1_p2_results.md](docs/results/mm_ttcl_pathA_p1_p2_results.md)）：
+  1. **完整 1-Call `Vanilla VLM`（8/8 单元）**：主池汇总 `84.17%` 回退 / `79.42%` 严格（仅 `0.48M` 输入 token），`Qwen3-VL-8B` 达 `100.0%` SQA-New / `85.5%` ChartQA（`92.75%`）；GUI `68.0%` 超越 `SC@10`（`67.0%`）与 `Auto`（`65.0%`）。
+  2. **脚手架对齐 `ACG+SC@10` 竞品重跑**：`MM-DynamicCheatsheet` 在 **8/8** 主集与 GUI 单元一致涨点，主池从 `83.42%` 跃升 **`+3.92 pp` 至 `87.33%`**（`7.40` 次/题、`3.91M` token）；`7B MM-ExpeL/MM-ReMem`（`93.5%/85.5%`、`98.0%/85.0%`）及 `8B SQA-New MM-ExpeL`（`99.0%`）同步跃升，证实归档 `Auto > MM-DC` 差值属于投票脚手架混杂。
+  3. **固定首轮候选反事实回放（`P1-E1` + `P2-M2`，全部 `N = 208` 注入样本）**：冻结完全相同的首轮 5 票重放 7 组第二轮臂——验证规则 `B`（`66.83%`）位列第一，显著击败无规则重采样 `A`（**`+6.73 pp`, `21W/7L`, $p=0.0125^*$**）与格式空壳 `E`（**`+7.21 pp`, $p=0.0135^*$**），在开放式 ChartQA（`N=138`）上击败失效的静态清单 `D`（`61.59%` vs `54.35%`，超 `A` `+6.52 pp`, $p=0.0490^*$），但仅微弱领先 3 次抽样随机历史规则 `C`（`65.38%`, `+1.44 pp`）；打破求解器隔离墙 `F`（`1.79×` token）在 `Qwen3-8B ChartQA` 暴跌 **`-16.33 pp`**、在 `Gemma-12B SQA-New` 暴跌 **`-10.00 pp`**（`40%` 照抄错误选项字母），并在 ChartQA 触发 `6/6 (100%)` 原样照抄旧数值错误，但在 `Qwen2.5-7B SQA-New` 通过单样本类比提升 `+13.89 pp`。
+  4. **验证器视觉证据消融（`P2-M1`，6/6 主集单元）**：替换为无关历史图像（`mismatched_hist_img`）在 **6/6** 单元拉低约登指数 $J$（汇总 `41.2 -> 20.0`），因果证实 $\mathcal{V}$ 依赖图 2；完整 `EviVerify` 在 **5/6** 单元取得严格最低诱饵误放行率（`20.5%` vs 纯文本 `26.0%`）。
+  5. **正交 $2{\times}2$ 提示与格式因子分解（`P1-E2`，3/3 单元）**：解除 2 句长度限制使单次贪心回退准确率在 `7B ChartQA` 涨 `+26.5 pp`（`63.5% -> 90.0%`）、`3B ChartQA` 涨 `+14.5 pp`（`75.0% -> 89.5%`）、`8B SQA-Hard` 涨 `+9.0 pp`（`76.0% -> 85.0%`）。
+  6. **忠实 `DirectRunner`（`top_k=10`、`heldout300` `N=300`）**：仍落后 `SC@5` `-4.22 pp`（`79.44%` vs `83.67%`，三基准全败）；**`v2 MM-TTCL-SDC`（13/13 单元）**：100% 检出全部高 FPR 验证器并揭示多技能流上未阈值化 `u_tpr` 的保守性；**`Qwen3-VL-4B` 512-tok 核验**：定位为 `vllm`/XGrammar 在 `CONTENT_SYSTEM` 的空白符循环（`42/42` 截断）；**`q7_chart_dup` 确定性复核**：`85.5%` vs `86.0%`（`10/200` 批处理方差）。
+  7. **非预训练视觉规范基准 `VisConv-200`（`Qwen3-VL-8B` + `Qwen2.5-VL-7B`）**：在 `Qwen3-VL-8B` 上，无状态投票（`SC@10 8.0%`）、`Vanilla`（`13.0%`）、`Static`（`9.5%`）、无反馈 `MM-TTCL`（`fb=0% 11.5%`）及稀疏反馈（`fb=25% 4.0%`）均无法克服错误先验；引入 1-bit 对/错环境反馈（`fb=100%`，零金标答案）后，**`MM-TTCL` 跃升至 `33.5%`（`+25.5 pp` vs `SC@10`）**，且去除跨图验证器骤降 **`-11.0 pp`**（`NoVerify 22.5%`）、打乱时序骤降 **`-18.5 pp`**（`Shuffled 15.0%`）、`MM-DynamicCheatsheet` 落后 **`-14.5 pp`**（`19.0%`）。

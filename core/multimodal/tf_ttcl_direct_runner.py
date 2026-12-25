@@ -31,7 +31,7 @@ DOCVQA_OPEN_VERSION = "tf_ttcl_mm_direct_docvqa_open_v1"
 MATHVISTA_OPEN_VERSION = "tf_ttcl_mm_direct_mathvista_freeform_open_v1"
 MATHVISTA_CLOSED_VERSION = "tf_ttcl_mm_direct_mathvista_mc_v1"
 CHARTQA_VERSION = "tf_ttcl_mm_direct_chartqa_boxed_v1"
-CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc", "geometry3k_mc", "screenspot_mc"))
+CLOSED_DATASETS = frozenset(("scienceqa_img", "mathvista_mc", "geometry3k_mc", "screenspot_mc", "visconv_mc"))
 BOXED_OPEN_DATASETS = frozenset(("chartqa",))
 OPEN_DATASETS = frozenset(("textvqa", "docvqa", "mathvista_freeform"))
 ARMS = ("greedy", "vote_no_rewrite", "select_no_memory", "tf_ttcl_mm_direct")
@@ -241,7 +241,7 @@ class DirectRunner:
     def __init__(self, backend, embedder, samples: Sequence[MultimodalSample],
                  output: Path, input_sha256: str, model_revision: str,
                  embedding_revision: str, seed: int = 0, rewrite_mode: str = 'baseline',
-                 open_partition: str = 'top_half') -> None:
+                 open_partition: str = 'top_half', rule_top_k_each: int = 30) -> None:
         if not samples or len({sample.sample_id for sample in samples}) != len(samples):
             raise ValueError("Need nonempty ordered samples with unique IDs")
         if len({sample.dataset for sample in samples}) != 1:
@@ -254,6 +254,7 @@ class DirectRunner:
             raise ValueError('Invalid open partition mode')
         self.open_partition = open_partition
         self.rewrite_mode = rewrite_mode
+        self.rule_top_k_each = int(rule_top_k_each)
         if rewrite_mode not in ('baseline', 'none'):
             import PIL
             pillow_version = PIL.__version__
@@ -311,7 +312,7 @@ class DirectRunner:
                        "embedding_dtype": getattr(embedder, "dtype", None),
                        "embedding_visible_devices": os.environ.get("HIP_VISIBLE_DEVICES"),
                        "pillow_version": pillow_version,
-                       "rule_max_tokens": 100, "rule_top_k_each": 30,
+                       "rule_max_tokens": 100, "rule_top_k_each": self.rule_top_k_each,
                        "teacher_temperature": 0.0, "student_temperature": 0.7,
                        "student_top_p": 0.9, "labels_read": False}
         self.config_sha = _digest(self.config)
@@ -498,7 +499,7 @@ class DirectRunner:
     def _sample(self, sample: MultimodalSample, index: int) -> dict[str, Any]:
         sample.validate_images()
         query_vector = self.embedder.encode(sample.question, query=True) if self.rules else ()
-        retrieved = retrieve_rules(self.rules, query_vector, index) if self.rules else {
+        retrieved = retrieve_rules(self.rules, query_vector, index, top_k=self.rule_top_k_each) if self.rules else {
             "positive": [], "negative": []}
         rule_text = _rule_prompt(retrieved)
         teacher, teacher_call = self._candidate("teacher", sample, sample.question,

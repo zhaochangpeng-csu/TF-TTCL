@@ -1,60 +1,32 @@
-\section{\autottcl{} and Preregistered Protocol}
+\section{Experimental Setup and Audit Protocol}
 \label{sec:setup}
 
-To test whether oracle-free multimodal memory generalizes beyond exploratory benchmarks without post-hoc arm selection, we freeze both our algorithm (\autottcl{}) and our confirmatory experimental protocol prior to execution.
+We evaluate across three tiers: (i)~\textbf{Git-preregistered confirmatory streams} ($N{=}2{,}200$ pairs), (ii)~\textbf{causal and confound audits} isolating rule content, verifier visibility, solver isolation, and prompt/format effects, and (iii)~\textbf{non-pretrained continual adaptation} (\textsc{VisConv-200}) under 1-bit feedback. All streams run via \texttt{vllm}~\citep{kwon2023vllm} on Hygon HCUs under automated audits enforcing \texttt{labels\_read=false}, causal ordering ($j{<}t$), image/ID SHA-256 disjointness, and zero truncations (Appendix~\ref{app:audit}).
 
-\subsection{\autottcl{}: Safe Verification and Zero-Label Control}
-\label{sec:auto_mmttcl}
+\subsection{Preregistered Confirmatory Benchmarks and Models}
+\label{sec:setup_conf}
 
-Building on our exploratory diagnosis, \autottcl{} unifies four deterministic components (Algorithm~\ref{alg:autottcl}):
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{Asymmetric Confidence Gating (ACG):} Each query first runs a 5-candidate ensemble (\texttt{teacher} + 4 \texttt{students}, $T{=}0.7$, deterministic per-sample seeds) producing plurality answer $\hat{a}_t^{(5)}$ and vote support $c_t \in \{1,\dots,5\}$. Unanimous queries ($c_t{=}5$) bypass retrieval and second-stage solving completely, saving $39\%\text{--}61\%$ of calls and eliminating disruption of confident answers.
-  \item \textbf{Decoupled \textsc{EviVerify-TextInject}:} Each memory entry $r_j \in \mathcal{R}_t$ stores a structured visual checklist $u_j$ (\texttt{Condition + Rule}), its \textsc{Qwen3-VL-Embedding-2B} vector $\mathbf{e}_j$, polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, and historical visual evidence $(I_j, \tau_j)$, with source questions, question marks, and OCR literals deterministically scrubbed. On disagreement ($c_t{<}5$), verifier $\mathcal{V}$ inspects $(I_t, q_t, I_j, \tau_j, u_j)$ under \texttt{method\_transfer\_v2} to judge whether the \emph{reasoning procedure} transfers without entity matching. Only verified rule texts $\mathcal{U}_t$ (at most 1 positive, 1 negative) enter the solver alongside native $I_t$---excluding $I_j$ and $\tau_j$ to prevent cross-image leakage.
-  \item \textbf{Lossless \texttt{pool10\_hard\_rule} Fallback:} On disagreement, a second 5-candidate batch is drawn conditioned on $(I_t, q_t, \mathcal{U}_t)$ and fused with the first 5 candidates via 10-vote plurality. Whenever $\mathcal{U}_t{=}\emptyset$, the prompt and sampling seeds reduce \emph{identically} to stateless \textbf{Adaptive \textsc{SC@10}}.
-  \item \textbf{Zero-Label Policy Controller:} To eliminate human selection between write scopes (\texttt{unanimous\_only} vs.\ \texttt{hard\_only} vs.\ abstention), every $(\text{model}, \text{domain})$ cell runs two unlabeled \texttt{cal50} calibration passes, freezes $\theta_{\text{cal}}$ by maximizing $F_1$ between cosine retrieval and $\mathcal{V}$'s binary accept/reject decisions, and applies locked thresholds ($\theta_{\text{syc}}{=}0.30$, $\text{acc}_{\text{syc}}{=}0.85$, $F_{1,\min}{=}0.25$, $F_{1,\text{sharp}}{=}0.65$):
-  \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
-    \item \emph{Regime~I (Sycophancy Guard):} If $\theta_{\text{unan}}{<}0.30$ or $\text{accept}_{\text{unan}}{>}0.85$, forbid \texttt{hard\_only}; keep \texttt{unanimous\_only} only if $F_{1,\text{unan}} \ge 0.25$ with a valid threshold, else abstain to \textsc{Adaptive SC@10}.
-    \item \emph{Regime~II (Critical):} Else if $F_{1,\text{hard}}{<}0.65$, select \texttt{unanimous\_only} (or abstain if degenerate).
-    \item \emph{Regime~III (Sharp Verifier):} Else ($F_{1,\text{hard}}{\ge}0.65$), unlock contrastive \texttt{hard\_only} ($c_t^{(10)}{\ge}6$).
-  \end{itemize}
-\end{enumerate}
+Prior to any confirmatory calibration or evaluation, we froze code commit \texttt{94f826f}, split SHA-256 digests, \texttt{v1} controller parameters, and hypotheses in commit \texttt{ae02723} (Appendix Table~\ref{tab:sha_registry}); one pre-scoring addendum (\texttt{6dac911}) raised \texttt{max\_tokens} uniformly from $1{,}024$ to $3{,}072$ after \textsc{Qwen3-VL-8B} exceeded $1{,}024$ tokens on trade items.
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
+  \item \textbf{Primary Pool ($N{=}1{,}200$ pairs; $400$ unique items):} Three VLM families---\textsc{Qwen2.5-VL-7B-Instruct}~\citep{bai2025qwen25vl}, \textsc{Qwen3-VL-8B-Instruct}~\citep{qwen2025qwen3vl}, and \textsc{Gemma-3-12B-IT} (BF16; \citealp{gemmateam2025gemma3})---on two unseen recurring-skill domains ($200$ items each, disjoint from exploratory skills/images): \textsc{ScienceQA-NewSkills}~\citep{lu2022scienceqa} (4 unseen skills: $10$ binary, $140$ 3-choice, $50$ 4-choice) and \textsc{ChartQA}~\citep{masry2022chartqa} (4 chart archetypes, native resolution, 5\%-relaxed accuracy plus official Pix2Struct percentage-scaling sensitivity).
+  \item \textbf{Safety (\texttt{S3}, $N{=}800$) \& GUI (\texttt{S3}, $N{=}200$):} \textsc{Qwen2.5-VL-3B} and \textsc{Gemma-3-4B-IT} on both primary domains; \textsc{ScreenSpot-Workflow}~\citep{cheng2024seeclick} ($100$ single-step 4-choice Set-of-Mark GUI items across 4 workflows on \textsc{Qwen3-8B} and \textsc{Gemma-12B}).
+\end{itemize}
 
-\begin{algorithm}[t]
-\caption{\autottcl{}: Zero-Label Multimodal Continual Learning}
-\label{alg:autottcl}
-\footnotesize
-\begin{algorithmic}[1]
-\REQUIRE Frozen VLM $\mathcal{M}_\theta$, embedder $E$, unlabeled \texttt{cal50}, evaluation stream $\{(I_t, q_t)\}_{t=1}^T$.
-\STATE Run unlabeled \texttt{cal50} for \texttt{unan} and \texttt{hard}; freeze $(\theta, F_1, \text{accept})$.
-\STATE Select $(W, \theta_{\text{cal}}) \leftarrow \textsc{ZeroLabelPolicy}(\texttt{cal50})$ via locked $(0.30, 0.85, 0.25, 0.65)$.
-\IF{$W = \texttt{abstain}$}
-  \STATE Execute lossless \textsc{Adaptive SC@10} (\texttt{pool10\_sc}); \textbf{return}.
-\ENDIF
-\STATE $\mathcal{R}_1 \leftarrow \emptyset$.
-\FOR{$t = 1, \dots, T$}
-  \STATE Sample $\{a_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$; plurality $\hat{a}_t^{(5)}$, support $c_t$.
-  \IF{$c_t = 5$}
-    \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$; if $W{=}\texttt{unanimous\_only}$, scrub \& store $u_t^+$.
-  \ELSE
-    \STATE Retrieve $r_j \in \mathcal{R}_t$ ($j<t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
-    \STATE Verify via $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$ $\to$ text-only $\mathcal{U}_t$ ($\le$1 pos, 1 neg).
-    \STATE Sample $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$; 10-vote $\to \hat{y}_t$ ($c_t^{(10)}$).
-    \STATE If $W{=}\texttt{hard\_only}$ and $c_t^{(10)}{\ge}6$, store contrastive $(u_t^+, u_t^-)$.
-  \ENDIF
-\ENDFOR
-\end{algorithmic}
-\end{algorithm}
+\subsection{Baselines, Causal Counterfactuals, and \textsc{VisConv-200}}
+\label{sec:setup_controls}
 
-\subsection{Git-Preregistered Confirmatory Design}
-\label{sec:prereg}
+\paragraph{Baseline ladder.}
+We report unconstrained 1-call \textsc{Vanilla VLM} (image + question + answer-format cue only), structured 1-call \textsc{Greedy}, stateless \textsc{SC@5}, \textsc{Adaptive SC@10} ($5$ calls if unanimous, else $10$), and \textsc{Adaptive SC@15}, alongside causal label-free multimodal adaptations ($\text{top-}k{=}3$ via \textsc{Qwen3-VL-Embedding-2B}) of \textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}, \textsc{MM-ExpeL}~\citep{zhao2024expel}, and \textsc{MM-ReMem}~\citep{wei2025evomemory} under both preregistered \textsc{SC@5} and scaffold-matched \textsc{ACG+SC@10} reruns (Appendix~\ref{app:prompts}).
 
-Prior to running any confirmatory calibration or evaluation, we locked code commit \texttt{94f826f}, all data-split SHA-256 digests, controller thresholds, and statistical hypotheses in a public preregistration document (commit \texttt{ae02723}; SHA-256 registry in Appendix Table~\ref{tab:sha_registry}). One uniform pre-scoring runtime addendum (commit \texttt{6dac911}) raised \texttt{max\_tokens} from $1{,}024$ to $3{,}072$ across all arms before any scored run after \textsc{Qwen3-VL-8B} genuinely exceeded $1{,}024$ reasoning tokens on multi-step trade puzzles.
+\paragraph{Causal attribution protocols.}
+(1)~\textbf{Fixed-Candidate Counterfactual Replay ($N{=}208$):} On every primary pair where \autottcl{} injected a verified rule, we freeze archived Round-1 candidates and replay Round~2 across seven arms with deterministic \texttt{sample\_id}-bound seeds: \texttt{A} (no rule), \texttt{A2} (repeatability check), \texttt{B} (verified text rule), \texttt{C} (causal random historical rule $j{<}t$, 3 draws), \texttt{D} (static checklist), \texttt{E} (empty format wrapper), and \texttt{F} (verified rule + historical image $I_j$ and trace $\tau_j$, breaking isolation).
+(2)~\textbf{Verifier Visual-Evidence Ablation:} Holding candidate rules fixed across matched/decoy pairs on all 6 primary cells, we ablate $\mathcal{V}$'s inputs across \texttt{text\_only\_curr\_img}, \texttt{hist\_img\_no\_trace}, \texttt{full\_evi\_verify}, and negative control \texttt{mismatched\_hist\_img}.
+(3)~\textbf{Orthogonal $2{\times}2$ Prompt \& Format Factorization:} Crossing length cap (\texttt{len2} vs.\ \texttt{free}) against format cue (\texttt{boxed} vs.\ \texttt{native}) plus \texttt{vanilla\_free\_boxed}, scored under strict \texttt{\textbackslash boxed\{\}} and full-text fallback parsers.
 
-\paragraph{Models and unseen domains.}
-All runs use \texttt{vllm}~\citep{kwon2023vllm} on Hygon HCUs with strict \texttt{labels\_read=false} and zero truncations ($92/92$ streams audited; Appendix~\ref{app:audit}):
-(1)~\textbf{Primary Pool ($N{=}1{,}200$):} \textsc{Qwen2.5-VL-7B}~\citep{bai2025qwen25vl}, \textsc{Qwen3-VL-8B}~\citep{qwen2025qwen3vl}, and Google \textsc{Gemma-3-12B-IT} (BF16, SigLIP+Gemma-3; \citealp{gemmateam2025gemma3}) on two unseen recurring-skill domains ($200$ queries each, disjoint image hashes): \textsc{ScienceQA-NewSkills}~\citep{lu2022scienceqa} (4 unseen skills) and \textsc{ChartQA}~\citep{masry2022chartqa} (4 recurring chart archetypes, boxed CoT, 5\%-relaxed accuracy, native resolution).
-(2)~\textbf{Safety Group (\texttt{S3}, $N{=}800$):} \textsc{Qwen2.5-VL-3B} and \textsc{Gemma-3-4B-IT} across both primary domains.
-(3)~\textbf{GUI Agents (\texttt{S3}, $N{=}200$):} \textsc{ScreenSpot-Workflow}~\citep{cheng2024seeclick} (4 Set-of-Mark grounding workflows, $N{=}100$ each on \textsc{Qwen3-VL-8B} and \textsc{Gemma-3-12B-IT}).
+\paragraph{Non-pretrained visual conventions (\textsc{VisConv-200}).}
+To test continual transfer when pretrained priors fail, \textsc{VisConv-200} provides $200$ synthetic 4-choice diagrams across four workspaces ($50$/block: \texttt{ledger\_chart}, \texttt{route\_graph}, \texttt{sensor\_panel}, \texttt{signal\_matrix}) governed by hidden unstated conventions. We sweep 1-bit binary pass/fail feedback ($\text{fb}\in\{0\%,25\%,100\%\}$; strictly zero gold answers or hints) across stateless baselines, memory competitors, and \mmttcl{}.
 
-\paragraph{Baseline ladder and statistical plan.}
-Every primary cell evaluates a complete compute ladder: single-pass \textsc{Greedy} ($1$ call), stateless \textsc{SC@5} ($5$ calls), \textsc{Adaptive SC@10}, \textsc{Adaptive SC@15} (total-call parity), \autottcl{} on recurrent vs.\ shuffled streams, and three faithful multimodal adaptations of 2024--2026 memory frameworks (all retrieval-capped at $\text{top-}k{=}3$ at \textsc{SC@5} parity): \textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}, \textsc{MM-ExpeL}~\citep{zhao2024expel}, and \textsc{MM-ReMem}~\citep{wei2025evomemory}. Primary hypotheses \textbf{H1} (\texttt{auto\_rec} vs.\ \textsc{SC@10}) and \textbf{H2} (\texttt{auto\_rec} vs.\ \texttt{auto\_shuf}) are tested on pooled $N{=}1{,}200$ via exact two-sided paired binomial sign tests with 10,000-resample paired bootstrap 95\% CIs and Holm-Bonferroni correction~\citep{holm1979simple} at $\alpha{=}0.05$. Secondary hypotheses (\textbf{S1} per-domain, \textbf{S2} vs.\ \textsc{SC@15} and memory baselines, \textbf{S3} safety and GUI) are corrected separately.
+\subsection{Statistical Inference and Cost Accounting}
+\label{sec:setup_stats}
+
+Paired contrasts use exact two-sided binomial sign tests ($W/L$) and 10,000-resample row-level and \textbf{item-clustered} bootstrap 95\% CIs (over $400$ primary / $100$ GUI items) with Holm-Bonferroni adjusted $p$-values~\citep{holm1979simple} (primary \textbf{H1/H2}, $m{=}2$; unified secondary \textbf{S1--S3}, $m{=}16$). We report observed cost across all arms (calls/query, prompt/completion tokens, and \texttt{cal50} overhead) rather than claiming compute parity.

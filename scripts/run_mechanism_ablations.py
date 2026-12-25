@@ -64,6 +64,19 @@ PROMPT_ONLY_SUFFIX = {
         "number, percentage, or text label inside \\boxed{}.\n"
         "</VISUAL_CHECKLIST>"
     ),
+    "screenspot_mc": (
+        "<VISUAL_CHECKLIST>\n"
+        "Before choosing an option, locate each Set-of-Mark letter tag on the screenshot, check the exact UI "
+        "text, icon shape, and surrounding toolbar/menu context requested by the instruction, and verify the "
+        "exact marker inside the target element.\n"
+        "</VISUAL_CHECKLIST>"
+    ),
+    "visconv_mc": (
+        "<VISUAL_CHECKLIST>\n"
+        "Before choosing an option, carefully inspect every visual symbol, label, color, numeric value, "
+        "and structural detail directly in the image, and verify all four options carefully.\n"
+        "</VISUAL_CHECKLIST>"
+    ),
 }
 
 STATIC_RULES_SUFFIX = {
@@ -90,6 +103,28 @@ STATIC_RULES_SUFFIX = {
         "- 适用条件：Chart numerical and text extraction；"
         "规则：Avoid swapping adjacent bars or years, misreading percentage units, or writing full sentences "
         "inside \\boxed{}.\n"
+        "<END_RULES>"
+    ),
+    "screenspot_mc": (
+        "<BEGIN_RULES>\nLEARNED RULES (static domain reference)\n"
+        "[POSITIVE PATTERNS - What works well]\n"
+        "- 适用条件：Set-of-Mark GUI element grounding on desktop, web, or mobile screenshots；"
+        "规则：Match the instruction's exact UI text or icon semantics to the bounding region containing the "
+        "corresponding letter tag before choosing.\n"
+        "[NEGATIVE PATTERNS - What to avoid]\n"
+        "- 适用条件：GUI icon and button disambiguation；"
+        "规则：Avoid selecting adjacent toolbar icons or header labels that do not match the requested action.\n"
+        "<END_RULES>"
+    ),
+    "visconv_mc": (
+        "<BEGIN_RULES>\nLEARNED RULES (static domain reference)\n"
+        "[POSITIVE PATTERNS - What works well]\n"
+        "- 适用条件：Visual chart, diagram, network, or panel comparison；"
+        "规则：Inspect all visible symbols, colors, labels, and numeric values across all four options directly "
+        "in the image before selecting.\n"
+        "[NEGATIVE PATTERNS - What to avoid]\n"
+        "- 适用条件：Visual multiple-choice inspection；"
+        "规则：Avoid picking an option by a single superficial visual feature without verifying secondary details.\n"
         "<END_RULES>"
     ),
 }
@@ -197,7 +232,7 @@ def main() -> None:
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--url", required=True)
     p.add_argument("--vlm-name", required=True)
-    p.add_argument("--dataset", choices=["scienceqa_img", "chartqa"], required=True)
+    p.add_argument("--dataset", choices=["scienceqa_img", "chartqa", "screenspot_mc", "visconv_mc"], required=True)
     p.add_argument("--count", type=int, required=True)
     p.add_argument("--rules-sqlite", type=Path, default=None, help="Required for --mode random_rules")
     p.add_argument("--seed", type=int, default=0)

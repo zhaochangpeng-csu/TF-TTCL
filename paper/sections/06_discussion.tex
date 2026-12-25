@@ -1,28 +1,33 @@
-\section{Evaluation Standards, Limitations, and Conclusion}
+\section{Discussion, Practical Controls, and Limitations}
 \label{sec:discussion}
 
-\subsection{Five Standards for Evaluating Self-Evolving Agents}
-\label{sec:standards}
+\subsection{Mechanistic Synthesis}
+\label{sec:disc_synth}
 
-Our results show that current evaluations overestimate oracle-free gains by omitting simple counterfactuals. We propose five requirements for future work:
-\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item \textbf{Report a full stateless compute ladder:} Always compare against unconstrained 1-call \textsc{Vanilla VLM}, prompt-matched \textsc{Greedy}, and call-matched \textsc{Adaptive SC@K}; brevity-constrained greedy baselines inflate apparent memory gains ($82\%$ vs.\ $83\%$).
-  \item \textbf{Include mechanism placebos (\textsc{Prompt Only}, \textsc{Static}, \textsc{Random Rules}):} Online memory must beat static checklists and causal random historical rules ($j{<}t$) to prove gains beyond prompt scaffolding.
-  \item \textbf{Separate format compliance from reasoning:} Report empty/unparsed output rates alongside accuracy so formatting gains (3B \textsc{ChartQA} empty boxes $200 \to 32$) are not mistaken for continual transfer.
-  \item \textbf{Enforce order-causality and preregistration:} Separate exploratory development from Git-locked confirmatory evaluation on unseen domains with recurrent-vs.-shuffled tests and multiple-testing correction.
-  \item \textbf{Require zero-label safety gating:} Because small or task-incompetent VLMs exhibit $>85\%$ sycophancy and degrade under all tested memory methods (\textsc{Gemma-3-12B} \textsc{ScreenSpot}: $-2$ to $-12\pp$), deployable agents need an unlabeled circuit breaker that abstains to stateless inference.
-\end{enumerate}
+Our evidence tiers resolve the two questions in Section~\ref{sec:intro}. On pretrained VQA benchmarks (\textsc{ScienceQA-NewSkills}, \textsc{ChartQA}, \textsc{ScreenSpot-Workflow}), revisiting a disagreeing image with a transferred text rule yields no average gain over stateless \textsc{Adaptive SC@10} despite $35\%$ more calls and $59\%$ more input tokens. Fixed-candidate replay explains why: verified rules raise Round-2 accuracy over bare re-sampling across all $208$ injected pairs, yet static checklists and causal random rules capture nearly the entire margin---acting mainly as structured re-inspection nudges when the VLM already possesses the skill.
 
-\subsection{Transparent Limitations}
+Yet \mmttcl{}'s architectural separation is mechanistically active: substituting an unrelated historical image halves verifier Youden's $J$ across every model family, proving $\mathcal{V}$ causally inspects Image~2 (with full \textsc{EviVerify} minimizing decoy FPR); removing solver isolation (\texttt{Arm F}) causes verbatim numeric/letter copying on \textsc{Gemma-3-12B} and \textsc{ChartQA} while unlocking 1-shot analogy on \textsc{Qwen2.5-7B SQA-New}; and \textsc{VisConv-200} marks the epistemic boundary where external 1-bit feedback enables continual rule transfer that stateless voting cannot match.
+
+\subsection{Practical Controls for Evaluating Test-Time Memory Agents}
+\label{sec:controls}
+
+Our confound audits highlight five concrete controls to separate genuine memory transfer from inference or formatting artifacts:
+(1)~\textbf{Report the stateless frontier and observed cost:} Include 1-call \textsc{Vanilla VLM}, prompt-matched \textsc{Greedy}, and \textsc{Adaptive SC@K} with observed calls, tokens, and calibration cost; brevity-constrained baselines inflate apparent gains.
+(2)~\textbf{Match voting scaffolds:} Evaluate competitors on the same \textsc{ACG+SC@10} scaffold rather than pitting 10-candidate gated systems against 5-candidate baselines.
+(3)~\textbf{Run fixed-candidate replay with placebos:} Hold Round-1 votes fixed across no-rule, static checklist, and causal random rules ($j{<}t$) to isolate rule value.
+(4)~\textbf{Audit answer extraction:} Report strict marker-based and full-text fallback accuracy with unparsed rates.
+(5)~\textbf{Probe decoy separation without labels:} Test verifiers on mismatched decoys (\textsc{SDC}) to flag high-acceptance sycophancy inflating $F_1 \ge 2p/(1{+}p)$.
+
+\subsection{Limitations and Claim Boundaries}
 \label{sec:limitations}
 
-We note four boundaries (full disclosures in Appendix~\ref{app:transparency}):
-(1)~\emph{Scale:} Our cluster evaluates open VLMs up to 12B; frontier $>70\text{B}$ models may clear higher thresholds across Eq.~\eqref{eq:bottleneck} and unlock genuine positive confirmatory margins over \textsc{SC@10}.
-(2)~\emph{Horizon \& feedback:} Confirmatory streams span $200$ queries ($50$/skill); much longer horizons ($10^3\text{--}10^4$) or environments with weak external signals (e.g., code compilers, GUI DOM feedback) may yield stronger transfer than purely oracle-free VQA.
-(3)~\emph{\texttt{DirectRunner} retrieval cap:} Auditing exploratory \tfttcl{} \texttt{DirectRunner} against upstream \texttt{core/source/} confirmed faithful role, PPL, prompt, and causal-RAG logic, except \texttt{rule\_top\_k\_each=30} vs.\ source default \texttt{10}. Crucially, all three confirmatory baselines (\textsc{MM-DynamicCheatsheet}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}) cap retrieval at $\text{top-}k{=}3$ and still trail \textsc{SC@10} by $1.42\text{--}2.83\pp$, proving the degradation is structural.
-(4)~\emph{Serving stack:} \textsc{InternVL3-2B/8B-hf} failed Hygon \texttt{vllm} preflight and were cleanly replaced by Google \textsc{Gemma-3-4B/12B-IT} before preregistration; minor FP16 batch variance appeared on 3B \textsc{ScienceQA-NewSkills}.
+Four scope conditions bound our claims (disclosures in Appendix~\ref{app:transparency}):
+(1)~\emph{Model scale:} Our Hygon evaluation spans 3B--12B open VLMs; frontier models ($>70\text{B}$) may verify and execute rules more reliably.
+(2)~\emph{Horizon and task structure:} Confirmatory streams have $200$ queries and \textsc{ScreenSpot-Workflow} tests single-step grounding; longer horizons ($10^3$--$10^4$) or multi-step stateful environments with execution feedback may shift the frontier.
+(3)~\emph{Unthresholded \texttt{v2} SDC gate:} While \mmttclsdc{} flags every high-FPR verifier, its unthresholded $J{<}0.20$ gate is conservative on $K$-skill streams where $\text{TPR}_{\text{match}} \lesssim 1/K$; calibrating $J$ above $\theta_{\text{sdc}}$ is a clear next step.
+(4)~\emph{Serving stack and baseline scope:} \textsc{InternVL3-2B/8B-hf} failed \texttt{vllm} preflight and were replaced by \textsc{Gemma-3-4B/12B-IT} before preregistration; minor FP16 batching variance appeared on 3B/7B runs; and competitors reflect our label-free VLM adaptations.
 
 \subsection{Conclusion}
 \label{sec:conclusion}
 
-When does oracle-free self-evolution beat stateless inference in VLMs? Across $5{,}000+$ audited evaluations spanning six models, three families, and six benchmarks, the answer is clear and actionable: \textbf{not yet reliably at 3B--12B scale.} Self-evolution is governed by a multiplicative $\text{Abstraction}\times\text{Verification}\times\text{Execution}$ bottleneck; unguarded 2024--2026 memory baselines lose $1.42\text{--}2.83\pp$ to compute-matched \textsc{Adaptive SC@10}; and apparent gains often trace to constrained-CoT baselines, random-rule placebos, or format scaffolding. While \autottcl{} eliminates memory poisoning ($+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$), achieving confound-free gains beyond stateless test-time compute remains an open challenge requiring rigorous, preregistered evaluation.
+We introduced \mmttcl{}, pairing asymmetric confidence gating, decoupled cross-image verification with text-only solver injection, and zero-label calibration. Across preregistered evaluation, fixed-candidate replay, visual and prompt-format ablations, and \textsc{VisConv-200}, we established both why oracle-free text rules fail to beat stateless re-sampling on pretrained 3B--12B benchmarks and how cross-image verification, solver isolation, decoy calibration, and 1-bit feedback govern rule transfer.

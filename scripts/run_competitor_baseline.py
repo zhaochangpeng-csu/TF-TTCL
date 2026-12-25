@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.multimodal.client import OpenAIVLMClient
-from core.multimodal.competitor_runners import COMPETITOR_METHODS, CompetitorRunner
+from core.multimodal.competitor_runners import COMPETITOR_METHODS, SCAFFOLD_MODES, CompetitorRunner
 from core.multimodal.context_budget import QwenContextBudget
 from core.multimodal.rule_memory import Qwen3VLRuleEmbedder
 from core.multimodal.tf_ttcl_text_embedding import Qwen3TextEmbedder
@@ -33,7 +33,7 @@ def main() -> None:
     p.add_argument("--url", required=True)
     p.add_argument(
         "--dataset",
-        choices=["scienceqa_img", "textvqa", "docvqa", "mathvista_mc", "geometry3k_mc", "chartqa", "screenspot_mc"],
+        choices=["scienceqa_img", "textvqa", "docvqa", "mathvista_mc", "geometry3k_mc", "chartqa", "screenspot_mc", "visconv_mc"],
         required=True,
     )
     p.add_argument("--count", type=int, choices=[2, 20, 50, 100, 200, 300, 400], required=True)
@@ -41,6 +41,7 @@ def main() -> None:
     p.add_argument("--vlm-name", required=True)
     p.add_argument("--vlm-revision", default="auto")
     p.add_argument("--top-k", type=int, default=3)
+    p.add_argument("--scaffold", choices=list(SCAFFOLD_MODES), default="sc5")
     p.add_argument("--seed", type=int, default=0)
     a = p.parse_args()
 
@@ -79,6 +80,7 @@ def main() -> None:
         budget,
         top_k=a.top_k,
         seed=a.seed,
+        scaffold=a.scaffold,
     ).run()
 
 

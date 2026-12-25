@@ -63,6 +63,7 @@ def main():
     p.add_argument('--embedding-device', choices=['cpu', 'cuda'], default='cpu')
     p.add_argument('--rewrite-mode', choices=['baseline', 'text', 'image', 'both'], default='baseline')
     p.add_argument('--open-partition', choices=['top_half', 'cosine_0_5'], default='top_half')
+    p.add_argument('--rule-top-k-each', type=int, default=30)
     args = p.parse_args()
     samples = load_samples(args.inference, args.images, args.dataset, args.count)
     source_hash = hashlib.sha256(args.inference.read_bytes()).hexdigest()
@@ -74,7 +75,8 @@ def main():
     embedder = Qwen3TextEmbedder(str(args.embedding), device=args.embedding_device)
     DirectRunner(backend, embedder, samples, args.output, source_hash,
                  'cc594898137f460bfe9f0759e9844b3ce807cfb5', embedding_sha,
-                 rewrite_mode=args.rewrite_mode, open_partition=args.open_partition).run()
+                 rewrite_mode=args.rewrite_mode, open_partition=args.open_partition,
+                 rule_top_k_each=args.rule_top_k_each).run()
 
 if __name__ == '__main__':
     main()

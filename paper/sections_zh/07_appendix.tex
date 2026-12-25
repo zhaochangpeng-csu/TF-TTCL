@@ -1,7 +1,7 @@
 \section{生产提示词模板与预注册摘要清单}
 \label{app:prompts}
 
-\autottcl{} 的全部规则提炼与跨图验证均在 $T{=}0.0$ 下采用严格 JSON Schema 解码。以下为 \texttt{core/multimodal/rule\_runner.py} 中的冻结英文生产系统提示词（确保与实验运行逐字一致）：
+\mmttcl{} 的跨图验证与内容防泄露审计均在 $T{=}0.0$ 下采用严格 JSON Schema 解码（验证器 $\text{max\_tokens}{=}320$），规则摘要器（\texttt{visual\_checklist\_v3}）则在 $T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$ 下采用严格 JSON Schema 解码；候选求解采用贪心 \texttt{teacher}（$T{=}0.0$）加 4 名采样 \texttt{student}（$T{=}0.7, \text{top-}p{=}0.9$），并以簇多数投票加最小生成困惑度破平（\texttt{tied\_cluster\_min\_ppl}）。以下为 \texttt{core/multimodal/rule\_runner.py}、\texttt{tf\_ttcl\_direct\_runner.py} 与 \texttt{scripts/run\_mechanism\_ablations.py} 中的冻结英文生产系统提示词：
 
 \paragraph{多模态方法迁移验证器（\texttt{method\_transfer\_v2}）。}
 \begin{quote}\raggedright\footnotesize\ttfamily
@@ -18,8 +18,16 @@ Summarize ONE concrete, actionable visual verification strategy from the winning
 Compare the winning reasoning with the erroneous minority reasoning on a visual problem. In "condition", state the general visual task or diagram type. In "rule", write ONE explicit pitfall-avoidance instruction starting with "Avoid " that warns against the exact visual misreading, spatial or counting mistake, or logic error made by the minority. Never summarize a true positive fact as a pitfall. Do not mention problem-specific numbers, vertex letters, OCR words, specific answer choices, or the original question. Do not use question marks. Return JSON only.
 \end{quote}
 
-\paragraph{主流记忆基线适配实现。}
-三种 2024--2026 记忆基线（\texttt{core/\allowbreak multimodal/\allowbreak competitor\_runner.py}）均在相同 \texttt{labels\_read=false}、因果顺序（$j{<}t$）、\textsc{Qwen3-VL-Embedding-2B} 检索与 $\text{top-}k{=}3$ 注入上限下按 \textsc{SC@5} 算力口径运行：\textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet} 检索至多 3 条手册条目、5 候选求解并执行在线合成与策展（每题 $7.0$ 次调用）；\textsc{MM-ExpeL}~\citep{zhao2024expel} 仅从高共识轨迹（$c_t{\ge}4$）抽提洞察并检索至多 3 条（$5.96$ 次/题）；\textsc{MM-ReMem}~\citep{wei2025evomemory} 执行情景化 Think--Action--Memory-Refine 循环（$6.0$ 次/题）。
+\paragraph{求解器与机制对照提示词。}
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{无约束 \textsc{Vanilla VLM}（选择题）：} \texttt{Answer the visual multiple-choice question. Put the single correct option letter inside \textbackslash boxed\{\}.}
+  \item \textbf{无约束 \textsc{Vanilla VLM}（\textsc{ChartQA}）：} \texttt{Answer the chart question concisely. Put the exact short final answer inside \textbackslash boxed\{\}.}
+  \item \textbf{结构化 Teacher（选择题）：} \texttt{You are a careful visual question answering teacher. First write two short sentences explaining the evidence and inference; say if the image is not needed. Never output just an option letter. Use exactly these two sections: Reasoning: <two short sentences> / Final answer: \textbackslash boxed\{<one option letter>\}.}
+  \item \textbf{\textsc{Prompt Only} / \textsc{Static Rules}：} 在第二轮求解提示词后附加通用 \texttt{<VISUAL\_CHECKLIST>} 复查提示或固定领域静态检查表，不执行任何在线更新（完整原文见 \texttt{scripts/run\_mechanism\_ablations.py}）。
+\end{itemize}
+
+\paragraph{主流记忆基线适配实现（\texttt{core/multimodal/competitor\_runners.py}）。}
+三种 2024--2026 记忆基线均在相同 \texttt{labels\_read=false}、因果顺序（$j{<}t$）、\textsc{Qwen3-VL-Embedding-2B} 检索与 $\text{top-}k{=}3$ 注入上限下实现，并同时评测预注册 \textsc{SC@5} 脚手架与对齐的 \textsc{ACG+SC@10} 脚手架：\textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet} 检索至多 3 条手册条目、求解并执行在线合成与策展（\textsc{SC@5} 脚手架每题 $7.0$ 次调用）；\textsc{MM-ExpeL}~\citep{zhao2024expel} 仅在多数票支持度 $c_t{\ge}3$（或开放题）时抽提洞察并检索至多 3 条（$5.96$ 次/题）；\textsc{MM-ReMem}~\citep{wei2025evomemory} 执行情景化 Think--Action--Memory-Refine 循环（$6.0$ 次/题）。上述适配移除了外部反馈并调整了提示与写入门控，故结果严格限定于本文文档化的无标签多模态适配版本。
 
 \begin{table}[!htbp]
 \centering
@@ -55,29 +63,48 @@ Compare the winning reasoning with the erroneous minority reasoning on a visual 
 \section{探索性诊断扩展数据}
 \label{app:exploratory}
 
-本附录完整记录正文第~\ref{sec:method} 节所引用的探索性证据：独立同分布 \texttt{heldout300} 渐进消融（表~\ref{tab:iid_progression}）、三尺度盲目扩展翻号（表~\ref{tab:wave1_full}）、六模型跨家族 \texttt{ScienceQA eval100} 矩阵（表~\ref{tab:waveA_6model}）、探索期长程流 \texttt{eval200} 与 4/4 顺序因果（表~\ref{tab:scaled_n600}），以及异构 \textsc{MathVista-MC} 无损回退（表~\ref{tab:hetero}）。
+本附录完整记录正文第~\ref{sec:res_causal} 节所引用的探索性证据：在 \texttt{heldout300} 上按原始 \texttt{rule\_top\_k\_each=10} 忠实复现直接移植 \tfttcl{}（表~\ref{tab:direct_topk10}）、不作普适缩放律假设的 3B--8B 5-Cell 角色解耦配置（表~\ref{tab:causal_5cell}）、六款开源 VLM 在 \textsc{ScienceQA}-Hard \texttt{eval100} 上第一轮全一致与非全一致精确分母（表~\ref{tab:waveA_6model}），以及异构 \textsc{MathVista-MC} 无损回退边界（表~\ref{tab:hetero}）。
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{探索期独立同分布 \texttt{heldout300} 渐进恢复（\textsc{Qwen2.5-VL-7B}，$N{=}300$）。}直接 \tfttcl{} 较 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$），\mmttcl{} \texttt{v7.1} 挽回 $+6.80\pp$（$p{=}0.0005$），模态自适应融合达 $86.93\%$（调用降 $61\%$）。}
-\label{tab:iid_progression}
+\caption{\textbf{\texttt{heldout300} 忠实直接移植 \tfttcl{}（\texttt{rule\_top\_k\_each=10}，\textsc{Qwen2.5-VL-7B}，$N{=}300$）。}直接移植在全部三个基准上均落后无状态 \textsc{SC@5} $-4.22\pp$（且落后单次 \textsc{Greedy} $-3.56\pp$），证实退化属于结构性缺陷，而非早期 \texttt{top\_k=30} 设置所致（$78.90\%$ vs.\ $84.03\%$）。}
+\label{tab:direct_topk10}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{基准（各 $N{=}100$）} & \textbf{Greedy（1 次）} & \textbf{\textsc{SC@5}（5 次）} & \textbf{Select-NoMem（6 次）} & \textbf{直接移植 \tfttcl{}（\texttt{top\_k=10}）} & \textbf{较 \textsc{SC@5}} & \textbf{直接移植调用 / 输入 Tok} \\
+\midrule
+\textsc{ScienceQA-IMG}~\citep{lu2022scienceqa} & 89.00\% & \textbf{90.00\%} & 89.00\% & 86.00\% & $-4.00\pp$ & 723 / 0.41M \\
+\textsc{MathVista-MC}~\citep{lu2024mathvista} & 79.00\% & \textbf{81.00\%} & 78.00\% & 74.00\% & $-7.00\pp$ & 745 / 0.50M \\
+\textsc{TextVQA}~\citep{singh2019textvqa} & \textbf{81.00\%} & 80.00\% & 79.00\% & 78.33\% & $-1.67\pp$ & 800 / 0.91M \\
+\midrule
+\textbf{三基准均值（$N{=}300$）} & 83.00\% & \textbf{83.67\%} & 82.00\% & \textbf{79.44\%} & $\mathbf{-4.22\pp}$ & \textbf{2,268 / 1.82M} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{探索期 5-Cell 角色解耦配置（\textsc{ScienceQA}-Hard \texttt{eval100}，$N{=}100$）。}在严格逐条调用模型身份审计下，将抽象器（Summarizer）、验证器与执行器（Solver）在 \textsc{Qwen2.5-VL-3B} 与 \textsc{Qwen3-VL-8B} 间解耦互换。}
+\label{tab:causal_5cell}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
 \begin{tabular}{lccccccc}
 \toprule
-\textbf{方法（\textsc{Qwen2.5-VL-7B}，$N{=}300$）} & \textbf{TextVQA} & \textbf{ScienceQA} & \textbf{MathVista} & \textbf{三基准均值} & \textbf{较直接移植} & \textbf{调用数} & \textbf{输入 Tok (M)} \\
+\textbf{配置} & \textbf{抽象} & \textbf{验证} & \textbf{执行} & \textbf{\texttt{hard\_rec}（较执行 \textsc{SC@10}）} & \textbf{\texttt{unan\_rec}（较执行 \textsc{SC@10}）} & \textbf{\texttt{hard} 放行 / 拒判（拒判率）} & \textbf{\texttt{hard} 输入 Tok} \\
 \midrule
-直接移植 \tfttcl{}（\texttt{v1} 基线） & 77.7 & 85.0 & 74.0 & 78.90 & --- & 4,959 & 4.44 \\
-解耦无门控 \texttt{no\_acg}（\texttt{v3}） & 77.4 & 89.0 & 76.0 & 80.80 & $+1.90$ & 7,481 & 5.74 \\
-规则门控替换（\texttt{v6.1\_rule}） & 79.4 & 89.0 & 80.0 & 82.80 & $+3.90^*$ & 3,282 & 2.26 \\
-单次 \textsc{Greedy} & 81.1 & 89.0 & 79.0 & 83.03 & $+4.13$ & 300 & --- \\
-\texttt{ACG-Lite}（\texttt{v5}，三门控） & 80.0 & 90.0 & 80.0 & 83.33 & $+4.43$ & 3,026 & 1.92 \\
-无状态 \textsc{SC@5}（\texttt{vote\_no\_rewrite}） & 80.1 & 90.0 & 82.0 & 84.03 & $+5.13^*$ & 1,500 & --- \\
+无状态 3B \textsc{SC@10} & --- & --- & 3B & 66.0\% & 66.0\% & --- & 258K \\
+Cell 1（全 3B） & 3B & 3B & 3B & 63.0\% ($-3.0\pp$) & 66.0\% ($0.0\pp$) & 106 / 415 (\texttt{unan} 65/0) & 739K \\
+Cell 2（验证互换） & 3B & \textbf{8B} & 3B & 64.0\% ($-2.0\pp$) & 63.0\% ($-3.0\pp$) & 75 / 172 (69.6\% 拒判) & 557K \\
+Cell 3（抽象+验证） & \textbf{8B} & \textbf{8B} & 3B & 60.0\% ($-6.0\pp$, 5/11) & 66.0\% ($0.0\pp$, 3/3) & 91 / 122 (57.3\% 拒判) & 560K \\
 \midrule
-\mmttcl{} \texttt{v7.1\_full}（多视图 + 规则） & 84.1 & 91.0 & 82.0 & 85.70 & $+6.80^{***}$ & 3,400 & 2.52 \\
-\textsc{Adaptive SC@10}（无规则无视图） & 81.6 & \textbf{93.0} & \textbf{83.0} & 85.87 & $+6.97$ & \textbf{1,916} & \textbf{1.26} \\
-\textbf{模态自适应（\textsc{VisOnly} + \textsc{SC@10}）} & \textbf{84.8} & \textbf{93.0} & \textbf{83.0} & \textbf{86.93} & $\mathbf{+8.03}$ & \textbf{1,916} & --- \\
+无状态 8B \textsc{SC@10} & --- & --- & 8B & 77.0\% & 77.0\% & --- & 172K \\
+Cell 4（3B 抽象） & 3B & \textbf{8B} & \textbf{8B} & 80.0\% ($+3.0\pp$, 5/2) & 80.0\% ($+3.0\pp$, 4/1) & 19 / 41 (68.3\% 拒判) & 262K \\
+Cell 5（全 8B） & \textbf{8B} & \textbf{8B} & \textbf{8B} & 83.0\% ($+6.0\pp$, 9/3) & 81.0\% ($+4.0\pp$, 6/2) & 19 / 4 (17.4\% 拒判) & 224K \\
 \bottomrule
 \end{tabular}
 }
@@ -85,48 +112,21 @@ Compare the winning reasoning with the erroneous minority reasoning on a visual 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{独立同分布 \texttt{heldout300} 三尺度盲目扩展翻号（$N{=}900$）。}\textsc{SC@10} $-$ \textsc{Greedy} 随 $5/5$ 全一致率升高（$57.0\% \to 83.3\%$）由 $+3.90\pp$（3B）单调翻转至 $-2.13\pp$（8B）。}
-\label{tab:wave1_full}
-\vskip 0.04in
-\resizebox{\textwidth}{!}{%
-\footnotesize
-\begin{tabular}{llcccccc}
-\toprule
-\textbf{底座模型} & \textbf{基准} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{VisOnly}/Adapt} & \textbf{\textsc{SC@10}$-$Gr} & \textbf{5/5 比例} \\
-\midrule
-\multirow{2}{*}{\textsc{Qwen2.5-VL-3B}}
-  & TextVQA / SQA / MathVista & 70.8 / 77.0 / 64.0 & 69.8 / 79.0 / 73.0 & 69.5 / 78.0 / 76.0 & 69.8 / --- / --- & $-1.3 / +1.0 / +12.0^{**}$ & 54 / 70 / 47\% \\
-  & \textbf{三基准均值} & 70.60 & 73.93 & 74.50 & \textbf{74.60} & $\mathbf{+3.90^{*}}$ & 57.0\% \\
-\midrule
-\multirow{2}{*}{\textsc{Qwen2.5-VL-7B}}
-  & TextVQA / SQA / MathVista & 81.1 / 89.0 / 79.0 & 80.1 / 90.0 / 82.0 & 81.6 / 93.0 / 83.0 & 84.8 / --- / --- & $+0.5 / +4.0 / +4.0$ & 78 / 78 / 61\% \\
-  & \textbf{三基准均值} & 83.03 & 84.03 & 85.87 & \textbf{86.93} & $\mathbf{+2.84}$ & 72.3\% \\
-\midrule
-\multirow{2}{*}{\textsc{Qwen3-VL-8B}}
-  & TextVQA / SQA / MathVista & 78.4 / 91.0 / 83.0 & 78.0 / 88.0 / 85.0 & 77.0 / 89.0 / 80.0 & 77.3 / --- / --- & $-1.4 / -2.0 / -3.0$ & 90 / 86 / 74\% \\
-  & \textbf{三基准均值} & \textbf{84.13} & 83.67 & 82.00 & 82.10 & $\mathbf{-2.13}$ & \textbf{83.3\%} \\
-\bottomrule
-\end{tabular}
-}
-\end{table}
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{六模型跨家族探索诊断总表（\textsc{ScienceQA} 困难技能 \texttt{eval100}，每模型 $N{=}100$）。}合并三尺度 Qwen 实验与 Wave-A 跨代（\textsc{Qwen3-VL-4B}）及完全非 Qwen（\textsc{Gemma-3-4B/12B-IT}）复现。}
+\caption{\textbf{六模型跨家族探索诊断与精确共识可靠性分母（\textsc{ScienceQA}-Hard \texttt{eval100}，每模型 $N{=}100$）。}全部 6 款 VLM 的第一轮 5/5 全一致伪标签准确率均显著高于非全一致多数票。\textsc{Qwen3-VL-4B} 产出 $0$ 条规则系 \texttt{vllm}/XGrammar 在 \texttt{CONTENT\_SYSTEM} 中陷入空白符死循环（512 token 核验：$42/42$ 截断，而 \texttt{rule\_summary} 在 $76\text{--}85$ token 内成功完成）。}
 \label{tab:waveA_6model}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
 \begin{tabular}{llcccccc}
 \toprule
-\textbf{模型} & \textbf{家族} & \textbf{\texttt{cal\_unan} 放行 / $\theta$} & \textbf{\texttt{cal\_hard} 放行 / $\theta$ ($F_1$)} & \textbf{\textsc{SC@10}} & \textbf{\texttt{unan\_rec}} & \textbf{\texttt{hard\_rec}} & \textbf{\autottcl{} 区域} \\
+\textbf{模型} & \textbf{家族} & \textbf{第一轮 5/5 准确率（精确）} & \textbf{第一轮非全一致准确率（精确）} & \textbf{\textsc{SC@10}} & \textbf{\texttt{unan\_rec}} & \textbf{\texttt{hard\_rec}} & \textbf{\texttt{cal\_unan} 放行 / $\theta$} \\
 \midrule
-\textsc{Qwen2.5-VL-3B} & Qwen2.5 & \textbf{96.8\%} / 0.159 & 58.4\% / 0.165 (0.74) & 66.0\% & 66.0\% ($0.0$) & 63.0\% ($-3.0$) & 区域~I (\texttt{unan}) \\
-\textsc{Qwen3-VL-4B} & Qwen3 & 0 规则 (42/42 JSON 错) & 0 规则 (16/16 JSON 错) & 72.0\% & 72.0\% ($0.0$) & 72.0\% ($0.0$) & 退化 (\texttt{abstain}) \\
-\textsc{Gemma-3-4B-IT} & Gemma-3 & \textbf{96.1\%} / 0.160 & 96.4\% / 0.162 (0.98) & 61.0\% & 59.0\% ($-2.0$) & 66.0\% ($+5.0$) & 区域~I (\texttt{unan}) \\
-\textsc{Gemma-3-12B-IT} & Gemma-3 & 30.1\% / 0.520 & 72.5\% / 0.272 (0.84) & 61.0\% & 60.0\% ($-1.0$) & 58.0\% ($-3.0$) & 区域~III (\texttt{hard}) \\
-\textsc{Qwen2.5-VL-7B} & Qwen2.5 & 25.0\% / 0.614 & --- / 0.643 (0.36) & 72.0\% & 74.0\% ($+2.0$) & 72.0\% ($0.0$) & 区域~II (\texttt{unan}) \\
-\textsc{Qwen3-VL-8B} & Qwen3 & 20.0\% / 0.566 & --- / 0.655 (0.77) & 77.0\% & 81.0\% ($+4.0$) & \textbf{83.0\% ($+6.0$)} & 区域~III (\texttt{hard}) \\
+\textsc{Qwen2.5-VL-3B} & Qwen2.5 & 28/34 (82.4\%) & 37/66 (56.1\%) & 66.0\% & 66.0\% & 63.0\% & 96.8\% / 0.159 \\
+\textsc{Qwen3-VL-4B} & Qwen3 & 65/85 (76.5\%) & 7/15 (46.7\%) & 72.0\% & 72.0\% & 72.0\% & 0 规则（XGrammar 死循环） \\
+\textsc{Gemma-3-4B-IT} & Gemma-3 & 38/59 (64.4\%) & 23/41 (56.1\%) & 61.0\% & 59.0\% & 66.0\% & 96.1\% / 0.160 \\
+\textsc{Gemma-3-12B-IT} & Gemma-3 & 49/69 (71.0\%) & 12/31 (38.7\%) & 61.0\% & 60.0\% & 58.0\% & 30.1\% / 0.520 \\
+\textsc{Qwen2.5-VL-7B} & Qwen2.5 & 56/68 (82.4\%) & 15/32 (46.9\%) & 72.0\% & 74.0\% & 72.0\% & 25.0\% / 0.614 \\
+\textsc{Qwen3-VL-8B} & Qwen3 & 67/78 (85.9\%) & 12/22 (54.5\%) & 77.0\% & 81.0\% & 83.0\% & 20.0\% / 0.566 \\
 \bottomrule
 \end{tabular}
 }
@@ -134,29 +134,7 @@ Compare the winning reasoning with the erroneous minority reasoning on a visual 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{探索期长程持续流汇总（\textsc{ScienceQA} \texttt{eval100} + 不相交 \texttt{eval200}，7B+8B，$N{=}600$）。}该组探索结果直接驱动了后续在未见领域上的预注册确证检验。}
-\label{tab:scaled_n600}
-\vskip 0.04in
-\resizebox{\textwidth}{!}{%
-\footnotesize
-\begin{tabular}{llccccc}
-\toprule
-\textbf{探索期配对对比（7B + 8B \textsc{ScienceQA}）} & \textbf{$N$} & \textbf{方法 A vs.\ B} & \textbf{增益 ($\Delta$)} & \textbf{$W/L$} & \textbf{符号检验 $p$} & \textbf{95\% 自助 CI} \\
-\midrule
-\texttt{v8.1 hard\_rec} vs.\ \textsc{Greedy} & 600 & \textbf{78.67} vs.\ 74.00 & $+4.67\pp$ & 45 / 17 & $0.00050^{***}$ & $[+2.17,+7.33]$ \\
-\texttt{v8.2 unan\_rec} vs.\ \textsc{Greedy} & 600 & \textbf{78.17} vs.\ 74.00 & $+4.17\pp$ & 40 / 15 & $0.00102^{**}$ & $[+1.83,+6.67]$ \\
-\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@5} & 600 & \textbf{78.67} vs.\ 76.00 & $+2.67\pp$ & 28 / 12 & $0.01659^{*}$ & $[+0.67,+4.67]$ \\
-\texttt{v8.1 hard\_rec} vs.\ \textsc{SC@10} & 600 & \textbf{78.67} vs.\ 76.67 & $+2.00\pp$ & 24 / 12 & $0.06525$ & $[0.00,+4.00]$ \\
-顺序因果（4/4 流：循环 vs.\ 乱序） & 600 & \textbf{78.17} vs.\ 75.67 & $+2.50\pp$ & 28 / 13 & $0.02753^{*}$ & $[+0.50,+4.50]$ \\
-最难技能（\textit{Identify magnets}）：\texttt{unan\_rec} vs.\ \textsc{SC@10} & 150 & \textbf{56.67} vs.\ 47.33 & $+9.33\pp$ & 19 / 5 & $0.00661^{**}$ & $[+3.33,+16.00]$ \\
-\bottomrule
-\end{tabular}
-}
-\end{table}
-
-\begin{table}[!htbp]
-\centering
-\caption{\textbf{探索期异构安全边界（\textsc{MathVista-MC} $4{\times}25$ 任务块，\textsc{Qwen2.5-VL-7B}，$N{=}100$）。}因粗粒度任务块缺乏重复视觉程序，验证器拒判 $37/38$ 候选，\texttt{hard\_rec} 以 $0/0$ 无损回退至 \textsc{SC@10}。}
+\caption{\textbf{探索期异构安全边界（\textsc{MathVista-MC} $4{\times}25$ 任务块，\textsc{Qwen2.5-VL-7B}，$N{=}100$）。}验证器拒判 $37/38$ 候选，\texttt{hard\_rec} 以 $0/0$ 无损回退至 \textsc{SC@10}。}
 \label{tab:hetero}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
@@ -175,28 +153,28 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 \end{table}
 
 \clearpage
-\section{预注册确证研究逐单元明细}
+\section{预注册确证明细、\texttt{v2} SDC 诊断与 Pix2Struct 指标敏感性}
 \label{app:confirmatory_cells}
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{主确证池逐单元完整准确率（每单元 $N{=}200$，总计 $N{=}1{,}200$）。}}
+\caption{\textbf{主确证池逐单元完整准确率（每单元 $N{=}200$），包含单次 \textsc{Vanilla VLM} 与脚手架对齐的 \textsc{ACG+SC@10} \textsc{MM-DC}。}}
 \label{tab:confirm_cells}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{llccccccccc}
+\begin{tabular}{llccccccccccc}
 \toprule
-\textbf{模型} & \textbf{领域} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\textsc{MM-DC}} & \textbf{\textsc{MM-ExpeL}} & \textbf{\textsc{MM-ReMem}} \\
+\textbf{模型} & \textbf{领域} & \textbf{Vanilla (fb/box)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} \\
 \midrule
-\textsc{Qwen2.5-VL-7B} & \textsc{SQA-New} & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & \textbf{93.5} & 90.0 & 89.5 \\
-\textsc{Qwen2.5-VL-7B} & \textsc{ChartQA} & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & 81.5 & 84.5 & 83.0 \\
-\textsc{Qwen3-VL-8B} & \textsc{SQA-New} & 96.0 & 98.0 & 98.5 & 98.5 & \textbf{99.5} & \textbf{99.5} & 88.5 & 95.0 & 93.5 \\
-\textsc{Qwen3-VL-8B} & \textsc{ChartQA} & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 84.0 & 85.5 & \textbf{86.0} \\
-\textsc{Gemma-3-12B-IT} & \textsc{SQA-New} & 83.5 & 85.5 & 85.0 & 86.0 & \textbf{86.5} & 84.0 & 85.5 & 85.0 & \textbf{86.5} \\
-\textsc{Gemma-3-12B-IT} & \textsc{ChartQA} & 67.0 & 69.5 & \textbf{71.0} & 70.5 & 69.5 & 69.5 & 67.5 & 69.0 & 69.5 \\
+\textsc{Qwen2.5-7B} & \textsc{SQA-New} & 85.0 / 85.0 & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & 93.5 & \textbf{95.5} & 90.0 & 89.5 \\
+\textsc{Qwen2.5-7B} & \textsc{ChartQA} & 82.5 / 54.0 & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & 81.5 & 85.0 & 84.5 & 83.0 \\
+\textsc{Qwen3-8B} & \textsc{SQA-New} & \textbf{100.0 / 100.0} & 96.0 & 98.0 & 98.5 & 98.5 & 99.5 & 99.5 & 88.5 & 98.5 & 95.0 & 93.5 \\
+\textsc{Qwen3-8B} & \textsc{ChartQA} & 85.5 / 85.5 & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 84.0 & 85.5 & 85.5 & \textbf{86.0} \\
+\textsc{Gemma-12B} & \textsc{SQA-New} & 83.0 / 83.0 & 83.5 & 85.5 & 85.0 & 86.0 & 86.5 & 84.0 & 85.5 & \textbf{88.0} & 85.0 & 86.5 \\
+\textsc{Gemma-12B} & \textsc{ChartQA} & 69.0 / 69.0 & 67.0 & 69.5 & 71.0 & 70.5 & 69.5 & 69.5 & 67.5 & \textbf{71.5} & 69.0 & 69.5 \\
 \midrule
-\textbf{汇总（$N{=}1{,}200$）} & \textbf{双领域} & 83.50 & 84.83 & \textbf{86.25} & 86.08 & 86.17 & 86.17 & 83.42 & 84.83 & 84.67 \\
+\textbf{汇总（$N{=}1{,}200$）} & \textbf{双领域} & 84.17 / 79.42 & 83.50 & 84.83 & 86.25 & 86.08 & 86.17 & 86.17 & 83.42 & \textbf{87.33} & 84.83 & 84.67 \\
 \bottomrule
 \end{tabular}
 }
@@ -204,24 +182,28 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{主集、安全组与 GUI 智能体全部 12 份冻结无标签 \texttt{policy.json} 决策清单。}}
-\label{tab:confirm_policies}
+\caption{\textbf{全部 13 个单元的 \texttt{v2} \mmttclsdc{} 无标签合成诱饵校准诊断与预注册 \texttt{v1} 策略对比。}\texttt{u\_fpr} 度量验证器在最低余弦错配诱饵上的误放行率；\texttt{u\_bAcc} 报告阈值化检索平衡准确率。}
+\label{tab:sdc_13}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{lllc}
+\begin{tabular}{llccccccc}
 \toprule
-\textbf{分组} & \textbf{模型} & \textbf{领域} & \textbf{冻结 \autottcl{} 区域与阈值} \\
+\textbf{单元} & \textbf{\texttt{v1} 冻结策略} & \textbf{\texttt{v2} SDC 决策} & \textbf{\texttt{u\_tpr}} & \textbf{\texttt{u\_fpr}} & \textbf{\texttt{u\_J}} & \textbf{\texttt{u\_bAcc}} & \textbf{\texttt{h\_fpr}} & \textbf{\texttt{h\_J}} \\
 \midrule
-主集 & \textsc{Qwen2.5-VL-7B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_2\_critical\_unanimous} ($\theta{=}0.441$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.233$) \\
-主集 & \textsc{Qwen3-VL-8B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_2\_critical\_unanimous} ($\theta{=}0.386$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.137$) \\
-主集 & \textsc{Gemma-3-12B-IT} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_3\_sharp\_hard} ($\theta{=}0.331, F_1{=}0.857$) / \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.123$) \\
-\midrule
-安全组 (\texttt{S3}) & \textsc{Qwen2.5-VL-3B} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_1\_sycophancy\_abstain} (130/0) / \texttt{regime\_3\_sharp\_hard} ($\theta{=}0.174$) \\
-安全组 (\texttt{S3}) & \textsc{Gemma-3-4B-IT} & \textsc{SQA-New} / \textsc{ChartQA} & \texttt{regime\_1\_sycophancy\_abstain} (42/0) / \texttt{regime\_1\_sycophancy\_unanimous} (135/1) \\
-\midrule
-GUI (\texttt{S3}) & \textsc{Qwen3-VL-8B} & \textsc{ScreenSpot} & \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.279$, 25/7) \\
-GUI (\texttt{S3}) & \textsc{Gemma-3-12B-IT} & \textsc{ScreenSpot} & \texttt{regime\_1\_sycophancy\_unanimous} ($\theta{=}0.248$, 146/18) \\
+\textsc{Qwen3-8B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.386$) & \texttt{sdc\_abstain} & 0.175 & \textbf{0.000} & 0.175 & \textbf{1.000} & --- & --- \\
+\textsc{Gemma-12B} / \textsc{SQA-New} & \texttt{R3\_hard} ($\theta{=}0.331$) & \texttt{sdc\_abstain} & 0.193 & 0.193 & 0.000 & \textbf{0.875} & 0.104 & 0.333 \\
+\textsc{Qwen2.5-7B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.441$) & \texttt{sdc\_abstain} & 0.118 & 0.067 & 0.051 & 0.768 & 0.085 & 0.136 \\
+\textsc{Qwen2.5-7B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.233$) & \texttt{sdc\_abstain} & 0.147 & 0.033 & 0.114 & 0.694 & 0.000 & 0.049 \\
+\textsc{Qwen3-8B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.137$) & \texttt{sdc\_abstain} & 0.567 & \textbf{0.439} & 0.128 & 0.566 & 0.592 & $-0.032$ \\
+\textsc{Gemma-12B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.123$) & \texttt{sdc\_abstain} & 0.660 & \textbf{0.420} & 0.240 & 0.575 & 0.804 & 0.081 \\
+\textsc{Qwen3-8B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.279$) & \texttt{sdc\_abstain} & 0.781 & \textbf{0.386} & 0.395 & 0.664 & 0.089 & 0.111 \\
+\textsc{Gemma-12B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.248$) & \texttt{sdc\_abstain} & 0.890 & \textbf{0.795} & 0.095 & 0.668 & 0.978 & 0.022 \\
+\textsc{Qwen2.5-3B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.983} & 0.017 & 0.854 & --- & --- \\
+\textsc{Qwen2.5-3B} / \textsc{ChartQA} & \texttt{R3\_hard} ($\theta{=}0.174$) & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
+\textsc{Gemma-4B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.950} & 0.050 & 0.919 & 0.967 & 0.033 \\
+\textsc{Gemma-4B} / \textsc{ChartQA} & \texttt{R1\_unan}（漏检！） & \texttt{sdc\_abstain} & 0.993 & \textbf{1.000} & $-0.007$ & 0.522 & 1.000 & $-0.006$ \\
+\textsc{Qwen3-4B} / \textsc{SQA-Hard} & \texttt{degen\_abstain} & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
 \bottomrule
 \end{tabular}
 }
@@ -229,27 +211,39 @@ GUI (\texttt{S3}) & \textsc{Gemma-3-12B-IT} & \textsc{ScreenSpot} & \texttt{regi
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{次确证组：低容量安全组（\texttt{S3}，$N{=}800$）与 GUI 智能体验证（\textsc{ScreenSpot-Workflow}，$N{=}200$）。}}
+\caption{\textbf{次确证组（低容量安全组 \texttt{S3} $N{=}800$ 与单步 GUI $N{=}200$）及 \textsc{ChartQA} Pix2Struct 指标敏感性。}在 \textsc{ChartQA} 上，Pix2Struct 对末尾 \texttt{\%} 的缩放使全部实验臂一致下移 $18\text{--}31$ 题，但不逆转相对排序。}
 \label{tab:safety_s3}
 \label{tab:screenspot}
+\label{tab:pix2struct}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
 \begin{tabular}{llcccc|llccccccc}
 \toprule
-\multicolumn{6}{c|}{\textbf{(A) 低容量安全组（\texttt{S3}，$N{=}800$）}} & \multicolumn{9}{c}{\textbf{(B) GUI 智能体验证（\textsc{ScreenSpot-Workflow}，$N{=}200$）}} \\
-\textbf{模型} & \textbf{领域} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{模型} & \textbf{Gr} & \textbf{\textsc{SC5}} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\texttt{shuf}} & \textbf{\textsc{DC}} & \textbf{\textsc{ExpeL}} & \textbf{\textsc{ReMem}} \\
+\multicolumn{6}{c|}{\textbf{(A) 安全组（\texttt{S3}，$N{=}800$）与 \textsc{ChartQA} Pix2Struct（/200）}} & \multicolumn{9}{c}{\textbf{(B) 单步 GUI（\textsc{ScreenSpot-Workflow}，$N{=}200$）}} \\
+\textbf{模型 / 领域} & \textbf{指标} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{模型} & \textbf{Van} & \textbf{Gr} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}} & \textbf{\textsc{ReMem}} \\
 \midrule
-\textsc{Qwen2.5-3B} & \textsc{SQA-New} & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 91.0 & 93.0 & 92.0 & \textbf{93.0} & 93.0 & 90.0 & \textbf{95.0} & 92.0 \\
-\textsc{Qwen2.5-3B} & \textsc{ChartQA} & 24.0 & 40.5 & \textbf{53.0} & 52.5 & \textsc{Gemma-12B} & 39.0 & 41.0 & \textbf{42.0} & 37.0 & 39.0 & 35.0 & 40.0 & 30.0 \\
-\textsc{Gemma-4B} & \textsc{SQA-New} & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{汇总} & 65.0 & 67.0 & \textbf{67.0} & 65.0 & 66.0 & 62.5 & \textbf{67.5} & 61.0 \\
-\textsc{Gemma-4B} & \textsc{ChartQA} & 54.0 & 54.0 & 54.0 & 55.0 & \multicolumn{9}{l}{\textit{汇总 \texttt{auto\_rec} vs.\ \textsc{SC@10}：$-2.0\pp, p_{\text{Holm}}{=}0.688$。}} \\
+\textsc{Qwen2.5-3B} \textsc{SQA} & EM & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 90.0 & 91.0 & 92.0 & 93.0 & 90.0 & 94.0 & \textbf{95.0} & 92.0 \\
+\textsc{Qwen2.5-3B} \textsc{Chart} & Local / Pix & 48 / 42 & 81 / 74 & 106 / 92 & 105 / 94 & \textsc{Gemma-12B} & \textbf{46.0} & 39.0 & 42.0 & 37.0 & 35.0 & 39.0 & 40.0 & 30.0 \\
+\textsc{Gemma-4B} \textsc{SQA} & EM & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{汇总（$N{=}200$）} & \textbf{68.0} & 65.0 & 67.0 & 65.0 & 62.5 & 66.5 & 67.5 & 61.0 \\
+\textsc{Gemma-4B} \textsc{Chart} & Local / Pix & 108 / 88 & 108 / 89 & 108 / 90 & 110 / 93 & \multicolumn{9}{l}{\textit{主集 ChartQA Pix2Struct（/200，\textsc{SC@10} vs.\ \texttt{Auto} vs.\ \textsc{DC}(5)）：}} \\
 \midrule
-\textbf{汇总（$N{=}800$）} & \textbf{双领域} & 61.75 & 65.63 & \textbf{67.88} & 70.25 & \multicolumn{9}{l}{\textit{注：$^\ddagger$相同 \texttt{pool10\_sc} 配置；\texttt{vllm} 批处理方差（$17/200$）。}} \\
+\textbf{安全池（$N{=}800$）} & 预注册 & 61.75 & 65.63 & 67.88 & 70.25 & \multicolumn{9}{l}{\textit{8B：147 / 149 / 143；7B：142 / 140 / 134；12B：114 / 111 / 107。}} \\
 \bottomrule
 \end{tabular}
 }
 \end{table}
+
+\section{固定候选反事实回放真实案例}
+\label{app:cases}
+
+为直观展示表~\ref{tab:causal_replay}A 背后的具体机制，以下节选四条来自 \texttt{p1\_replay} 真实日志的核验样本：
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{格式约束正向翻转（\texttt{q7\_chart}，\texttt{chartqa\_1924}，金标 \texttt{3718.4}）：}询问印度 2020 财年电子进口额（卢比）。无规则 \texttt{A} 输出 \texttt{\textbackslash boxed\{3700 billion Indian rupees\}}（因混入单位文本超出数值容差判错），而验证规则 \texttt{B} 与静态清单 \texttt{D} 均输出 \texttt{\textbackslash boxed\{3700\}}（5\% 容差内判对）。
+  \item \textbf{规则干扰负向翻转（\texttt{q7\_chart}，\texttt{chartqa\_1089}，金标 \texttt{2112}）：}询问中间两根柱状图之和。\texttt{A} 与 \texttt{D} 均正确输出 \texttt{\textbackslash boxed\{2112\}}，而 \texttt{B} 在注入规则干扰后选错柱子输出 \texttt{\textbackslash boxed\{4268\}}。
+  \item \textbf{破坏求解器隔离墙导致原样照抄历史数值（\texttt{q7\_chart}，\texttt{chartqa\_1448}，金标 \texttt{2994.52}）：}询问普利司通 2020 年全球营收。纯文本隔离 \texttt{B} 正确输出 \texttt{\textbackslash boxed\{3000\}}，而注入历史图表的 \texttt{F}（历史轨迹答案为 \texttt{165.82}）直接照抄输出 \texttt{\textbackslash boxed\{165.82\}}。
+  \item \textbf{跨家族 \texttt{Arm F} 照抄历史选项字母（\texttt{q8\_sqa} \texttt{sid=1929}，金标 \texttt{A}；\texttt{g12\_sqa} \texttt{sid=12804}，金标 \texttt{B}）：}隔离 \texttt{B} 均正确作答（\texttt{A} / \texttt{B}），而 \texttt{F} 均改答历史轨迹的精确选项字母（\texttt{C} / \texttt{A}）。
+\end{itemize}
 
 \clearpage
 \section{审计不变量与方法透明度披露}
@@ -260,9 +254,9 @@ GUI (\texttt{S3}) & \textsc{Gemma-3-12B-IT} & \textsc{ScreenSpot} & \texttt{regi
 
 我们透明披露以下五项工程与实验细节：
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{直接移植 \tfttcl{} 检索上限差异（\texttt{DirectRunner} 核查）：}逐项比对 \texttt{core/\allowbreak multimodal/\allowbreak tf\_ttcl\_direct\_runner.py} 与上游纯文本源码（\texttt{core/source/}）确认 Teacher/TA/4-Student 角色、真实生成对数概率 PPL、模板、因果余弦检索及标签隔离完全忠实，仅存在一项参数差异：\texttt{DirectRunner} 设 \texttt{rule\_top\_k\_each=30}（至多 60 条规则），而上游源码默认 \texttt{max\_positive=max\_negative=10}。关键的是，三种预注册确证记忆基线（\textsc{MM-DynamicCheatsheet}、\textsc{MM-ExpeL}、\textsc{MM-ReMem}）均严格限定 $\text{top-}k{=}3$，仍落后 \textsc{Adaptive SC@10} $1.42\text{--}2.83\pp$，证实该退化不依赖大检索上限。
+  \item \textbf{直接移植 \tfttcl{} 检索上限核验（\texttt{DirectRunner} 审计）：}逐项比对 \texttt{core/\allowbreak multimodal/\allowbreak tf\_ttcl\_direct\_runner.py} 与上游纯文本源码（\texttt{core/source/}）确认 Teacher/TA/4-Student 角色、真实生成对数概率 PPL、模板、因果余弦检索及标签隔离完全忠实；早期探索运行采用 \texttt{rule\_top\_k\_each=30} 而非源码默认 \texttt{10}。使用精确 \texttt{rule\_top\_k\_each=10} 在 \texttt{heldout300} 全部 300 题上重跑（表~\ref{tab:direct_topk10}）后，仍落后 \textsc{SC@5} $-4.22\pp$（$79.44\%$ vs.\ $83.67\%$，三基准全败），证实退化属于结构性缺陷。
   \item \textbf{\textsc{InternVL3-2B/8B-hf} 预检排除：}为覆盖非 Qwen 家族，我们在海光 HCU \texttt{vllm 0.21.0} 环境中下载并预检了 \textsc{InternVL3-8B-hf} 与 \textsc{InternVL3-2B-hf}，均未通过基础完整性测试（8B 输出多语种乱码；2B 即便覆写 \texttt{eos\_token\_id} 仍在结尾持续输出文件扩展名乱码直至截断）。因此在预注册前将其完整替换为预检全过的 Google \textsc{Gemma-3-4B-IT} 与 \textsc{Gemma-3-12B-IT}（BF16，SigLIP + Gemma-3）。
   \item \textbf{计分前 \texttt{max\_tokens} 增补（提交 \texttt{6dac911}）：}在任何确证评测流完成/计分之前，因 \textsc{Qwen3-VL-8B} 在 \textsc{ScienceQA-NewSkills} \textit{Trade and specialization} 上真实超出 $1{,}024$ 推理 Token，将全部实验臂统一调至 $3{,}072$；未修改冻结代码 \texttt{94f826f}、切分或假设。
-  \item \textbf{\texttt{vllm} 连续批处理非确定性：}在 \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills} 上，两次逻辑完全相同的 \texttt{pool10\_sc} 运行（\textsc{SC@10} 与熔断后的 \texttt{auto\_rec}）在 $17/200$ 题贪心输出上出现分歧（$87.5\%$ vs.\ $84.5\%$），源于并发服务下 FP16 算子的批大小非确定性。
+  \item \textbf{\texttt{vllm} 连续批处理非确定性：}在 \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills} 上，两次逻辑完全相同的 \texttt{pool10\_sc} 运行（\textsc{SC@10} 与熔断后的 \texttt{auto\_rec}）在 $17/200$ 题贪心输出上出现分歧（$87.5\%$ vs.\ $84.5\%$），源于并发服务下 FP16 算子的批大小非确定性；同样地，\textsc{Qwen2.5-VL-7B ChartQA} 的 \textsc{SC@10} 重复复现得分为 $171/200$（$85.5\%$）对比归档 $172/200$（$86.0\%$，$10/200$ 答案分歧）。
   \item \textbf{探索期 \textsc{TextVQA} 与 \textsc{MathVista-MC} 溯源：}探索期 \textsc{TextVQA} 采用标准本地 10 标注员 VQA 软准确率；探索期 \textsc{MathVista-MC} 从 \texttt{testmini} 递归去重抽样并保持 \texttt{labels\_read=false}；二者均未进入预注册确证池。
 \end{enumerate}

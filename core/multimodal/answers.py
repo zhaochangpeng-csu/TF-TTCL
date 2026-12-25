@@ -92,15 +92,20 @@ def normalize_answer(
         answer = re.sub(r"[^\w\s.-]", "", answer)
         answer = re.sub(r"\b(a|an|the)\b", " ", answer)
         answer = re.sub(r"\s+", " ", answer).strip()
-    elif dataset.lower() in {"scienceqa", "scienceqa_img", "mathvista_mc"}:
+    elif dataset.lower() in {"scienceqa", "scienceqa_img", "mathvista_mc", "geometry3k_mc", "screenspot_mc", "visconv_mc"}:
         match = re.match(
-            r"^(?:option\s*)?\(?([a-e])\)?(?:\s*[).:\-]\s*|\s+).+$",
+            r"^(?:option\s*|unit\s*|quarter\s*|terminal\s*|quadrant\s*)?\(?([a-e])\)?(?:\s*[).:\-]\s*|\s+).+$",
             answer,
         )
         if not match:
-            match = re.match(r"^(?:option\s*)?\(?([a-e])\)?[.)]?$", answer)
+            match = re.match(r"^(?:option\s*|unit\s*|quarter\s*|terminal\s*|quadrant\s*)?\(?([a-e])\)?[.)]?$", answer)
         if match:
             answer = match.group(1)
+        elif metadata and metadata.get("choices"):
+            for idx, ch in enumerate(metadata["choices"]):
+                if str(ch).strip().lower() == answer:
+                    answer = chr(ord("a") + idx)
+                    break
     elif dataset.lower() == "mathvista":
         answer = answer.replace(",", "")
         answer = re.sub(r"\s*(?:degrees?|°|%|dollars?)$", "", answer)

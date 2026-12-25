@@ -659,9 +659,10 @@ class RuleMemoryRunner(DirectRunner):
                     material+='\nStored candidate trajectory: '+trajectory
                 _,question_clause=split_question_clause(sample.question)
                 check_input='Source question: '+question_clause+'\nStored material: '+material
-                if not self.summarizer_context_fits(CONTENT_SYSTEM,check_input,(),160):
+                content_max_tok=int(os.environ.get('MM_TTCL_CONTENT_CHECK_MAX_TOKENS','160'))
+                if not self.summarizer_context_fits(CONTENT_SYSTEM,check_input,(),content_max_tok):
                     raise ValueError('Rule content validation exceeds context limit')
-                check=self._call(CONTENT_SYSTEM,check_input,(),SamplingConfig(temperature=0.0,max_tokens=160,
+                check=self._call(CONTENT_SYSTEM,check_input,(),SamplingConfig(temperature=0.0,max_tokens=content_max_tok,
                                  seed=self.seed+100*index+60+ordinal,output_schema=CONTENT_SCHEMA),
                                  backend=self.summarizer_backend)
                 check['purpose']='rule_content_check';check['kind']=kind;summaries.append(check)

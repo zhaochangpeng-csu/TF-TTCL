@@ -43,6 +43,7 @@ from .tf_ttcl_direct_selection import (
 )
 
 COMPETITOR_METHODS = ("mm_dynamic_cheatsheet", "mm_expel", "mm_remem")
+SCAFFOLD_MODES = ("sc5", "acg_pool10")
 
 DC_SYNTH_SYSTEM = (
     "You maintain a concise test-time Dynamic Cheatsheet for visual reasoning. "
@@ -126,9 +127,12 @@ class CompetitorRunner:
         *,
         top_k: int = 3,
         seed: int = 0,
+        scaffold: str = "sc5",
     ) -> None:
         if method not in COMPETITOR_METHODS:
             raise ValueError(f"Unknown competitor method: {method}")
+        if scaffold not in SCAFFOLD_MODES:
+            raise ValueError(f"Unknown scaffold mode: {scaffold}")
         if not samples or len({s.sample_id for s in samples}) != len(samples):
             raise ValueError("Need nonempty unique-ID samples")
         if len({s.dataset for s in samples}) != 1:
@@ -146,6 +150,7 @@ class CompetitorRunner:
         self.context_fits = context_fits
         self.top_k = top_k
         self.seed = seed
+        self.scaffold = scaffold
         self.candidate_max_tokens = int(os.environ.get("MM_TTCL_CANDIDATE_MAX_TOKENS", "1024"))
         self.context_limit = int(os.environ.get("MM_TTCL_CONTEXT_LIMIT", "32768"))
         self.open_task = samples[0].dataset in OPEN_DATASETS
@@ -177,6 +182,7 @@ class CompetitorRunner:
             "rule_embedding_revision": getattr(rule_embedder, "revision", None),
             "top_k": top_k,
             "seed": seed,
+            "scaffold": scaffold,
             "candidate_max_tokens": self.candidate_max_tokens,
             "context_limit": self.context_limit,
             "require_complete_candidates": True,
@@ -270,7 +276,11 @@ class CompetitorRunner:
         sample: MultimodalSample,
         index: int,
         memory_context: str,
-    ) -> tuple[Any, list[dict[str, Any]]]:
+        *,
+        role_prefix: str = "",
+        offset_shift: int = 0,
+        all_stochastic: bool = False,
+    ) -> tuple[Any, list[dict[str, Any]], list[ScoredCandidate]]:
         q_text = format_question(sample.question, sample.choices, sample.metadata)
         t_sys = self.teacher_system + (("\n" + memory_context) if memory_context else "")
         s_sys = self.student_system + (("\n" + memory_context) if memory_context else "")
@@ -283,11 +293,11 @@ class CompetitorRunner:
         candidates: list[ScoredCandidate] = []
         calls: list[dict[str, Any]] = []
         specs = [
-            ("teacher", t_sys, 0, False),
-            ("student_1", s_sys, 2, True),
-            ("student_2", s_sys, 3, True),
-            ("student_3", s_sys, 4, True),
-            ("student_4", s_sys, 5, True),
+            (f"{role_prefix}teacher", t_sys, offset_shift + 0, all_stochastic),
+            (f"{role_prefix}student_1", s_sys, offset_shift + (1 if all_stochastic else 2), True),
+            (f"{role_prefix}student_2", s_sys, offset_shift + (2 if all_stochastic else 3), True),
+            (f"{role_prefix}student_3", s_sys, offset_shift + (3 if all_stochastic else 4), True),
+            (f"{role_prefix}student_4", s_sys, offset_shift + (4 if all_stochastic else 5), True),
         ]
         greedy_retry = os.environ.get("MM_TTCL_GREEDY_LENGTH_RETRY") == "1"
         for role, sys_p, offset, stochastic in specs:
@@ -327,13 +337,15 @@ class CompetitorRunner:
             candidates.append(ScoredCandidate(role=role, answer=ans, response=resp, ppl=ppl))
             calls.append(call)
 
-        if self.open_task:
+        if role_prefix:
+            selection = None
+        elif self.open_task:
             vecs = [self.text_embedder.encode(c.response.content) for c in candidates]
             sims = [_cosine(vecs[0], vecs[i]) for i in range(1, len(candidates))]
             selection = select_open(candidates, sims)
         else:
             selection = select_closed(candidates)
-        return selection, calls
+        return selection, calls, candidates
 
     @staticmethod
     def _usage(calls: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -344,13 +356,14 @@ class CompetitorRunner:
             "latency_seconds": round(sum(float(c["response"].get("latency_seconds", 0.0)) for c in calls), 4),
         }
 
-    def _run_sample(self, sample: MultimodalSample, index: int) -> tuple[dict[str, Any], list[MemoryCard]]:
-        sample.validate_images()
-        retrieved = self._retrieve_top_k(sample, index)
-        q_text = format_question(sample.question, sample.choices, sample.metadata)
+    def _build_memory_context(
+        self,
+        q_text: str,
+        retrieved: Sequence[dict[str, Any]],
+        index: int,
+    ) -> tuple[str, list[dict[str, Any]]]:
         extra_calls: list[dict[str, Any]] = []
         memory_context = ""
-
         if retrieved:
             joined = "\n".join(f"- [mem {r['card_id']}] {r['text']}" for r in retrieved)
             if self.method == "mm_dynamic_cheatsheet":
@@ -375,8 +388,42 @@ class CompetitorRunner:
                 memory_context = (
                     "Retrieved episodic memories (use Think-then-Act grounded in the current image):\n" + joined
                 )
+        return memory_context, extra_calls
 
-        selection, solve_calls = self._solve_sc5(sample, index, memory_context)
+    def _run_sample(self, sample: MultimodalSample, index: int) -> tuple[dict[str, Any], list[MemoryCard]]:
+        sample.validate_images()
+        q_text = format_question(sample.question, sample.choices, sample.metadata)
+
+        if self.scaffold == "acg_pool10" and not self.open_task:
+            from .rule_runner import RuleMemoryRunner
+
+            v1_sel, v1_calls, v1_cands = self._solve_sc5(sample, index, "")
+            if v1_sel.reason == "all_same_positive_rule":
+                retrieved: list[dict[str, Any]] = []
+                extra_calls: list[dict[str, Any]] = []
+                selection = v1_sel
+                solve_calls = v1_calls
+                pool10_run = False
+            else:
+                retrieved = self._retrieve_top_k(sample, index)
+                memory_context, extra_calls = self._build_memory_context(q_text, retrieved, index)
+                _, v2_calls, v2_cands = self._solve_sc5(
+                    sample,
+                    index,
+                    memory_context,
+                    role_prefix="v2_",
+                    offset_shift=50,
+                    all_stochastic=True,
+                )
+                selection = RuleMemoryRunner._select_pool10([*v1_cands, *v2_cands], sample.dataset)
+                solve_calls = [*v1_calls, *v2_calls]
+                pool10_run = True
+        else:
+            retrieved = self._retrieve_top_k(sample, index)
+            memory_context, extra_calls = self._build_memory_context(q_text, retrieved, index)
+            selection, solve_calls, _ = self._solve_sc5(sample, index, memory_context)
+            pool10_run = False
+
         all_calls = [*extra_calls, *solve_calls]
         winning_trace = selection.positive.response.content.strip()
         support = len(selection.positive_roles)
@@ -454,6 +501,8 @@ class CompetitorRunner:
             "sample_id": sample.sample_id,
             "dataset": sample.dataset,
             "competitor_method": self.method,
+            "scaffold": self.scaffold,
+            "pool10_run": pool10_run,
             "image_hashes": [sha256_file(p) for p in sample.image_paths],
             "memory_size_before": len(self.cards),
             "retrieved_cards": retrieved,

@@ -1,41 +1,17 @@
 \section{引言}
 \label{sec:intro}
 
-近年来，\emph{自进化智能体}研究主张在不更新模型权重、不引入外部真值标签的前提下，将历史推理轨迹提炼为外部记忆中的经验、工作流或规则，使冻结的基础模型在测试时持续变强~\citep{zhao2024expel,wang2025awm,suzgun2026dynamiccheatsheet,wei2025evomemory,zheng2026tfttcl}。然而，面向视觉语言模型（VLM），两个最核心的问题仍缺乏严谨答案：
-\emph{（1）机理层面：在没有任何真值奖励时，究竟是哪些认知阶段真正制约了无真值自进化？}
-\emph{（2）实证层面：在严格算力对齐的无状态对照与预注册评测下，在线自进化记忆是否真的优于简单的测试时多次采样？}
+一条用于读取柱状图的步骤规则可以迁移到另一张全新柱状图，即便新图的坐标标签、图例配色与具体数值已全部改变。然而，让冻结视觉语言模型（VLM）在无真值答案反馈、无参数更新的在线流中复用这类历史经验，面临一道非对称的信息两难：审阅历史图像与推理轨迹有助于核验候选规则是否真实可靠、而非模型幻觉，但若将历史图像直接交给求解器，模型则容易把旧图中的数字或选项标签照搬到新题上。
 
-现有测试时记忆工作大多仅将多轮调用的记忆框架与单次贪心解码对比，或依赖环境奖励/真值校验器，或在同一基准上事后挑选超参。在严格的\emph{无真值}多模态流 $\{(I_t, q_t)\}_{t=1}^{T}$ 中，记忆循环的每一步都必须依赖模型自身并不完美的伪标签、规则抽象能力与跨图判别力。
+已有测试时记忆智能体表明，语言模型可将历史轨迹提炼为外部备忘表、经验洞察或对比规则~\citep{zhao2024expel,suzgun2026dynamiccheatsheet,wei2025evomemory,zheng2026tfttcl}，近期多模态工作也探索了基于批级验证回滚的错题笔记~\citep{li2026m2note}。但将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植到冻结 VLM 时，即便保持原始检索上限，准确率仍显著低于无状态多数投票（第~\ref{sec:res_causal} 节）。因此，在线多模态场景下仍有两项核心问题悬而未决：\emph{(i)~历史视觉证据在规则验证与问题求解两个阶段究竟各自承担何种作用？(ii)~当冻结 VLM 对当前图像产生分歧时，带着从历史经验迁移的规则再次看图，是否真的优于单纯再次查看当前图像？}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.84\textwidth]{figures/fig1_crossfamily_regimes.pdf}
-  \vspace{-7pt}
-  \caption{\textbf{六款开源 VLM 的跨家族运行区域（\textsc{ScienceQA} 困难技能，无标签）。}
-  \textbf{(a)} 在无标签 50 题校准流（\texttt{cal50}）上，不同家族的小模型（\textsc{Qwen2.5-VL-3B} 与 Google \textsc{Gemma-3-4B-IT}）呈现高度一致的\emph{区域 I 验证器奉承坍塌}（放行率 $96.8\%$ 与 $96.1\%$，$\theta_{\text{cal}}{=}0.16$）；\textsc{Qwen3-VL-4B} 遭遇 $100\%$ 结构化 JSON 抽象崩溃（$0$ 规则）；更大模型则恢复判别式验证（放行率 $20.0\%\text{--}30.1\%$）。
-  \textbf{(b)} 决定 \texttt{eval100} 自进化成败的是任务特定能力而非单纯参数规模：12B \textsc{Gemma-3}（\textsc{SC@10} 仅 $61\%$）退化 $-3.0\pp$，而 8B \textsc{Qwen3-VL}（$77\%$）最高提升 $+6.0\pp$。}
-  \label{fig:crossfamily_regimes}
-\end{figure*}
+为回答这两个问题，本文提出 \textbf{\mmttcl{}}（\emph{Multimodal Test-Time Contrastive Learning}；图~\ref{fig:arch}），以一项可被消融检验的架构分工组织选择性规则迁移。首先，\textbf{非对称置信门控（ACG）}在首轮 5 候选全票一致时立即早退，仅在出现分歧时查询记忆，避免扰动已确信的视觉判断。其次，\textbf{\textsc{EviVerify-TextInject}} 在验证与求解之间设立显式信息隔离墙：跨图验证器 $\mathcal{V}$ 同时审阅当前题与历史视觉证据 $(I_j, \tau_j)$ 以判定推理步骤是否可迁移，而第二轮求解器仅接收通过验证的纯文本规则与当前原图。再次，为避免在测试标签上事后调参，我们系统评测了 Git 预注册的无标签控制器（\texttt{v1} \autottcl{}），并针对其高放行基率缺陷提出基于合成诱饵的无标签校准扩展（\texttt{v2} \textsc{MM-TTCL-SDC}），直接测量验证器在不相关历史规则上的假阳性率。
 
-为系统回答上述问题，我们开展了总计超过 $5{,}000$ 条全流程审计评测的两阶段研究，覆盖三大独立模型家族的六款开源 VLM（\textsc{Qwen2.5-VL-3B/7B}、\textsc{Qwen3-VL-4B/8B}、Google \textsc{Gemma-3-4B/12B-IT}）以及六大基准（\textsc{TextVQA}、\textsc{ScienceQA}、\textsc{MathVista-MC}、\textsc{ScienceQA-NewSkills}、\textsc{ChartQA} 与 \textsc{ScreenSpot-Workflow}）。
+然而，识别检索规则的真实价值远比战胜单次基线困难。第二次查看原图本身就可能纠错；不相等的候选投票脚手架、固定的静态检查表、随机历史规则或输出格式提示，均可能在并无跨题规则迁移的情况下抬高表观分数。因此，我们将全部实证严格划分为三个证据层级：跨三大 VLM 家族与三个未见任务域的 Git 预注册确证研究（$N{=}2{,}200$ 个模型--题目对）；固定首轮候选并逐项剥离规则内容、验证器视觉输入、求解器隔离与提示/格式因子的受控因果审计；以及在受控 1-bit 环境反馈下检验非预训练视觉规范迁移的 \textsc{VisConv-200} 基准。
 
-\paragraph{第一阶段：探索性失效诊断与 5-Cell 因果拆解。}
-直接将纯文本测试时持续学习框架 \tfttcl{}~\citep{zheng2026tfttcl} 移植至 \textsc{Qwen2.5-VL-7B}，在 $3.3\times$ 调用开销下反较无状态 \textsc{SC@5} 掉点 $-5.13\pp$（$p{=}0.017$）。在重复技能 \textsc{ScienceQA} 上对六款 VLM 进行诊断（图~\ref{fig:crossfamily_regimes}），我们观察到三类清晰失效机制：
-（1）\emph{跨家族验证器奉承}：\textsc{Qwen2.5-VL-3B}（$96.8\%$）与完全非 Qwen 家族的 \textsc{Gemma-3-4B-IT}（$96.1\%$）几乎无条件放行全部候选规则；
-（2）\emph{阶段 1 结构化抽象崩溃}：\textsc{Qwen3-VL-4B} 虽达到 $72\%$ \textsc{SC@10}，却在 $100\%$ 的 JSON 规则提炼中失败；
-（3）\emph{任务能力与参数量分离}：12B \textsc{Gemma-3} 验证器具备判别力（$30.1\%$ 放行），但任务基线仅 $61\%$ \textsc{SC@10}，导致退化 $-3.0\pp$。
-随后，我们在 3B 与 8B 之间实施完整的 \textbf{5-Cell 反事实因果替换}（第~\ref{sec:method} 节）：仅替换验证器即可治愈奉承并节省 $24.6\%$ Token，但即便同时赋予 3B 执行器 8B 摘要器与 8B 验证器（\texttt{8B/8B/3B}），仍落后 3B \textsc{SC@10} $-6.0\pp$，定量确立了\textbf{三阶段乘积瓶颈}（$\text{抽象}\times\text{验证}\times\text{执行}$）。
-
-\paragraph{第二阶段：Git 预注册确证研究与混杂因素审计。}
-为杜绝探索性过拟合，我们冻结融合解耦多模态验证、纯文本规则注入与无标签校准控制器的 \autottcl{}，并在任何确证运行\emph{之前}将代码、数据切分 SHA-256、假设与 Holm-Bonferroni 检验方案锁定于 Git。在预注册主确证集（$N{=}1{,}200$：3 家族 $\times$ 2 未见领域 \textsc{ScienceQA-NewSkills} 与 \textsc{ChartQA}）上：
-\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item \textbf{主流记忆基线均发生静默退化：}三种 2024--2026 记忆基线——\textsc{MM-DynamicCheatsheet}（$83.42\%$，\citealp{suzgun2026dynamiccheatsheet}）、\textsc{MM-ExpeL}（$84.83\%$，\citealp{zhao2024expel}）与 \textsc{MM-ReMem}（$84.67\%$，\citealp{wei2025evomemory}）——全部低于算力对齐的 \textsc{Adaptive SC@10}（$86.25\%$）；7 次调用的 \textsc{MM-DynamicCheatsheet} 甚至低于单次 \textsc{Greedy}（$83.50\%$）。
-  \item \textbf{成功消除中毒，但主假设 H1/H2 严格为零假设：}\autottcl{}（$86.17\%$）显著领先 \textsc{MM-DynamicCheatsheet} $+2.75\pp$（$p_{\text{Holm}}{=}0.0179$），并在 \textsc{Qwen3-VL-8B} 全部 $500$ 条未见样本上实现 $4\text{W}/0\text{L}$ 零损伤；但相对 \textsc{SC@10}（H1：$-0.08\pp$）与乱序对照（H2：$0.00\pp$）均无显著差异（$p_{\text{Holm}}{=}1.0$）。
-  \item \textbf{三类隐蔽混杂因素：}机制消融表明：（i）去除两句长度限制后的单次 \textsc{Vanilla VLM} 在 \textsc{Qwen3-VL-8B} \textsc{ScienceQA}-Hard 上即达 $82.0\%$（受限贪心仅 $77.0\%$，721 次调用的在线记忆为 $83.0\%$）；（ii）严格因果的随机历史规则同样达到 $82.0\%$（$5/6\pp$ 安慰剂效应）；（iii）在 3B \textsc{ChartQA} 上，静态或随机提示仅靠降低空框率（$200 \to 32$）即复现了 \autottcl{} $+12.5\pp$ 中近三分之二（$+7.5\text{--}8.0\pp$）。
-\end{itemize}
-
-\paragraph{核心贡献。}
-\textbf{（1）因果诊断：}通过 5-Cell 反事实矩阵与 6 模型跨家族实验定量证实三阶段乘积瓶颈及跨家族验证器奉承。
-\textbf{（2）无标签安全架构：}提出 \autottcl{}，以解耦验证与无标签熔断显著消除记忆中毒（$+2.75\pp$ vs.\ \textsc{MM-DynamicCheatsheet}, $p_{\text{Holm}}{=}0.0179$）。
-\textbf{（3）预注册实证检验：}完成 $2{,}200$ 样本的预注册确证研究（主集、安全组与 GUI 智能体），给出当前无真值 VLM 记忆在算力对齐下的真实边界。
-\textbf{（4）混杂审计与评测标准：}揭示三类高发评测混杂，并提炼出五项可落地的自进化智能体评测规范。
+本文作出三项主要贡献：
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{可复现的选择性多模态规则迁移框架：} 提出结合非对称置信门控、解耦 \textsc{EviVerify-TextInject} 信息隔离与无标签策略校准（\texttt{v1} \autottcl{} 与诱饵校准 \texttt{v2} \textsc{MM-TTCL-SDC}）的 \mmttcl{} 算法，完整公开提示、解码与因果审计细节。
+  \item \textbf{预注册实证检验与固定候选因果归因：} 在跨三大模型家族的未见 \textsc{ScienceQA-NewSkills}、\textsc{ChartQA} 与 \textsc{ScreenSpot-Workflow} 流上，无外部反馈的 \autottcl{} 虽然多消耗 $35\%$ 模型调用，却未检出相对无状态 \textsc{Adaptive SC@10} 的平均准确率优势。针对全部 $208$ 个注入样本对的固定候选反事实重放与同脚手架竞品重跑，将规则语义贡献从二次作答、静态/随机规则安慰剂与脚手架不对等中剥离出来；视觉消融进一步证实 $\mathcal{V}$ 因果依赖历史图像，且求解器信息隔离在不同模型家族间呈现出实体泄露与单样本类比的鲜明权衡。
+  \item \textbf{混杂机制刻画与反馈边界：} 正交提示--格式因子分解与严格/回退抽取对比表明，答案解析口径与受限基线足以反转部分表观记忆增益；\textsc{VisConv-200} 进一步刻画了在预训练先验失效时，外部 1-bit 反馈如何解锁超越无状态推理的持续规则迁移。
+\end{enumerate}

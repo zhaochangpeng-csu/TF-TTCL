@@ -1,11 +1,11 @@
 # MM-TTCL ICML 2026 Paper Package (English + Synchronized Chinese)
 
-**English Title:** *When Does Oracle-Free Self-Evolution Beat Stateless Inference? A Causal Decomposition and Preregistered Study in VLMs*  
-**中文标题：** 《无真值自进化何时超越无状态推理？视觉语言模型测试时持续学习的因果分解与预注册实证研究》
+**English Title:** *MM-TTCL for Selective Rule Transfer in Vision-Language Models*  
+**中文标题：** 《MM-TTCL：视觉语言模型测试时的选择性规则迁移》
 
-Formatted using the official **ICML 2026** two-column LaTeX style (`icml2026.sty`, `icml2026.bst`, strict 8-page main body, mandatory Impact Statement, one-column Appendices A–D).
-- **English PDF (`main.pdf`)**: 15 pages total (**strict 8-page main body**, Page 9 References, Pages 10–15 Appendices A–D), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
-- **Chinese PDF (`main_zh.pdf`)**: 17 pages total (synchronized bilingual edition, XeLaTeX + `ctex`/`fandol`), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
+Formatted using the official **ICML 2026** two-column LaTeX style (`icml2026.sty`, `icml2026.bst`, strict 8-page main body, mandatory Impact Statement, one-column Appendices).
+- **English PDF (`main.pdf`)**: Strict 8-page main body + References + Appendices (`pdfLaTeX + bibtex`), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
+- **Chinese PDF (`main_zh.pdf`)**: Synchronized bilingual edition (`XeLaTeX + ctex/fandol + bibtex`), 0 errors, 0 undefined references/citations, 0 overfull hboxes.
 
 ## Directory Structure
 
@@ -18,12 +18,13 @@ paper/
 ├── references.bib                    # Verified shared BibTeX citations (2019–2026)
 ├── README.md                         # Build guide
 ├── scripts/
-│   └── generate_figures.py           # Reproducible matplotlib script for all 4 figures
+│   ├── make_fig1_arch.py             # Architecture & information isolation schematic (Figure 1)
+│   └── generate_figures_pathA.py     # Data-driven Figures 2–4 from machine-audited JSON
 ├── figures/
-│   ├── fig1_crossfamily_regimes.{pdf,png}
-│   ├── fig2_causal_5cell.{pdf,png}
-│   ├── fig3_confirmatory_n1200.{pdf,png}
-│   └── fig4_confounds_and_gui.{pdf,png}
+│   ├── fig1_mmttcl_architecture.{pdf,png}
+│   ├── fig2_cost_frontier_and_forest.{pdf,png}
+│   ├── fig3_causal_replay_and_ablation.{pdf,png}
+│   └── fig4_confounds_and_visconv.{pdf,png}
 ├── sections/                         # English sections (01_intro.tex .. 07_appendix.tex)
 └── sections_zh/                      # Synchronized Chinese sections (01_intro.tex .. 07_appendix.tex)
 ```
@@ -31,7 +32,8 @@ paper/
 ## Regenerating Figures
 
 ```bash
-python3 paper/scripts/generate_figures.py
+python3 paper/scripts/make_fig1_arch.py
+python3 paper/scripts/generate_figures_pathA.py --p0 <p0_full_audit.json> --pathA <pathA_p1_p2_scores.json>
 ```
 
 ## Compiling Both PDFs (TeX Live / TinyTeX / MiKTeX / Overleaf)
@@ -52,4 +54,3 @@ python3 paper/scripts/generate_figures.py
   xelatex -interaction=nonstopmode main_zh.tex
   xelatex -interaction=nonstopmode main_zh.tex
   ```
-- **Overleaf:** Zip the `paper/` folder and upload as a new project; use `pdfLaTeX` for `main.tex` or `XeLaTeX` for `main_zh.tex`.
