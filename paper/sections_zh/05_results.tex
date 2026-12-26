@@ -1,28 +1,28 @@
 \section{实验结果与因果审计}
 \label{sec:results}
 
-我们按四个递进层级汇报实证结果：(i)~预注册确证结果、实测成本前沿与脚手架对齐（第~\ref{sec:res_primary} 节）；(ii)~固定首轮候选反事实重放、验证器视觉消融与求解器隔离（第~\ref{sec:res_causal} 节）；(iii)~答案解析翻号与正交提示--格式混杂（第~\ref{sec:res_confounds} 节）；以及 (iv)~非预训练 \textsc{VisConv-200} 上的 1-bit 反馈边界（第~\ref{sec:res_visconv} 节）。
+我们按四个递进层级汇报实证结果：(i)~预注册确证结果、脚手架对齐与阈值门控 \texttt{v2} SDC（第~\ref{sec:res_primary} 节）；(ii)~固定首轮候选反事实重放、验证器视觉消融与求解器隔离（第~\ref{sec:res_causal} 节）；(iii)~答案解析与提示格式混杂（第~\ref{sec:res_confounds} 节）；以及 (iv)~非预训练 \textsc{VisConv-200} 上的 1-bit 反馈边界（第~\ref{sec:res_visconv} 节）。
 
-\subsection{预注册确证裁决、实测成本前沿与脚手架对齐}
+\subsection{预注册确证裁决、脚手架对齐与 \texttt{v2} SDC}
 \label{sec:res_primary}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig2_cost_frontier_and_forest.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig2_cost_frontier_and_forest.pdf}
   \vspace{-10pt}
-  \caption{\textbf{预注册确证研究的成本--准确率前沿与完整配对差值（主池 $N{=}1{,}200$、安全组 $N{=}800$、GUI $N{=}200$）。}
-  \textbf{(a)} 实测每题 VLM 调用次数与主确证池汇总准确率（圆点面积 $\propto$ 输入 token）。将 \textsc{MM-DynamicCheatsheet} 从预注册的 \textsc{SC@5} 脚手架（$83.42\%$）迁至对齐的 \textsc{ACG+SC@10} 脚手架后，准确率跃升 $+3.92\pp$ 至 $87.33\%$（每题 $7.40$ 次调用）。
-  \textbf{(b)} 完整预注册配对对比，同时展示行级（内细条）与按题目聚类（外宽条）95\% CI 及统一 16 项副假设 Holm-Bonferroni 校正 $p_H$。}
+  \caption{\textbf{预注册确证研究的成本--准确率前沿与完整配对差值（主集 $N{=}1{,}200$，安全组 $N{=}800$，GUI $N{=}200$）。}
+  \textbf{(a)} 实测每题 VLM 调用次数与主集汇总准确率（圆点面积 $\propto$ 输入 token）；将三类外部记忆竞品迁至对齐的 \textsc{ACG+SC@10} 脚手架后准确率全面跃升。
+  \textbf{(b)} 完整预注册配对对比，同时展示行级（内细条）与按题聚类（外宽条）95\% CI 及统一 16 项假设 Holm-Bonferroni 校正 $p_H$。}
   \label{fig:confirmatory_n1200}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{主确证池完整汇总（$N{=}1{,}200$：三家族 VLM $\times$ \textsc{ScienceQA-NewSkills} + \textsc{ChartQA}）。}原样保留全部预注册结果，并列报告单次 \textsc{Vanilla VLM} 与同脚手架 \textsc{ACG+SC@10} \textsc{MM-DC}。配对差为 \autottcl{}（Rec）减各行，括号为 400 题聚类 95\% CI 与 Holm-Bonferroni $p_H$（主族 $m{=}2$，统一副族 $m{=}16$）。}
+\caption{\textbf{主确证池汇总结果（$N{=}1{,}200$：三家族 VLM $\times$ \textsc{ScienceQA-NewSkills} + \textsc{ChartQA}）。}原样保留全部预注册结果，并列报告单次 \textsc{Vanilla VLM}、完整 $3{\times}3$ 脚手架对齐的 \textsc{ACG+SC@10} 竞品与事后阈值门控 \texttt{v2} \mmttclsdc{}。配对差为 \autottcl{} \texttt{v1}（Rec）减各行，括号为 400 题聚类 95\% CI 与 Holm-Bonferroni $p_H$（主族 $m{=}2$，统一副族 $m{=}16$）。}
 \label{tab:confirmatory_n1200}
-\vskip 0.03in
+\vskip 0.02in
 \resizebox{\textwidth}{!}{%
-\small
+\footnotesize
 \begin{tabular}{lcccccccc}
 \toprule
 \textbf{方法 / 基线（$N{=}1{,}200$）} & \textbf{汇总} & \textbf{SQA-New} & \textbf{ChartQA} & \textbf{调用/题} & \textbf{输入 Token} & \textbf{\texttt{auto\_rec} $-$ 该行（聚类 CI）} & \textbf{$W/L$} & \textbf{$p_H$} \\
@@ -31,119 +31,118 @@
 \textsc{Greedy}（单次结构化 Teacher） & 83.50\% & 88.50\% & 78.50\% & 1.00 & 0.55M & $+2.67\pp$ $[+1.33,+4.00]$ & 48 / 16 & 参考 \\
 \textsc{SC@5}（无状态 5 票） & 84.83\% & 90.83\% & 78.83\% & 5.00 & 2.74M & $+1.33\pp$ $[+0.25,+2.50]$ & 33 / 17 & 参考 \\
 \textbf{\textsc{Adaptive SC@10}}（无状态参照） & 86.25\% & 91.83\% & \textbf{80.67\%} & \textbf{6.18} & \textbf{3.42M} & $-0.08\pp$ $[-1.08,+0.92]$ & 17 / 18 & 1.000 (H1) \\
-\textsc{Adaptive SC@15}（无状态） & 86.08\% & \textbf{92.33\%} & 79.83\% & 7.39 & 4.12M & $+0.08\pp$ $[-0.92,+1.08]$ & 20 / 19 & 1.000 (S2) \\
+\textsc{Adaptive SC@15}（无状态） & 86.08\% & 92.33\% & 79.83\% & 7.39 & 4.12M & $+0.08\pp$ $[-0.92,+1.08]$ & 20 / 19 & 1.000 (S2) \\
 \midrule
 \textsc{MM-DC}（预注册 \textsc{SC@5} 脚手架） & 83.42\% & 89.17\% & 77.67\% & 7.00 & 4.07M & $\mathbf{+2.75\pp}$ $[+0.92,+4.58]$ & 72 / 39 & $\mathbf{0.036^*}$ (S2) \\
 \textsc{MM-ReMem}（预注册 \textsc{SC@5} 脚手架） & 84.67\% & 89.83\% & 79.50\% & 6.00 & 4.06M & $+1.50\pp$ $[-0.00,+3.00]$ & 60 / 42 & 1.000 (S2) \\
 \textsc{MM-ExpeL}（预注册 \textsc{SC@5} 脚手架） & 84.83\% & 90.00\% & 79.67\% & 5.96 & 3.76M & $+1.33\pp$ $[-0.25,+2.92]$ & 53 / 37 & 1.000 (S2) \\
-\textbf{\textsc{MM-DC}（对齐 \textsc{ACG+SC@10}）} & \textbf{87.33\%} & \textbf{94.00\%} & \textbf{80.67\%} & 7.40 & 3.91M & $-1.17\pp$（事后对齐重跑） & --- & --- \\
+\textbf{\textsc{MM-DC}（对齐 \textsc{ACG+SC@10}）} & \textbf{87.33\%} & 94.00\% & \textbf{80.67\%} & 7.40 & 3.91M & $-1.17\pp$ $[-2.25,-0.08]$ & 15 / 29 & $p{=}.049$ \\
+\textsc{MM-ExpeL}（对齐 \textsc{ACG+SC@10}） & 86.58\% & 92.50\% & \textbf{80.67\%} & 7.13 & 3.81M & $-0.42\pp$ $[-1.50,+0.67]$ & 20 / 25 & $p{=}.552$ \\
+\textbf{\textsc{MM-ReMem}（对齐 \textsc{ACG+SC@10}）} & \textbf{87.42\%} & \textbf{94.50\%} & 80.33\% & 7.14 & 3.91M & $-1.25\pp$ $[-2.42,-0.08]$ & 18 / 33 & $p{=}.049$ \\
 \midrule
 \autottcl{} \texttt{v1}（乱序流） & 86.17\% & 92.00\% & 80.33\% & 8.20 & 5.16M & $0.00\pp$ $[-1.00,+1.00]$ & 18 / 18 & 1.000 (H2) \\
 \textbf{\autottcl{} \texttt{v1}（循环流）} & 86.17\% & 92.17\% & 80.17\% & 8.35 & 5.45M & --- & --- & --- \\
+\textbf{\mmttclsdc{} \texttt{v2}（门控 $J$，事后）} & 86.42\% & 92.17\% & \textbf{80.67\%} & 6.91 & 3.93M & $-0.25\pp$ $[-1.25,+0.67]^\dagger$ & 15 / 18 & $p{=}.728$ \\
 \bottomrule
 \end{tabular}
 }
+\vspace{1pt}
+\footnotesize{$^\dagger$\texttt{v2} SDC 对比 \textsc{SC@10}：$+0.17\pp$（$8\text{W}/6\text{L}, p{=}0.791$，聚类 CI $[-0.42,+0.83]$）；评测调用未计 \texttt{cal50} 校准开销（\texttt{v1} $5.53\text{K}$ 次，\texttt{v2} 主池另增 $665$ 次诱饵探测）。}
 \end{table*}
 
-表~\ref{tab:confirmatory_n1200} 与图~\ref{fig:confirmatory_n1200} 汇总主确证池结果（分单元明细、统一 16 项 Holm 校验表与 Pix2Struct 口径敏感性见附录~\ref{app:confirmatory_cells}）：
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{相对 \textsc{Adaptive SC@10} 未检出平均优势（H1/H2 均无显著差）：} 预注册 \autottcl{} \texttt{v1} 为 $86.17\%$，对比 \textsc{Adaptive SC@10} 的 $86.25\%$（H1：$-0.08\pp$，$17\text{W}/18\text{L}$，400 题聚类 95\% CI $[-1.08,+0.92]$，$p_H{=}1.0$）与乱序流的 $86.17\%$（H2：$0.00\pp$，$18\text{W}/18\text{L}$，$p_H{=}1.0$），同时多消耗 $35\%$ 模型调用（$8.35$ vs.\ $6.18$ 次/题）与 $59\%$ 输入 token（$5.45\text{M}$ vs.\ $3.42\text{M}$，另含 $5.53\text{K}$ 次 \texttt{cal50} 调用）。值得注意的是，单次无约束 \textsc{Vanilla VLM} 在回退口径下已达 $84.17\%$（仅 $0.48\text{M}$ 输入 token），且在 \textsc{Qwen3-VL-8B} 上取得 \textsc{SQA-New} $100.0\%$、\textsc{ChartQA} $85.5\%$（汇总 $92.75\%$），单次前向即超越该模型上全部多调用方法。
-  \item \textbf{归档竞品差距源于投票脚手架不对等：} 在预注册 \textsc{SC@5} 脚手架对比中，\autottcl{} 领先 \textsc{MM-DynamicCheatsheet} $+2.75\pp$（$72\text{W}/39\text{L}$，统一 16 项 $p_{H16}{=}0.0358^*$，聚类 CI $[+0.92,+4.58]$；选项规范化审计确认 $0/1{,}800$ 竞品胜者改变）。但其中 $+22/33$ 净胜高度集中于单一单元（\textsc{Qwen3-VL-8B} \textsc{SQA-New}：$199$ vs.\ $177$）。当我们将 \textsc{MM-DynamicCheatsheet} 迁至\emph{完全相同}的 \textsc{ACG+SC@10} 脚手架重跑后，全部 \textbf{8/8} 个主确证与 GUI 单元一致跃升：主池汇总暴涨 $+3.92\pp$ 至 $\mathbf{87.33\%}$（每题 $7.40$ 次调用、$3.91\text{M}$ 输入 token；\textsc{8B SQA-New} 由 $88.5\% \to 98.5\%$ 飙升 $+10.0\pp$），\textsc{Qwen2.5-VL-7B} 上的 \textsc{MM-ExpeL}（$93.5\% / 85.5\%$）与 \textsc{MM-ReMem}（$98.0\% / 85.0\%$）亦同步提升 $+2.25\text{--}5.25\pp$。由此证实，归档对照中的差距主要源于投票脚手架差异而非记忆机制本身。
-  \item \textbf{安全组（\texttt{S3}，$N{=}800$）、GUI（$N{=}200$）与 \texttt{v2} SDC（$13/13$）：} 在 \textsc{ScreenSpot-Workflow} 上，单次 \textsc{Vanilla VLM}（$68.0\%$：\textsc{Qwen3-8B} $90\%$、\textsc{Gemma-12B} $46\%$）反超 \textsc{SC@10}（$67.0\%$）与 \autottcl{} \texttt{v1}（$65.0\%$，$-2.0\pp$，$p_{H16}{=}1.0$）。在 \textsc{Gemma-12B} \textsc{ScreenSpot}（$89\%$ 放行率）上，\texttt{v1} 因式~\eqref{eq:f1_bound} 将 $F_1$ 虚高至 $0.942$ 而未能弃权，导致 $-5.0\pp$ 退化（$42\% \to 37\%$）。相比之下，\textbf{\texttt{v2} \mmttclsdc{}} 在全部 13 个校准单元（附录表~\ref{tab:sdc_13}）上直接测量诱饵假阳性率，精准拦截全部高放行验证器（\textsc{Gemma-4B Chart} $100\%$、\textsc{Qwen2.5-3B SQA} $98.3\%$、\textsc{Gemma-4B SQA} $95.0\%$、\textsc{Gemma-12B ScreenSpot} $79.5\%$、\textsc{Qwen3-8B Chart} $43.9\%$、\textsc{Gemma-12B Chart} $42.0\%$），同时揭示未阈值化全候选 $\text{TPR}_{\text{match}}$ 在 4 技能流上受占比 $\lesssim 1/K$ 约束而偏于保守。
-\end{enumerate}
+表~\ref{tab:confirmatory_n1200} 与图~\ref{fig:confirmatory_n1200} 汇总主确证池结果（分单元明细与 Pix2Struct 敏感性见附录~\ref{app:confirmatory_cells}）：
+(1)~\textbf{相对 \textsc{Adaptive SC@10} 无平均增益（H1/H2 零假设）：} 预注册 \autottcl{} \texttt{v1} 为 $86.17\%$，对比 \textsc{Adaptive SC@10} 的 $86.25\%$（H1：$-0.08\pp$，$17\text{W}/18\text{L}$，400 题聚类 95\% CI $[-1.08,+0.92]$，$p_H{=}1.0$）与乱序流的 $86.17\%$（H2：$0.00\pp$，$p_H{=}1.0$），同时多消耗 $35\%$ 调用（$8.35$ vs.\ $6.18$）与 $59\%$ 输入 token（$5.45\text{M}$ vs.\ $3.42\text{M}$，另加 $5.53\text{K}$ 次 \texttt{cal50} 调用）。无约束单次 \textsc{Vanilla VLM} 回退口径已达 $84.17\%$（仅 $0.48\text{M}$ token），且在 \textsc{Qwen3-VL-8B} 上达 \textsc{SQA-New} $100.0\%$、\textsc{ChartQA} $85.5\%$（汇总 $92.75\%$），超过该底座全部多调用方法。
+(2)~\textbf{完整 $3{\times}3$ 脚手架对齐与 \textsc{MM-DC (ACG+10)} 达 $87.33\%$ 的归因：} 在预注册 \textsc{SC@5} 脚手架下，\autottcl{} 领先 \textsc{MM-DC} $+2.75\pp$（$p_{H16}{=}0.0358^*$；选项归一化核查 $0/1{,}800$ 胜者变化），但 $+22/33$ 净胜集中于 \textsc{8B SQA-New}（$199$ vs.\ $177$）。将三类竞品迁至完全相同的 \textsc{ACG+SC@10} 脚手架后，差距彻底反转：\textsc{MM-DC} 在 \textbf{8/8} 主集与 GUI 单元一致上涨，主池暴涨 $+3.92\pp$（$73\text{W}/26\text{L}$，$p{<}10^{-4}$）至 $\mathbf{87.33\%}$；\textsc{MM-ExpeL} 涨 $+1.75\pp$ 至 $86.58\%$（$7.13$ 次/题）；\textsc{MM-ReMem} 涨 $+2.75\pp$ 至 $\mathbf{87.42\%}$（$7.14$ 次/题）。逐题归因揭示了 \textsc{MM-DC}/\textsc{MM-ReMem} 相对 \textsc{SC@10} 优势（\textsc{MM-DC}：$+1.08\pp$，$28\text{W}/15\text{L}$，$p{=}0.066$，聚类 CI $[-0.08,+2.25]$）的成因：在开放式 \textsc{ChartQA} 上，\emph{没有任何}记忆系统超过 \textsc{SC@10}（$80.67\%$：\textsc{MM-DC} $80.67\%$、\textsc{MM-ExpeL} $80.67\%$、\textsc{MM-ReMem} $80.33\%$），全部涨幅集中于闭集 \textsc{SQA-New}（$94.00\%$ / $94.50\%$ vs.\ $91.83\%$），即持续领域备忘录起到通用检查表作用（与第~\ref{sec:res_causal} 节 \texttt{Arm D} 呼应）——但在非预训练 \textsc{VisConv-200} 上反而大幅落后 $-14.5\text{ 至 }-25.5\pp$（第~\ref{sec:res_visconv} 节）。
+(3)~\textbf{安全组（\texttt{S3}, $N{=}800$）、GUI（$N{=}200$）与阈值门控 \texttt{v2} SDC（$13/13$）：} 在 \textsc{ScreenSpot-Workflow} 上，单次 \textsc{Vanilla VLM}（$68.0\%$）超越 \textsc{SC@10}（$67.0\%$）与 \autottcl{} \texttt{v1}（$65.0\%$，$p_{H16}{=}1.0$）；在 \textsc{Gemma-12B ScreenSpot}（$89\%$ 放行率）上，式~\eqref{eq:f1_bound} 将 \texttt{v1} $F_1$ 虚高至 $0.942$ 导致 $-5.0\pp$ 退化（$42\% \to 37\%$）。相比之下，\textbf{阈值门控 \texttt{v2} \mmttclsdc{}}（锁定默认参数，附录表~\ref{tab:sdc_13}）精准拦截全部 \textbf{10/10} 奉承、高 FPR、低召回与退化单元（\textsc{Gemma-4B Chart} $100\%$ FPR、\textsc{3B SQA} $98.3\%$、\textsc{4B SQA} $95.0\%$、\textsc{12B ScreenSpot} $79.5\%$、\textsc{8B/12B Chart} $43.9\%/42.0\%$、\textsc{7B Chart} $J_{\text{gated}}{=}0.179$）——彻底消除 GUI $-5.0\pp$ 与全部 ChartQA 退化——同时自动放行全部 \textbf{3/3} 真正具判别力的 \textsc{SQA-New} 单元（\textsc{8B} $J_{\text{gated}}{=}+1.000$、\textsc{12B} $+0.807/+0.729$、\textsc{7B} $+0.493/+0.365$），端到端主集准确率升至 $86.42\%$（超 \textsc{SC@10} $+0.17\pp$，$8\text{W}/6\text{L}$），同时比 \texttt{v1} 减少 $17.2\%$ 调用（$8.35 \to 6.91$ 次/题）与 $27.9\%$ 输入 token（$5.45\text{M} \to 3.93\text{M}$），GUI 准确率由 $65.0\%$ 恢复至 $67.0\%$。
 
 \subsection{因果归因：固定候选重放、验证器视觉消融与求解器隔离}
 \label{sec:res_causal}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig3_causal_replay_and_ablation.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig3_causal_replay_and_ablation.pdf}
   \vspace{-10pt}
-  \caption{\textbf{机制因果审计结果。}
-  \textbf{(a)} 全部 $N{=}208$ 个主池注入样本对上的固定候选第二轮重放：验证纯文本规则（\texttt{B}，$66.8\%$）显著击败无规则重采（\texttt{A}，$+6.73\pp, p{=}0.0125$）与空外壳（\texttt{E}，$+7.21\pp$），但随机历史规则（\texttt{C}，$65.4\%$）复现了大部分涨幅；拆除求解隔离墙（\texttt{F}）在 \textsc{Qwen3-8B ChartQA} 掉 $-16.3\pp$、\textsc{Gemma-12B SQA} 掉 $-10.0\pp$，而在 \textsc{Qwen2.5-7B SQA} 涨 $+13.9\pp$。
-  \textbf{(b)} 6 个主单元上的验证器视觉证据消融：替换为无关历史图使约登指数 $J$ 腰斩（$41.2 \to 20.0$）。
-  \textbf{(c)} 24 组 \texttt{cal50} 运行中 \texttt{v1} $F_1$ 与全放行下界 $2p/(1{+}p)$ 的对照。}
+  \caption{\textbf{因果机制审计结果。}
+  \textbf{(a)} 全部 $N{=}208$ 个注入样本对的核心固定候选重放：验证纯文本规则（\texttt{B}，$66.8\%$）显著击败无规则重采（\texttt{A}，$+6.73\pp$，$p{=}0.0125$），但随机历史规则（\texttt{C}，$65.4\%$）复现了大部分涨幅；拆除求解器隔离（\texttt{F}）在 \textsc{8B ChartQA} 掉 $-16.3\pp$、\textsc{12B SQA} 掉 $-10.0\pp$，而在 \textsc{7B SQA} 涨 $+13.9\pp$。
+  \textbf{(b)} 6 个主单元的验证器视觉证据消融：替换为无关历史图使约登指数 $J$ 腰斩（$41.2 \to 20.0$）。
+  \textbf{(c)} 24 组 \texttt{cal50} 运行中 \texttt{v1} $F_1$ 与理论全放行下界 $2p/(1{+}p)$ 的对照。}
   \label{fig:causal_replay}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{固定首轮候选反事实重放（$N{=}208$）与验证器视觉证据消融（6 主单元）。}左：冻结归档首轮五票（首轮准确率 $58.65\%$）后的各第二轮臂准确率。右：全部 6 主单元的验证器约登指数 $J$（括号为完整 \textsc{EviVerify} 的诱饵 FPR，\%）。}
+\caption{\textbf{固定首轮候选反事实重放（$N{=}208$）与验证器视觉证据消融（6 主单元）。}左：冻结归档首轮五票（首轮准确率 $58.65\%$）后的各第二轮核心臂准确率（重复性 \texttt{A2} $61.06\%$ 与空壳 \texttt{E} $59.62\%$ 见附录表~\ref{tab:p1_ortho}）。右：全部 6 主单元的验证器约登指数 $J$（括号为完整 \textsc{EviVerify} 诱饵 FPR，\%）。}
 \label{tab:causal_replay}
-\vskip 0.03in
+\vskip 0.02in
 \resizebox{\textwidth}{!}{%
-\small
+\footnotesize
 \begin{tabular}{lcccc|lcccc}
 \toprule
-\multicolumn{5}{c|}{\textbf{(A) 固定首轮候选反事实重放（$N{=}208$ 注入对）}} & \multicolumn{5}{c}{\textbf{(B) 验证器视觉证据消融（\texttt{P2-M1}，6 单元）}} \\
-\textbf{第二轮臂（固定首轮）} & \textbf{汇总(208)} & \textbf{SQA(70)} & \textbf{Chart(138)} & \textbf{vs.\ A ($p$)} & \textbf{单元} & \textbf{纯文本} & \textbf{+历史图} & \textbf{完整证据} & \textbf{错配图} \\
+\multicolumn{5}{c|}{\textbf{(A) 核心固定首轮候选反事实重放（$N{=}208$ 注入对）}} & \multicolumn{5}{c}{\textbf{(B) 验证器视觉证据消融（\texttt{P2-M1}，6 主单元）}} \\
+\textbf{第二轮臂（固定首轮）} & \textbf{汇总 (208)} & \textbf{SQA (70)} & \textbf{Chart (138)} & \textbf{vs.\ A ($p$)} & \textbf{单元} & \textbf{纯文本} & \textbf{+历史图} & \textbf{完整证据} & \textbf{错配图} \\
 \midrule
 \texttt{A}：无规则重采 & 60.10\% & 70.00\% & 55.07\% & 参照 & \textsc{Qwen2.5-7B} SQA & 94.3 & 94.3 & 74.3 (2.9) & \textbf{8.6} \\
-\texttt{A2}：无规则重复校验 & 61.06\% & 70.00\% & 56.52\% & $+0.96$ (.727) & \textsc{Qwen2.5-7B} Chart & 28.6 & 20.0 & 2.9 (0.0) & \textbf{-2.9} \\
-\texttt{E}：空格式外壳 & 59.62\% & 72.86\% & 52.90\% & $-0.48$ (1.00) & \textsc{Qwen3-8B} SQA & 80.0 & 75.0 & 61.8 (6.7) & \textbf{41.7} \\
-\texttt{D}：静态检查表 & 62.98\% & \textbf{80.00\%} & 54.35\% & $+2.88$ (.345) & \textsc{Qwen3-8B} Chart & 11.4 & 10.3 & \textbf{21.4} (50.0) & \textbf{13.4} \\
-\texttt{C}：随机规则（3 抽均值） & 65.38\% & 76.67\% & 59.66\% & $+5.29$ (---) & \textsc{Gemma-12B} SQA & 70.4 & 69.6 & \textbf{87.1} (0.0) & \textbf{35.1} \\
-\textbf{\texttt{B}：已验证纯文本规则} & \textbf{66.83\%} & 77.14\% & \textbf{61.59\%} & $\mathbf{+6.73^*}$ (.013) & \textsc{Gemma-12B} Chart & 2.2 & 11.4 & \textbf{19.7} (50.0) & \textbf{10.5} \\
-\texttt{F}：规则 + 历史图与轨迹 & 64.90\% & 81.43\% & 56.52\% & $+4.81$ (.184) & \textbf{6 单元汇总（$J$ / FPR）} & 43.9 / 26.0 & 43.2 / 29.7 & 41.2 / \textbf{20.5} & \textbf{20.0} / 24.8 \\
+\texttt{D}：静态检查表 & 62.98\% & \textbf{80.00\%} & 54.35\% & $+2.88$ (.345) & \textsc{Qwen2.5-7B} Chart & 28.6 & 20.0 & 2.9 (0.0) & \textbf{-2.9} \\
+\texttt{C}：随机规则（3 抽均值） & 65.38\% & 76.67\% & 59.66\% & $+5.29$ (---) & \textsc{Qwen3-8B} SQA & 80.0 & 75.0 & 61.8 (6.7) & \textbf{41.7} \\
+\textbf{\texttt{B}：已验证纯文本规则} & \textbf{66.83\%} & 77.14\% & \textbf{61.59\%} & $\mathbf{+6.73^*}$ (.013) & \textsc{Qwen3-8B} Chart & 11.4 & 10.3 & \textbf{21.4} (50.0) & \textbf{13.4} \\
+\texttt{F}：规则 + 历史图与轨迹 & 64.90\% & 81.43\% & 56.52\% & $+4.81$ (.184) & \textsc{Gemma-12B} SQA & 70.4 & 69.6 & \textbf{87.1} (0.0) & \textbf{35.1} \\
+\multicolumn{5}{l|}{\textit{稳定性核验（附录~\ref{app:confirmatory_cells}）：\texttt{A2} 重复 $61.06\%$（$p{=}.73$），\texttt{E} 空壳 $59.62\%$。}} & \textsc{Gemma-12B} Chart & 2.2 & 11.4 & \textbf{19.7} (50.0) & \textbf{10.5} \\
+\multicolumn{5}{l|}{\textit{主池仅 $17.3\%$ 样本被注入，第二轮增益稀释至全流约 $1.1\pp$。}} & \textbf{6 单元汇总（$J$ / FPR）} & 43.9 / 26.0 & 43.2 / 29.7 & 41.2 / \textbf{20.5} & \textbf{20.0} / 24.8 \\
 \bottomrule
 \end{tabular}
 }
 \end{table*}
 
-为何主池 $N{=}1{,}200$ 上 \autottcl{} 呈现 $17\text{W}/18\text{L}$（$-0.08\pp$）？拆解决策漏斗即可看清全貌：$921/1{,}200$ 样本对（$76.8\%$）在首轮全票早退，与 \textsc{SC@10} 完全零差异；在 $208$ 个注入样本对上，归档 \autottcl{} 实际净胜 \textsc{SC@10} $17\text{W}/11\text{L}$（$+6$），却被 $71$ 个未注入分歧对上的 $0\text{W}/7\text{L}$（$-7$）批处理/种子波动抵消。在全部 $208$ 个注入对上固定归档首轮候选后的受控重放（表~\ref{tab:causal_replay}A、图~\ref{fig:causal_replay}a）给出三项清晰因果结论：
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{验证规则显著优于无规则重采与空外壳（尤其在开放图表），但相对随机历史规则仅微弱领先：} 全池 $208$ 对中，\texttt{B\_real\_rule} 位居第一（$66.83\%$），显著击败 \texttt{A\_no\_rule}（$+6.73\pp$，$21\text{W}/7\text{L}$，$p{=}0.0125^*$，95\% CI $[+1.92,+11.54]$）与空外壳 \texttt{E}（$+7.21\pp$，$24\text{W}/9\text{L}$，$p{=}0.0135^*$），而重复性校验 \texttt{A2} vs.\ \texttt{A} 无差异（$+0.96\pp, p{=}0.727$）。在开放式 \textsc{ChartQA}（$N{=}138$）上，静态检查表失效（\texttt{D} $54.35\%$ vs.\ \texttt{A} $55.07\%$），而 \texttt{B} 达 $61.59\%$（$+6.52\pp$，$13\text{W}/4\text{L}$，$p{=}0.0490^*$；在 \textsc{Qwen3-8B ChartQA} 上高达 $73.47\%$ vs.\ $63.27\%$，$+10.20\pp$）。然而 \texttt{B} 仅领先 3 次随机历史规则 \texttt{C}（$65.38\%$）$+1.44\pp$（$p{\ge}0.40$，不显著），且在闭集 \textsc{SQA-New}（$N{=}70$）上静态表 \texttt{D}（$80.0\%$）已不逊于 \texttt{B}（$77.1\%$）。由于全流仅 $17.3\%$ 触发注入，第二轮 $+6.73\pp$ 增益稀释至全流仅约 $1.1\pp$。
-  \item \textbf{求解器隔离墙（\texttt{B} vs.\ \texttt{F}）有效阻断跨家族照抄泄露，同时揭示单样本类比权衡：} 将历史图与轨迹传入第二轮（\texttt{F}，输入 token 增至 $1.79\times$：$1.03\text{M}$ vs.\ $0.57\text{M}$）使 \textsc{Qwen3-8B ChartQA} 暴跌 $\mathbf{-16.33\pp}$（$73.47\% \to 57.14\%$），使 \textsc{Gemma-12B SQA-New} 下降 $\mathbf{-10.00\pp}$（$65.0\% \to 55.0\%$，其中 $16/20$ 题输出与历史答案字母相同，引发 $8/20$ 错抄）。在 \textsc{ChartQA} 上，\texttt{F} 命中历史数值的 $6/6$（$100\%$）全为照抄错误——例如 \texttt{chartqa\_1448}（Bridgestone 2020 营收，金标 $2994.52$），隔离态 \texttt{B} 答对 \texttt{\textbackslash boxed\{3000\}}，而 \texttt{F} 直接照搬旧图答案 \texttt{\textbackslash boxed\{165.82\}}（完整真实案例见附录~\ref{app:cases}）。相反，在 \textsc{Qwen2.5-7B SQA-New} 上，\texttt{F} 凭借单样本视觉类比跃升 $+13.89\pp$（$77.8\% \to 91.7\%$，仅 $2/36$ 错抄）。这说明 \textsc{TextInject} 是稳健且省 token 的安全默认设计，而选择性引入视觉示例需按模型族特征门控。
-  \item \textbf{跨图验证器 $\mathcal{V}$ 因果依赖历史图 2（\texttt{P2-M1}）：} 在全部 6 个主单元（表~\ref{tab:causal_replay}B、图~\ref{fig:causal_replay}b）上，替换为无关历史图（\texttt{mismatched\_hist\_img}）在 \textbf{6/6} 单元均拉低约登指数 $J$（汇总 $41.2 \to 20.0$，$-21.2\pp$）。完整 \textsc{EviVerify} 在 \textbf{5/6} 单元取得严格最低诱饵 FPR（汇总 $20.5\%$ vs.\ 纯文本 $26.0\%$），并在 \textbf{3/6} 单元直接超越纯文本验证的 $J$ 值（\textsc{Gemma-12B SQA} $+16.7\pp$、\textsc{Gemma-12B Chart} $+17.5\pp$、\textsc{Qwen3-8B Chart} $+10.0\pp$），同时在偏保守的 \textsc{Qwen2.5-7B ChartQA} 上牺牲了召回（TPR $28.6\% \to 2.9\%$，直接解释了该单元仅注入 $17/63$ 题的原因）。
-\end{itemize}
+拆解 $N{=}1{,}200$ 决策漏斗可解释 \autottcl{} \texttt{v1} 与 \textsc{SC@10} 持平（$17\text{W}/18\text{L}$）的原因：$921$ 题（$76.8\%$）首轮全票早退；在 $208$ 个注入样本上 \autottcl{} 领先 $17\text{W}/11\text{L}$（$+6$），被 $71$ 个未注入分歧对上的 $0\text{W}/7\text{L}$ 波动抵消。冻结全部 $208$ 个注入样本的首轮候选（表~\ref{tab:causal_replay}A、图~\ref{fig:causal_replay}a）得出三项因果结论：
+(1)~\textbf{规则语义价值与安慰剂边界：} 已验证纯文本规则 \texttt{B} 排第 1（$66.83\%$），显著击败无规则重采 \texttt{A}（$+6.73\pp$，$21\text{W}/7\text{L}$，$p{=}0.0125^*$，CI $[+1.92,+11.54]$）。在开放式 \textsc{ChartQA}（$N{=}138$）上静态检查表失效（\texttt{D} $54.35\%$ vs.\ \texttt{A} $55.07\%$），而 \texttt{B} 达 $61.59\%$（$+6.52\pp$，$p{=}0.0490^*$；\textsc{8B ChartQA} 上 $+10.20\pp$）。然而 \texttt{B} 仅领先 3 次因果随机规则 \texttt{C}（$65.38\%$）$+1.44\pp$（$p{\ge}0.40$），且在闭集 \textsc{SQA-New} 上静态 \texttt{D}（$80.0\%$）持平甚至超过 \texttt{B}（$77.1\%$）。
+(2)~\textbf{求解器隔离墙（\texttt{B} vs.\ \texttt{F}）：} 暴露历史图与轨迹（$1.79\times$ token：$1.03\text{M}$ vs.\ $0.57\text{M}$）使 \textsc{Qwen3-8B ChartQA} 暴跌 $\mathbf{-16.33\pp}$（$73.47\% \to 57.14\%$）、\textsc{Gemma-12B SQA-New} 暴跌 $\mathbf{-10.00\pp}$（$65.0\% \to 55.0\%$；$16/20$ 题输出历史答案字母，引发 $8/20$ 照抄错误），并在 \textsc{ChartQA} 导致 $6/6$（$100\%$）历史数值命中全为错抄（如 \texttt{chartqa\_1448} 金标 $2994.52$：\texttt{B} 答 \texttt{\textbackslash boxed\{3000\}}，\texttt{F} 照抄 \texttt{\textbackslash boxed\{165.82\}}；附录~\ref{app:cases}）。反观 \textsc{Qwen2.5-7B SQA-New}，\texttt{F} 借单样本视觉类比涨 $+13.89\pp$（$77.8\% \to 91.7\%$，仅 $2/36$ 错抄），印证 \textsc{TextInject} 适合作为安全默认隔离层。
+(3)~\textbf{验证器视觉接地（\texttt{P2-M1}）：} 全部 6 主单元（表~\ref{tab:causal_replay}B、图~\ref{fig:causal_replay}b）中，\texttt{mismatched\_hist\_img} 在 \textbf{6/6} 单元拉低约登指数 $J$（汇总 $41.2 \to 20.0$）。完整 \textsc{EviVerify} 在 \textbf{5/6} 单元取得严格最低诱饵 FPR（汇总 $20.5\%$ vs.\ 纯文本 $26.0\%$），并在 \textbf{3/6} 单元直接超越纯文本 $J$（\textsc{12B SQA} $+16.7\pp$、\textsc{12B Chart} $+17.5\pp$、\textsc{8B Chart} $+10.0\pp$），仅在保守的 \textsc{7B ChartQA} 上牺牲了召回（TPR $28.6\% \to 2.9\%$）。
+补充探索审计（附录~\ref{app:exploratory}）进一步证实：按原上限 \texttt{top\_k=10} 忠实重跑直接移植 \tfttcl{} 在 \texttt{heldout300} 上仍落后 \textsc{SC@5} $-4.22\pp$（$79.44\%$ vs.\ $83.67\%$，三库全败）；全部 6 款 VLM 的首轮 5/5 伪标签均高于非全一致多数票；且 \textsc{Qwen3-4B} 零规则源于 \texttt{vllm}/XGrammar 空白符死循环。
 
-\paragraph{探索期直接移植、推理栈与角色替换诊断。}
-三项探索性审计进一步补全机制版图（详表见附录~\ref{app:exploratory}）：
-(1)~在原检索上限（\texttt{rule\_top\_k\_each=10} 而非 $30$）下于 \textsc{Qwen2.5-VL-7B} \texttt{heldout300} 重跑直接移植 \tfttcl{}，三域均值仍为 $79.44\%$，低于无状态 \textsc{SC@5}（$83.67\%$，$-4.22\pp$）并在 3/3 基准全部掉点（\textsc{ScienceQA} $86\%$ vs.\ $90\%$、\textsc{MathVista-MC} $74\%$ vs.\ $81\%$、\textsc{TextVQA} $78.33\%$ vs.\ $80.0\%$），证实直接移植退化是结构性的。
-(2)~将 \textsc{Qwen3-VL-4B} 内容审计上限增至 $512$ token 的复核表明，\texttt{rule\_summary} 正常收敛（$76\text{--}85$ tok），而 \texttt{CONTENT\_SYSTEM} 陷入 \texttt{vllm}/XGrammar 空白字符死循环（$42/42$ 截断），属于推理引擎结构化语法缺陷而非认知抽象崩溃。
-(3)~在探索集 \textsc{ScienceQA}-Hard \texttt{eval100} 上，全部 6 款模型首轮 5/5 一致伪标签准确率均显著高于非一致多数（如 \textsc{3B} $28/34{=}82.4\%$ vs.\ $37/66{=}56.1\%$；\textsc{7B} $56/68{=}82.4\%$ vs.\ $15/32{=}46.9\%$；\textsc{8B} $67/78{=}85.9\%$ vs.\ $12/22{=}54.5\%$），且 3B 与 8B 的五组角色替换配置（附录表~\ref{tab:causal_5cell}）显示单换验证器可省 token（$-24.6\%$）但仍低于 3B \textsc{SC@10}，而降级摘要器会使 8B 探索期增益减半（$+6.0 \to +3.0\pp$）。
-
-\subsection{隐蔽混杂审计：答案解析翻号与正交提示因子分解}
+\subsection{答案抽取与提示格式混杂}
 \label{sec:res_confounds}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig4_confounds_and_visconv.pdf}
+  \includegraphics[width=0.95\textwidth]{figures/fig4_confounds_and_visconv.pdf}
   \vspace{-10pt}
   \caption{\textbf{输出格式敏感性翻号与非预训练视觉规范适应（\textsc{VisConv-200}）。}
-  \textbf{(a)} 在 \textsc{Qwen2.5-VL-3B ChartQA}（$N{=}200$）上，对\emph{完全相同的胜出输出}由预注册严格 \texttt{\textbackslash boxed\{\}} 切换至全文回退解析，\autottcl{} 相对 \textsc{SC@10} 从 $+12.5\pp$ 翻转为 $-2.0\pp$，而单次 \textsc{Vanilla VLM} 由 $0.0\%$ 跃至 $90.0\%$。
-  \textbf{(b)} 在 \textsc{VisConv-200}（\textsc{Qwen3-VL-8B}，$N{=}200$）上，无状态投票（$8.0\%$）与无反馈记忆（$11.5\%$）均失效，而 1-bit 对/错反馈（\texttt{fb=100\%}）将 \mmttcl{} 提升至 $33.5\%$，显著领先 \textsc{NoVerify}（$22.5\%$）、\textsc{MM-DC}（$19.0\%$）与乱序流（$15.0\%$）。}
+  \textbf{(a)} 在 \textsc{Qwen2.5-3B ChartQA}（$N{=}200$）上，对\emph{完全相同的胜出输出}由严格 \texttt{\textbackslash boxed\{\}} 切至全文回退，\autottcl{} 相对 \textsc{SC@10} 从 $+12.5\pp$ 翻转为 $-2.0\pp$，而单次 \textsc{Vanilla VLM} 由 $0.0\%$ 跃至 $90.0\%$。
+  \textbf{(b)} 在 \textsc{VisConv-200}（\textsc{Qwen3-8B}，$N{=}200$）上，1-bit 反馈（\texttt{fb=100\%}）将 \mmttcl{} 提升至 $33.5\%$，领先全部基线、安慰剂、消融与竞品 $+11.0\text{--}25.5\pp$。}
   \label{fig:confounds_visconv}
 \end{figure*}
 
-\begin{table*}[t]
-\centering
-\caption{\textbf{正交 $2{\times}2$ 提示与格式因子分解（\texttt{P1-E2}，单次贪心）。}交叉检验长度限制（\texttt{len2} vs.\ \texttt{free}）与格式提示（\texttt{boxed} vs.\ \texttt{native}），在三组单元上报告严格 / 回退准确率（\%）与平均输出 token。}
-\label{tab:p1_ortho}
-\vskip 0.03in
-\resizebox{\textwidth}{!}{%
-\small
-\begin{tabular}{lccc}
-\toprule
-\textbf{单次提示臂} & \textbf{\textsc{Qwen2.5-7B ChartQA}（$N{=}200$）} & \textbf{\textsc{Qwen2.5-3B ChartQA}（$N{=}200$）} & \textbf{\textsc{Qwen3-8B SQA-Hard}（$N{=}100$）} \\
-\midrule
-\texttt{len2\_native}（2 句，原生） & 0.0 / 50.5\% (25.6 tok) & 0.0 / 69.5\% (8.9 tok) & 82.0 / 82.0\% (73.3 tok) \\
-\texttt{len2\_boxed}（2 句，\texttt{\textbackslash boxed}） & 49.0 / 63.5\% (20.5 tok) & 0.0 / 75.0\% (7.2 tok) & 76.0 / 76.0\% (96.0 tok) \\
-\texttt{free\_native}（不限长，原生） & 10.5 / 68.0\% (24.8 tok) & 0.0 / 80.5\% (8.4 tok) & 84.0 / 84.0\% (274.1 tok) \\
-\textbf{\texttt{free\_boxed}（不限长，\texttt{\textbackslash boxed}）} & \textbf{56.5 / 90.0\% (7.1 tok)} & \textbf{0.0 / 89.5\% (4.9 tok)} & \textbf{85.0 / 85.0\% (281.4 tok)} \\
-\textbf{\texttt{vanilla\_free\_boxed}（无 Teacher）} & \textbf{6.0 / 88.5\% (7.9 tok)} & \textbf{0.0 / 90.0\% (4.8 tok)} & \textbf{85.0 / 85.0\% (286.8 tok)} \\
-\bottomrule
-\end{tabular}
-}
-\end{table*}
-
-两项定向审计说明基线提示与答案抽取口径足以反转表观记忆收益：
-\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{\textsc{Qwen2.5-VL-3B ChartQA} 的答案抽取翻号（图~\ref{fig:confounds_visconv}a）：} 在预注册严格 \texttt{\textbackslash boxed\{\}} 口径下，\autottcl{} 看似胜出 \textsc{SC@10} $+12.5\pp$（$53.0\%$ vs.\ $40.5\%, p{=}0.0002$），而 \textsc{Vanilla VLM} 为 $0.0\%$（$200/200$ 未加框）。但对\emph{完全相同的胜出输出}启用全文回退解析后，胜负直接翻号：\autottcl{} 反低于 \textsc{SC@10}（$67.5\%$ vs.\ $69.5\%$，$-2.0\pp$），而单次 \textsc{Vanilla VLM} 跃至 $\mathbf{90.0\%}$！此外，官方 Pix2Struct 百分号缩放使各臂一致下移 $18\text{--}31$ 题，但不改变臂间相对排序（附录表~\ref{tab:pix2struct}）。
-  \item \textbf{正交 $2{\times}2$ 提示--格式因子分解（表~\ref{tab:p1_ortho}）：} 仅解除 2 句长度约束（\texttt{len2\_boxed} $\to$ \texttt{free\_boxed}），单次前向回退准确率在 \textsc{Qwen2.5-7B ChartQA} 上即暴涨 $\mathbf{+26.5\pp}$（$63.5\% \to 90.0\%$，仅 $7.1$ token，反超 8 次调用的 \autottcl{} $85.5\%$！），在 \textsc{Qwen2.5-3B ChartQA} 上提升 $\mathbf{+14.5\pp}$（$75.0\% \to 89.5\%$，仅 $4.9$ token，尽管严格 \texttt{\textbackslash boxed\{\}} 全为 $0.0\%$），在 \textsc{Qwen3-8B SQA-Hard} 上提升 $\mathbf{+9.0\pp}$（$76.0\% \to 85.0\%$，反超 721 次调用在线记忆 $83.0\%$ 达 $+2.0\pp$）。即便保持 2 句限制，仅取消 \texttt{\textbackslash boxed\{\}} 在 \textsc{8B SQA-Hard} 上亦提升 $+6.0\pp$（$76.0\% \to 82.0\%$）。同样地，在 \textsc{Gemma-3-4B SQA-New} 上，通用 \textsc{Prompt Only}（$83.5\%$）与 \textsc{Static Rules}（$84.0\%$）均超过归档 \textsc{SC@10}（$80.5\%$）与 \autottcl{}（$80.0\%$）。
-\end{enumerate}
+两项简明审计表明答案解析与提示约束足以翻转表观收益（完整 $2{\times}2$ 提示--格式因子分解见附录表~\ref{tab:p1_ortho}）：
+(1)~在 \textsc{Qwen2.5-3B ChartQA}（图~\ref{fig:confounds_visconv}a）上，严格 \texttt{\textbackslash boxed\{\}} 口径使 \autottcl{} 看似领先 \textsc{SC@10} $+12.5\pp$（$53.0\%$ vs.\ $40.5\%$，$p{=}0.0002$），而 \textsc{Vanilla VLM} 为 $0.0\%$；对\emph{同一批胜出输出}改用全文回退后直接翻号（\autottcl{} $67.5\%$ vs.\ \textsc{SC@10} $69.5\%$，$-2.0\pp$；单次 \textsc{Vanilla VLM} $\mathbf{90.0\%}$）。
+(2)~解除单次 \textsc{Greedy} 的 2 句限长即可使回退准确率在 \textsc{7B ChartQA} 暴涨 $+26.5\pp$（$63.5\% \to 90.0\%$，反超 8 次调用 \autottcl{} $85.5\%$）、\textsc{3B ChartQA} 涨 $+14.5\pp$（$75.0\% \to 89.5\%$）、\textsc{8B SQA-Hard} 涨 $+9.0\pp$（$76.0\% \to 85.0\%$，反超 721 次调用记忆 $83.0\%$）；同理，在 \textsc{Gemma-4B SQA-New} 上 \textsc{Prompt Only}（$83.5\%$）与 \textsc{Static Rules}（$84.0\%$）均超过 \textsc{SC@10}（$80.5\%$）与 \autottcl{}（$80.0\%$）。
 
 \subsection{非预训练视觉规范流的反馈边界（\textsc{VisConv-200}）}
 \label{sec:res_visconv}
 
-当预训练 VLM 知识已足以作答时，外部记忆被迫与极高的无状态上限竞争。而在隐含工作区规范违背表层视觉直觉的 \textsc{VisConv-200} 上，局势发生根本反转（图~\ref{fig:confounds_visconv}b）：在 \textsc{Qwen3-VL-8B} 上，单次 \textsc{Vanilla VLM} 仅为 $13.0\%$（四类工作区中有三类为 $0\%$），无状态 \textsc{SC@10}（$8.0\%$）、\textsc{Prompt Only}（$7.5\%$）、\textsc{Static Rules}（$9.5\%$）、无反馈 \mmttcl{}（\texttt{fb=0\%}，$11.5\%$；随机 $7.5\%$）及稀疏反馈（\texttt{fb=25\%}，$4.0\%$）均无法突破先验失效。而仅引入 1-bit 二值对/错环境反馈（\texttt{fb=100\%}，严格零金标答案、零规范提示），循环流 \mmttcl{} 跃升至 $\mathbf{33.5\%}$（超 \textsc{SC@10} $\mathbf{+25.5\pp}$、超 \textsc{Vanilla VLM} $+20.5\pp$）。更为关键的是，去除跨图验证器会导致准确率骤降 $\mathbf{-11.0\pp}$（\textsc{NoVerify} $22.5\%$），打乱工作区时序骤降 $\mathbf{-18.5\pp}$（\textsc{Shuffled} $15.0\%$），且 \textsc{MM-DynamicCheatsheet} 落后 $\mathbf{-14.5\pp}$（$19.0\%$）——端到端实证了一旦外部反馈锚定规则极性，\textsc{EviVerify} 与持续循环顺序共同驱动了真实的视觉规则迁移。在 \textsc{Qwen2.5-VL-7B} 上，\mmttcl{}（\texttt{fb=100\%} $23.5\%$，\texttt{fb=25\%} $28.0\%$）仍领先 \textsc{MM-DC}（$11.5\%$）、\textsc{MM-ExpeL}（$15.5\%$）与 \textsc{MM-ReMem}（$18.0\%$），但仅持平 \textsc{SC@10}（$25.0\%$）与随机规则（$23.5\%$），表明即便具备 1-bit 反馈，从失败轨迹中提炼全新视觉规范仍受模型容量制约。
+\begin{table*}[t]
+\centering
+\caption{\textbf{非预训练持续视觉规范基准（\textsc{VisConv-200}，$N{=}200$ 跨 4 类工作区，详见附录~\ref{app:visconv}）。}全部记忆臂共享一致的前置检索 + \textsc{ACG+SC@10} 与 1-bit 对/错反馈（零金标）。在 \textsc{Qwen3-VL-8B} 上，循环流 \mmttcl{}（$33.5\%$；块内 $5.0\%{\to}49.0\%$）全面击败全部基线、消融与竞品（全部配对 $p{\le}0.0013$）。}
+\label{tab:visconv}
+\vskip 0.02in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|lcccc}
+\toprule
+\textbf{无 / 稀疏反馈臂} & \textbf{反馈} & \textbf{8B 准确率} & \textbf{8B 调用} & \textbf{7B 准确率（调用）} & \textbf{完整 1-Bit 反馈（\texttt{fb=100\%}）} & \textbf{8B 准确率} & \textbf{8B 调用} & \textbf{vs.\ 完整 ($p$)} & \textbf{7B 准确率（调用）} \\
+\midrule
+\textsc{Vanilla VLM}（单次） & 无 & 13.0\% & 200 & 11.0\% (200) & \textsc{MM-ReMem}（\textsc{ACG+10}） & 8.0\% & 1,310 & $4.3{\times}10^{-11}$ & 18.0\% (1,415) \\
+\textsc{Adaptive SC@10} & 无 & 8.0\% & 1,215 & 25.0\% (1,550) & \mmttcl{}（乱序 \textsc{Shuffled}） & 15.0\% & 2,854 & $5.7{\times}10^{-8}$ & --- \\
+\textsc{Prompt Only} / \textsc{Static} & 无 & 7.5 / 9.5\% & 1,230 / 1,230 & --- & \textsc{MM-DC}（\textsc{ACG+10}） & 19.0\% & 1,529 & $9.0{\times}10^{-6}$ & 11.5\% (1,694) \\
+\mmttcl{}（\texttt{fb=0\%}） & 0\% & 11.5\% & 1,488 & 21.5\% (1,892) & \textsc{Random Rules}（1-bit 池） & 21.5\% & 1,390 & $3.9{\times}10^{-4}$ & 23.5\% (1,525) \\
+\textsc{Random}（\texttt{fb=0\%}） & 0\% & 7.5\% & 1,230 & --- & \textsc{MM-ExpeL} / \textsc{NoVerify} & 22.5 / 22.5\% & 1,430 / 1,310 & $.0013$ / $.0009$ & 15.5\% (1,505) / --- \\
+\mmttcl{}（稀疏反馈） & 25\% & 4.0\%$^\dagger$ & 2,700 & \textbf{28.0\%} (2,817) & \textbf{\mmttcl{}（循环流，完整）} & \textbf{33.5\%} & 2,652 & \textbf{参照} & 23.5\% (2,499) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{1pt}
+\footnotesize{$^\dagger$在 \texttt{fb=25\%} 下，8B 有 $133/137$ 条正向写入源于未监控样本的 $5/5$ 自信错误先验，中毒注入 $199/200$ 题（$11.5\% \to 4.0\%$）。}
+\end{table*}
+
+当隐含工作区规范与预训练先验相悖时，局势在 \textsc{VisConv-200} 上发生彻底反转（表~\ref{tab:visconv}、图~\ref{fig:confounds_visconv}b；分工作区学习曲线见附录~\ref{app:visconv}）。
+在 \textsc{Qwen3-VL-8B} 上，单次 \textsc{Vanilla VLM}（$13.0\%$）、\textsc{SC@10}（$8.0\%$）、\textsc{Prompt Only}（$7.5\%$）、\textsc{Static Rules}（$9.5\%$）与无反馈 \mmttcl{}（\texttt{fb=0\%}，$11.5\%$）均告失效；稀疏反馈 \texttt{fb=25\%} 进一步跌至 $4.0\%$（$133/137$ 条未验证错误先验规则中毒注入 $199/200$ 题）。
+与之形成鲜明对比，完整 1-bit 对/错反馈（\texttt{fb=100\%}，零未验证写入）将循环流 \mmttcl{} 推升至 $\mathbf{33.5\%}$——且绝非单选项排除后的随机猜测（$33.3\%$），因为块内准确率从前 $10$ 题的 $5.0\%$ 跃升至后半块的 $\mathbf{49.0\%}$，在 \texttt{route\_graph} 上达 $\mathbf{60\%}$、在 \texttt{signal\_matrix} 上达 $\mathbf{74\%}$。每一项对比均高度显著（全部配对 $p{\le}0.0013$）：去除跨图验证骤降 $-11.0\pp$（\textsc{NoVerify} $22.5\%$，$32\text{W}/10\text{L}$），等验证调用开销下打乱工作区时序骤降 $-18.5\pp$（\textsc{Shuffled} $15.0\%$，$2{,}854$ 次调用，$43\text{W}/6\text{L}$），随机规则落后 $-12.0\pp$（$21.5\%$），三类竞品均落后 $-11.0\text{ 至 }-25.5\pp$。在 \textsc{Qwen2.5-VL-7B} 上，\mmttcl{}（\texttt{fb=100\%} $23.5\%$，\texttt{fb=25\%} $28.0\%$）全面领先三类竞品（$11.5\%\text{--}18.0\%$），但仍持平 \textsc{SC@10}（$25.0\%$），表明从 1-bit 失败中归纳新规范仍受容量制约。

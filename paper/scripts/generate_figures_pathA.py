@@ -92,9 +92,9 @@ def make_fig2(p0: dict[str, Any], pa: dict[str, Any]) -> None:
     # Panel (a): Observed Calls/q vs Pooled Accuracy (bubble size ~ prompt tokens)
     stateless = [
         ("greedy", "Greedy (Teacher)", C_SLATE, "o", (8, -12)),
-        ("sc5", "SC@5", C_SLATE, "s", (-50, -4)),
-        ("sc10", "Adaptive SC@10", C_BLUE, "D", (-82, 8)),
-        ("sc15", "Adaptive SC@15", C_BLUE, "^", (-18, -26)),
+        ("sc5", "SC@5", C_SLATE, "s", (-46, -4)),
+        ("sc10", "Adaptive SC@10", C_BLUE, "D", (-82, -2)),
+        ("sc15", "Adaptive SC@15", C_BLUE, "^", (2, -28)),
     ]
     # Include pooled Vanilla VLM if all 6 primary cells completed
     van = pa.get("vanilla_vlm", {})
@@ -132,18 +132,29 @@ def make_fig2(p0: dict[str, Any], pa: dict[str, Any]) -> None:
 
     # Scaffold-matched ACG+SC@10 competitors if all 6 primary cells completed
     acg = pa.get("acg_pool10_competitors", {})
-    for mkey, mlbl, mcol in (
-        ("mm_dynamic_cheatsheet", "MM-DC (ACG+10)", C_RED),
-        ("mm_expel", "MM-ExpeL (ACG+10)", C_ORANGE),
-        ("mm_remem", "MM-ReMem (ACG+10)", C_PURPLE),
-    ):
+    acg_specs = (
+        ("mm_dynamic_cheatsheet", "MM-DC (ACG+10)", C_RED, (52, 16)),
+        ("mm_expel", "MM-ExpeL (ACG+10)", C_ORANGE, (-46, 26)),
+        ("mm_remem", "MM-ReMem (ACG+10)", C_PURPLE, (-42, 26)),
+    )
+    for mkey, mlbl, mcol, ofs in acg_specs:
         tags = [f"{p}_{mkey}" for p in pri_v_tags]
         if all(isinstance(acg.get(t, {}).get("correct"), int) for t in tags):
             ac = 100.0 * sum(acg[t]["correct"] for t in tags) / 1200.0
             cc = sum(acg[t]["calls"] for t in tags) / 1200.0
             pt = sum(acg[t]["prompt_tokens"] for t in tags) / 1e6
-            ax1.scatter([cc], [ac], s=max(65, pt * 35), facecolors="#FEF2F2", edgecolors=mcol, marker="o", lw=1.8, zorder=5, label=f"{mlbl} (scaffold-matched)")
-            ax1.annotate(f"{mlbl}\n({ac:.2f}%, +3.92 pp vs SC@5)", (cc, ac), xytext=(0, 15), textcoords="offset points", ha="center", fontsize=7.2, fontweight="bold", color=mcol)
+            d_sc5 = ac - acc_map[mkey]
+            ax1.scatter([cc], [ac], s=max(65, pt * 35), facecolors="#FEF2F2", edgecolors=mcol, marker="o", lw=1.8, zorder=5, label=f"{mlbl}")
+            ax1.annotate(
+                f"{mlbl}\n({ac:.2f}%, {d_sc5:+.2f} pp)", (cc, ac),
+                xytext=ofs, textcoords="offset points", ha="center", fontsize=6.6, fontweight="bold", color=mcol,
+                arrowprops=dict(arrowstyle="-", color=mcol, lw=0.75, alpha=0.75),
+            )
+
+    # v2 Gated SDC (post-hoc: 86.42%, 6.91 calls/q, 3.93M in-tok)
+    ax1.scatter([6.91], [86.42], s=3.93 * 38, facecolors="#CCFBF1", edgecolors=C_TEAL, marker="h", lw=1.8, zorder=6, label="v2 MM-TTCL-SDC (6.91 calls)")
+    ax1.annotate("v2 SDC\n(86.42%)", (6.91, 86.42), xytext=(-36, -34), textcoords="offset points", ha="center", fontsize=6.8, fontweight="bold", color=C_TEAL,
+                 arrowprops=dict(arrowstyle="-", color=C_TEAL, lw=0.75, alpha=0.75))
 
     # Auto-MM-TTCL (Recurrent)
     ax1.scatter(
@@ -154,16 +165,17 @@ def make_fig2(p0: dict[str, Any], pa: dict[str, Any]) -> None:
     ax1.annotate(
         f"Auto-MM-TTCL\n({acc_map['auto_rec']:.2f}%, {tot_c['auto_rec']['calls']/1200:.2f} calls)",
         (tot_c["auto_rec"]["calls"] / 1200.0, acc_map["auto_rec"]),
-        xytext=(-12, 16), textcoords="offset points", fontsize=7.3, fontweight="bold", color=C_TEAL,
+        xytext=(14, 18), textcoords="offset points", fontsize=7.0, fontweight="bold", color=C_TEAL,
         ha="center",
+        arrowprops=dict(arrowstyle="-", color=C_TEAL, lw=0.75, alpha=0.75),
     )
 
     ax1.set_xlabel("Observed Inference Cost (VLM Calls / Query; marker area $\\propto$ prompt tokens)")
     ax1.set_ylabel("Pooled Primary Accuracy (%, N = 1,200 pairs)")
-    ax1.set_xlim(0.3, 9.7)
-    ax1.set_ylim(82.8, 88.55)
+    ax1.set_xlim(0.3, 10.2)
+    ax1.set_ylim(82.8, 88.95)
     ax1.set_title("(a) Observed Cost–Accuracy Frontier (Primary Pool)")
-    ax1.legend(loc="upper left", fontsize=6.9, frameon=True)
+    ax1.legend(loc="upper left", fontsize=6.1, markerscale=0.78, labelspacing=0.24, borderpad=0.28, handletextpad=0.4, frameon=True)
 
     # Panel (b): Forest plot with BOTH row-level and 400-item cluster 95% CIs
     forest_specs = [
@@ -197,8 +209,8 @@ def make_fig2(p0: dict[str, Any], pa: dict[str, Any]) -> None:
     ax2.set_yticks(y_pos)
     ax2.set_yticklabels([x[0] for x in forest_specs], fontsize=7.6)
     ax2.set_xlim(-5.6, 11.4)
-    ax2.set_xlabel("Paired Accuracy Difference $\\Delta$ (pp)  [thin: row 95% CI; wide: item-cluster 95% CI]")
-    ax2.set_title("(b) Complete Preregistered Contrasts (Unified Holm)")
+    ax2.set_xlabel("Paired Accuracy Difference $\\Delta$ (pp)  [inner: row 95% CI; outer: item-cluster 95% CI]")
+    ax2.set_title("(b) Key Preregistered Contrasts (Unified 16-Test Holm)")
 
     save_fig(fig, "fig2_cost_frontier_and_forest")
 
@@ -213,10 +225,8 @@ def make_fig3(p0: dict[str, Any], pa: dict[str, Any]) -> None:
     per_cell = rep.get("per_cell", {})
     arm_order = [
         ("A_no_rule", "A: No Rule", C_SLATE),
-        ("A2_no_rule_rep2", "A2: Repeat", C_LIGHT),
-        ("E_format_only", "E: Format", "#64748B"),
-        ("C_random_rule_s0", "C: Random", C_ORANGE),
         ("D_static_checklist", "D: Static", C_PURPLE),
+        ("C_random_rule_s0", "C: Random", C_ORANGE),
         ("B_real_rule", "B: TextRule", C_BLUE),
         ("F_real_rule_plus_hist_img", "F: +HistImg", C_TEAL),
     ]
@@ -319,7 +329,7 @@ def make_fig4(p0: dict[str, Any], pa: dict[str, Any]) -> None:
     fig.subplots_adjust(wspace=0.34)
 
     # Panel (a): 3B ChartQA Strict vs Full-Text Fallback Sign Flip (from P0 audit)
-    arms_3b = ["Vanilla\n(1-call)", "SC@10", "Auto-MM-\nTTCL", "Fixed\nhard"]
+    arms_3b = ["Vanilla\n(1-call)", "SC@10", "Auto-MM-\nTTCL", "diag_hard\n(fixed hard)"]
     strict_3b = [0.0, 40.5, 53.0, 52.5]
     fb_3b = [90.0, 69.5, 67.5, 71.0]
     x = np.arange(len(arms_3b))
@@ -347,35 +357,40 @@ def make_fig4(p0: dict[str, Any], pa: dict[str, Any]) -> None:
         ("q8_vanilla_vlm", "Vanilla", C_SLATE),
         ("q8_sc10", "SC@10", C_BLUE),
         ("q8_static_rules", "Static", C_LIGHT),
-        ("q8_fb0_mm_ttcl", "MM-TTCL\n(fb=0%)", C_ORANGE),
-        ("q8_fb25_mm_ttcl", "MM-TTCL\n(fb=25%)", "#0D9488"),
-        ("q8_fb100_random_rules", "Random\n(fb=100%)", C_RED),
-        ("q8_fb100_mm_dynamic_cheatsheet", "MM-DC\n(fb=100%)", C_PURPLE),
-        ("q8_fb100_mm_ttcl_no_verify", "NoVerify\n(fb=100%)", "#6366F1"),
-        ("q8_fb100_mm_ttcl", "MM-TTCL\n(fb=100%)", C_TEAL),
-        ("q8_fb100_mm_ttcl_shuf", "Shuffled\n(fb=100%)", "#047857"),
+        ("q8_fb0_mm_ttcl", "MM-TTCL (0%)", "#5EEAD4"),
+        ("q8_fb25_mm_ttcl", "MM-TTCL (25%)", "#14B8A6"),
+        ("q8_fb100_random_rules", "Random", C_LIGHT),
+        ("q8_fb100_mm_dynamic_cheatsheet", "MM-DC", C_RED),
+        ("q8_fb100_mm_expel", "MM-ExpeL", C_ORANGE),
+        ("q8_fb100_mm_remem", "MM-ReMem", C_PURPLE),
+        ("q8_fb100_mm_ttcl_no_verify", "NoVerify", "#6366F1"),
+        ("q8_fb100_mm_ttcl", "MM-TTCL", C_TEAL),
+        ("q8_fb100_mm_ttcl_shuf", "Shuffled", "#047857"),
     ]
     present = [(lbl, vc[k]["acc_pct"], col) for k, lbl, col in vc_order if isinstance(vc.get(k, {}).get("acc_pct"), (int, float))]
     if present:
         xv = np.arange(len(present))
         bv = ax2.bar(xv, [p[1] for p in present], width=0.62, color=[p[2] for p in present], edgecolor=C_NAVY, lw=0.8)
         ymax = max(48.0, max(p[1] for p in present) + 14.5)
+        ax2.axvline(4.5, color=C_SLATE, ls=":", lw=1.0, alpha=0.8)
+        ax2.text(2.0, ymax - 3.2, "No / Partial fb", ha="center", va="top", fontsize=7.0, style="italic", color=C_SLATE)
+        ax2.text(8.0, ymax - 3.2, "1-Bit Pass/Fail Feedback (fb = 100%)", ha="center", va="top", fontsize=7.0, style="italic", fontweight="bold", color=C_TEAL)
         for b, (_, val, _) in zip(bv, present):
-            ax2.text(b.get_x() + b.get_width() / 2, val + 1.0, f"{val:.1f}%", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=C_NAVY)
+            ax2.text(b.get_x() + b.get_width() / 2, val + 1.0, f"{val:.1f}%", ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=C_NAVY)
         # Annotate jump from SC@10 / Shuffled / NoVerify to MM-TTCL (fb=100%)
-        mm_idx = next((i for i, p in enumerate(present) if "fb=100%" in p[0] and "MM-TTCL" in p[0]), None)
+        mm_idx = next((i for i, p in enumerate(present) if p[0] == "MM-TTCL"), None)
         if mm_idx is not None:
             mm_val = present[mm_idx][1]
             sc_val = vc.get("q8_sc10", {}).get("acc_pct", 8.0)
             ax2.annotate(
                 f"+{mm_val - sc_val:.1f} pp vs. SC@10\n+11.0 vs. NoVerify | +18.5 vs. Shuf",
-                xy=(mm_idx - 0.25, mm_val - 0.5), xytext=(0.15, ymax - 8.0),
-                fontsize=6.9, fontweight="bold", color=C_TEAL,
+                xy=(mm_idx - 0.25, mm_val - 0.5), xytext=(0.05, ymax - 13.0),
+                fontsize=6.8, fontweight="bold", color=C_TEAL,
                 bbox=dict(boxstyle="round,pad=0.25", fc="#F0FDFA", ec=C_TEAL, lw=0.85),
                 arrowprops=dict(arrowstyle="->", color=C_TEAL, lw=1.1, connectionstyle="arc3,rad=-0.08"),
             )
         ax2.set_xticks(xv)
-        ax2.set_xticklabels([p[0] for p in present], rotation=24, ha="right", fontsize=6.9)
+        ax2.set_xticklabels([p[0] for p in present], rotation=32, ha="right", rotation_mode="anchor", fontsize=7.3)
         ax2.set_ylabel("VisConv-200 Accuracy (%, Qwen3-VL-8B)")
         ax2.set_ylim(0, ymax)
         ax2.set_title("(b) Non-Pretrained Visual Conventions (VisConv-200)")

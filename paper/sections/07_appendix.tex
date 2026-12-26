@@ -23,6 +23,8 @@ Compare the winning reasoning with the erroneous minority reasoning on a visual 
   \item \textbf{Unconstrained \textsc{Vanilla VLM} (MC):} \texttt{Answer the visual multiple-choice question. Put the single correct option letter inside \textbackslash boxed\{\}.}
   \item \textbf{Unconstrained \textsc{Vanilla VLM} (\textsc{ChartQA}):} \texttt{Answer the chart question concisely. Put the exact short final answer inside \textbackslash boxed\{\}.}
   \item \textbf{Structured Teacher (MC):} \texttt{You are a careful visual question answering teacher. First write two short sentences explaining the evidence and inference; say if the image is not needed. Never output just an option letter. Use exactly these two sections: Reasoning: <two short sentences> / Final answer: \textbackslash boxed\{<one option letter>\}.}
+  \item \textbf{Structured Teacher (\textsc{ChartQA}):} \texttt{You are a careful chart and visual data reasoning teacher. First write two to three short sentences reading the exact relevant labels, axes, legend entries, and values directly from the chart and showing any calculation step by step. Never output just the final value without reasoning. Use exactly these two sections: Reasoning: <two to three short sentences> / Final answer: \textbackslash boxed\{<short exact number, percentage, or text answer>\}.}
+  \item \textbf{Orthogonal Prompt Factorization (\texttt{P1-E2}, \texttt{scripts/run\_orthogonal\_prompt\_ablation.py}):} Holds Teacher persona fixed while toggling \texttt{len2} (\texttt{Provide a concise explanation (at most 2 sentences)}) vs.\ \texttt{free} (\texttt{Reason step by step as needed}) and \texttt{boxed} (\texttt{put ONLY the exact final answer inside \textbackslash boxed\{\}}) vs.\ \texttt{native} (\texttt{state the concise final answer directly}); note that on \textsc{ChartQA}, \texttt{free\_boxed} emits concise direct numeric answers ($4.9\text{--}7.1$ tok).
   \item \textbf{\textsc{Prompt Only} / \textsc{Static Rules}:} Generic \texttt{<VISUAL\_CHECKLIST>} inspection reminder or fixed domain checklist appended to Round-2 solver prompts without online updates (exact strings in \texttt{scripts/run\_mechanism\_ablations.py}).
 \end{itemize}
 
@@ -161,23 +163,23 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{Primary Pool Per-Cell Accuracies ($N{=}200$/cell), Including 1-Call \textsc{Vanilla VLM} and Scaffold-Matched \textsc{ACG+SC@10} \textsc{MM-DC}.}}
+\caption{\textbf{Primary Pool Per-Cell Accuracies ($N{=}200$/cell), Including 1-Call \textsc{Vanilla VLM}, Threshold-Gated \texttt{v2} SDC, and All Three Scaffold-Matched \textsc{ACG+SC@10} Competitors.}}
 \label{tab:confirm_cells}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{llccccccccccc}
+\begin{tabular}{llcccccccccccccc}
 \toprule
-\textbf{Model} & \textbf{Domain} & \textbf{Vanilla (fb/box)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} \\
+\textbf{Model} & \textbf{Domain} & \textbf{Vanilla (fb/box)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\texttt{v2} SDC} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(10)} & \textbf{\textsc{ReMem}(10)} \\
 \midrule
-\textsc{Qwen2.5-7B} & \textsc{SQA-New} & 85.0 / 85.0 & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & 93.5 & \textbf{95.5} & 90.0 & 89.5 \\
-\textsc{Qwen2.5-7B} & \textsc{ChartQA} & 82.5 / 54.0 & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & 81.5 & 85.0 & 84.5 & 83.0 \\
-\textsc{Qwen3-8B} & \textsc{SQA-New} & \textbf{100.0 / 100.0} & 96.0 & 98.0 & 98.5 & 98.5 & 99.5 & 99.5 & 88.5 & 98.5 & 95.0 & 93.5 \\
-\textsc{Qwen3-8B} & \textsc{ChartQA} & 85.5 / 85.5 & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 84.0 & 85.5 & 85.5 & \textbf{86.0} \\
-\textsc{Gemma-12B} & \textsc{SQA-New} & 83.0 / 83.0 & 83.5 & 85.5 & 85.0 & 86.0 & 86.5 & 84.0 & 85.5 & \textbf{88.0} & 85.0 & 86.5 \\
-\textsc{Gemma-12B} & \textsc{ChartQA} & 69.0 / 69.0 & 67.0 & 69.5 & 71.0 & 70.5 & 69.5 & 69.5 & 67.5 & \textbf{71.5} & 69.0 & 69.5 \\
+\textsc{Qwen2.5-7B} & \textsc{SQA-New} & 85.0 / 85.0 & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & 90.5 & 93.5 & 90.0 & 89.5 & 95.5 & 93.5 & \textbf{98.0} \\
+\textsc{Qwen2.5-7B} & \textsc{ChartQA} & 82.5 / 54.0 & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & \textbf{86.0} & 81.5 & 84.5 & 83.0 & 85.0 & 85.5 & 85.0 \\
+\textsc{Qwen3-8B} & \textsc{SQA-New} & \textbf{100.0 / 100.0} & 96.0 & 98.0 & 98.5 & 98.5 & 99.5 & 99.5 & 99.5 & 88.5 & 95.0 & 93.5 & 98.5 & 99.0 & 99.5 \\
+\textsc{Qwen3-8B} & \textsc{ChartQA} & 85.5 / 85.5 & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 85.0 & 84.0 & 85.5 & \textbf{86.0} & 85.5 & 85.5 & \textbf{86.0} \\
+\textsc{Gemma-12B} & \textsc{SQA-New} & 83.0 / 83.0 & 83.5 & 85.5 & 85.0 & 86.0 & 86.5 & 84.0 & 86.5 & 85.5 & 85.0 & 86.5 & \textbf{88.0} & 85.0 & 86.0 \\
+\textsc{Gemma-12B} & \textsc{ChartQA} & 69.0 / 69.0 & 67.0 & 69.5 & 71.0 & 70.5 & 69.5 & 69.5 & 71.0 & 67.5 & 69.0 & 69.5 & \textbf{71.5} & 71.0 & 70.0 \\
 \midrule
-\textbf{Pooled ($N{=}1{,}200$)} & \textbf{Both} & 84.17 / 79.42 & 83.50 & 84.83 & 86.25 & 86.08 & 86.17 & 86.17 & 83.42 & \textbf{87.33} & 84.83 & 84.67 \\
+\textbf{Pooled ($N{=}1{,}200$)} & \textbf{Both} & 84.17 / 79.42 & 83.50 & 84.83 & 86.25 & 86.08 & 86.17 & 86.17 & 86.42 & 83.42 & 84.83 & 84.67 & 87.33 & 86.58 & \textbf{87.42} \\
 \bottomrule
 \end{tabular}
 }
@@ -185,28 +187,64 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{All 13 \texttt{v2} \mmttclsdc{} Zero-Label Synthetic Decoy Calibration Diagnostics vs.\ Preregistered \texttt{v1} Policies.} \texttt{u\_fpr} measures verifier false positives on lowest-cosine mismatched decoys; \texttt{u\_bAcc} reports thresholded retrieval balanced accuracy.}
+\caption{\textbf{Complete 18-Row Preregistered Confirmatory Hypothesis Registry (Unified Holm Correction).} Primary family (\textbf{H1/H2}, $m{=}2$) and all $16$ unified secondary contrasts (\textbf{S1--S3}, $m{=}16$) evaluated on locked code \texttt{94f826f} and splits \texttt{ae02723}, reporting exact two-sided binomial $W/L$, raw $p$, Holm-adjusted $p_H$, and 10,000-resample item-clustered 95\% CIs.}
+\label{tab:holm18}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Family / Contrast} & \textbf{Pool ($N$)} & \textbf{Arm A vs.\ Arm B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{$W/L$} & \textbf{Raw $p$} & \textbf{Holm $p_H$} & \textbf{Item-Cluster 95\% CI} \\
+\midrule
+\textbf{H1}: \texttt{auto\_rec} vs.\ \textsc{SC@10} & Primary ($1{,}200$) & 86.17 vs.\ 86.25 & $-0.08$ & 17 / 18 & 1.000 & 1.000 & $[-1.08, +0.92]$ \\
+\textbf{H2}: \texttt{auto\_rec} vs.\ \texttt{auto\_shuf} & Primary ($1{,}200$) & 86.17 vs.\ 86.17 & $+0.00$ & 18 / 18 & 1.000 & 1.000 & $[-1.00, +1.00]$ \\
+\midrule
+\textbf{S1}: \textsc{SQA-New} \texttt{auto\_rec} vs.\ \textsc{SC@10} & SQA ($600$) & 92.17 vs.\ 91.83 & $+0.33$ & 10 / 8 & 0.815 & 1.000 & $[-1.00, +1.67]$ \\
+\textbf{S1}: \textsc{SQA-New} \texttt{auto\_rec} vs.\ \texttt{shuf} & SQA ($600$) & 92.17 vs.\ 92.00 & $+0.17$ & 12 / 11 & 1.000 & 1.000 & $[-1.33, +1.83]$ \\
+\textbf{S1}: \textsc{ChartQA} \texttt{auto\_rec} vs.\ \textsc{SC@10} & Chart ($600$) & 80.17 vs.\ 80.67 & $-0.50$ & 7 / 10 & 0.629 & 1.000 & $[-1.83, +0.83]$ \\
+\textbf{S1}: \textsc{ChartQA} \texttt{auto\_rec} vs.\ \texttt{shuf} & Chart ($600$) & 80.17 vs.\ 80.33 & $-0.17$ & 6 / 7 & 1.000 & 1.000 & $[-1.17, +0.83]$ \\
+\textbf{S2}: Primary \texttt{auto\_rec} vs.\ \textsc{SC@15} & Primary ($1{,}200$) & 86.17 vs.\ 86.08 & $+0.08$ & 20 / 19 & 1.000 & 1.000 & $[-0.92, +1.08]$ \\
+\textbf{S2}: Primary \texttt{auto\_rec} vs.\ \textsc{MM-DC}(5) & Primary ($1{,}200$) & 86.17 vs.\ 83.42 & $\mathbf{+2.75}$ & 72 / 39 & 0.0022 & $\mathbf{0.036^*}$ & $[+0.92, +4.58]$ \\
+\textbf{S2}: Primary \texttt{auto\_rec} vs.\ \textsc{MM-ExpeL}(5) & Primary ($1{,}200$) & 86.17 vs.\ 84.83 & $+1.33$ & 53 / 37 & 0.113 & 1.000 & $[-0.25, +2.92]$ \\
+\textbf{S2}: Primary \texttt{auto\_rec} vs.\ \textsc{MM-ReMem}(5) & Primary ($1{,}200$) & 86.17 vs.\ 84.67 & $+1.50$ & 60 / 42 & 0.092 & 1.000 & $[-0.00, +3.00]$ \\
+\textbf{S3}: Safety \texttt{auto\_rec} vs.\ \textsc{SC@10} & Safety ($800$) & 67.88 vs.\ 65.62 & $+2.25$ & 46 / 28 & 0.047 & 0.711 & $[+0.25, +4.25]$ \\
+\textbf{S3}: Safety \texttt{auto\_rec} vs.\ \texttt{diag\_hard} & Safety ($800$) & 67.88 vs.\ 70.25 & $-2.38$ & 37 / 56 & 0.061 & 0.859 & $[-4.75, +0.00]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \textsc{SC@10} & GUI ($200$) & 65.00 vs.\ 67.00 & $-2.00$ & 3 / 7 & 0.344 & 1.000 & $[-5.00, +1.00]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \texttt{shuf} & GUI ($200$) & 65.00 vs.\ 66.00 & $-1.00$ & 5 / 7 & 0.774 & 1.000 & $[-4.50, +2.50]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \textsc{SC@15} & GUI ($200$) & 65.00 vs.\ 66.50 & $-1.50$ & 3 / 6 & 0.508 & 1.000 & $[-4.50, +1.50]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \textsc{MM-DC}(5) & GUI ($200$) & 65.00 vs.\ 62.50 & $+2.50$ & 14 / 9 & 0.405 & 1.000 & $[-2.00, +7.00]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \textsc{MM-ExpeL}(5) & GUI ($200$) & 65.00 vs.\ 67.50 & $-2.50$ & 8 / 13 & 0.383 & 1.000 & $[-7.00, +2.00]$ \\
+\textbf{S3}: GUI \texttt{auto\_rec} vs.\ \textsc{MM-ReMem}(5) & GUI ($200$) & 65.00 vs.\ 61.00 & $+4.00$ & 24 / 16 & 0.268 & 1.000 & $[-2.50, +10.50]$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{All 13 \texttt{v2} \mmttclsdc{} Threshold-Gated Zero-Label Decoy Calibration Diagnostics vs.\ Preregistered \texttt{v1} Policies.} Prefixes \texttt{u\_} and \texttt{h\_} denote \texttt{unanimous\_only} and \texttt{hard\_only} calibration runs ($1{,}218$ total decoy verifier calls across 13 cells); $n_m / n_d$ reports matched and decoy pair counts for \texttt{unan}. \texttt{Qwen3-8B / SQA-New} shows \texttt{---} for \texttt{hard} because $n_d{=}0$ (degenerate; only 3 hard disagreements on \texttt{cal50}). Verifier visual-ablation (\texttt{P2-M1}, Table~\ref{tab:causal_replay}B) per-cell $(n_{\text{match}}, n_{\text{decoy}})$ for \texttt{Full Evi}: \textsc{7B SQA} $(35,35)$, \textsc{7B Chart} $(35,35)$, \textsc{8B SQA} $(19,15)$, \textsc{8B Chart} $(35,32)$, \textsc{12B SQA} $(31,14)$, \textsc{12B Chart} $(33,30)$.}
 \label{tab:sdc_13}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{llccccccc}
+\begin{tabular}{llcccccccc}
 \toprule
-\textbf{Cell} & \textbf{\texttt{v1} Frozen Policy} & \textbf{\texttt{v2} SDC Decision} & \textbf{\texttt{u\_tpr}} & \textbf{\texttt{u\_fpr}} & \textbf{\texttt{u\_J}} & \textbf{\texttt{u\_bAcc}} & \textbf{\texttt{h\_fpr}} & \textbf{\texttt{h\_J}} \\
+\textbf{Cell} & \textbf{\texttt{v1} Frozen Policy} & \textbf{\texttt{v2} Gated SDC Decision} & \textbf{$n_m / n_d$ (\texttt{u})} & \textbf{\texttt{u\_fpr}} & \textbf{\texttt{u\_J\_raw}} & \textbf{\texttt{u\_J\_gated}} & \textbf{\texttt{u\_bAcc}} & \textbf{\texttt{h\_fpr}} & \textbf{\texttt{h\_J\_gated}} \\
 \midrule
-\textsc{Qwen3-8B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.386$) & \texttt{sdc\_abstain} & 0.175 & \textbf{0.000} & 0.175 & \textbf{1.000} & --- & --- \\
-\textsc{Gemma-12B} / \textsc{SQA-New} & \texttt{R3\_hard} ($\theta{=}0.331$) & \texttt{sdc\_abstain} & 0.193 & 0.193 & 0.000 & \textbf{0.875} & 0.104 & 0.333 \\
-\textsc{Qwen2.5-7B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.441$) & \texttt{sdc\_abstain} & 0.118 & 0.067 & 0.051 & 0.768 & 0.085 & 0.136 \\
-\textsc{Qwen2.5-7B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.233$) & \texttt{sdc\_abstain} & 0.147 & 0.033 & 0.114 & 0.694 & 0.000 & 0.049 \\
-\textsc{Qwen3-8B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.137$) & \texttt{sdc\_abstain} & 0.567 & \textbf{0.439} & 0.128 & 0.566 & 0.592 & $-0.032$ \\
-\textsc{Gemma-12B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.123$) & \texttt{sdc\_abstain} & 0.660 & \textbf{0.420} & 0.240 & 0.575 & 0.804 & 0.081 \\
-\textsc{Qwen3-8B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.279$) & \texttt{sdc\_abstain} & 0.781 & \textbf{0.386} & 0.395 & 0.664 & 0.089 & 0.111 \\
-\textsc{Gemma-12B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.248$) & \texttt{sdc\_abstain} & 0.890 & \textbf{0.795} & 0.095 & 0.668 & 0.978 & 0.022 \\
-\textsc{Qwen2.5-3B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.983} & 0.017 & 0.854 & --- & --- \\
-\textsc{Qwen2.5-3B} / \textsc{ChartQA} & \texttt{R3\_hard} ($\theta{=}0.174$) & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
-\textsc{Gemma-4B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.950} & 0.050 & 0.919 & 0.967 & 0.033 \\
-\textsc{Gemma-4B} / \textsc{ChartQA} & \texttt{R1\_unan} (missed!) & \texttt{sdc\_abstain} & 0.993 & \textbf{1.000} & $-0.007$ & 0.522 & 1.000 & $-0.006$ \\
-\textsc{Qwen3-4B} / \textsc{SQA-Hard} & \texttt{degen\_abstain} & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
+\textsc{Qwen3-8B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.386$) & \textbf{\texttt{sdc\_unan}} ($\theta{=}0.386$) & 63 / 59 & \textbf{0.000} & 0.175 & \textbf{+1.000} & \textbf{1.000} & --- & --- \\
+\textsc{Gemma-12B} / \textsc{SQA-New} & \texttt{R3\_hard} ($\theta{=}0.331$) & \textbf{\texttt{sdc\_hard}} ($\theta{=}0.331$) & 88 / 57 & 0.193 & 0.000 & \textbf{+0.807} & \textbf{0.875} & 0.104 & \textbf{+0.729} \\
+\textsc{Qwen2.5-7B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.441$) & \textbf{\texttt{sdc\_hard}} ($\theta{=}0.356$) & 195 / 60 & 0.067 & 0.051 & \textbf{+0.493} & 0.768 & 0.085 & \textbf{+0.365} \\
+\midrule
+\textsc{Qwen2.5-7B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.233$) & \texttt{sdc\_abstain} (low recall) & 231 / 60 & 0.033 & 0.114 & +0.179 & 0.694 & 0.000 & +0.078 \\
+\textsc{Qwen3-8B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.137$) & \texttt{sdc\_abstain} (high FPR) & 217 / 57 & \textbf{0.439} & 0.128 & +0.160 & 0.566 & 0.592 & $-0.032$ \\
+\textsc{Gemma-12B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.123$) & \texttt{sdc\_abstain} (high FPR) & 282 / 50 & \textbf{0.420} & 0.240 & +0.274 & 0.575 & 0.804 & +0.087 \\
+\textsc{Qwen3-8B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.279$) & \texttt{sdc\_abstain} (high FPR) & 32 / 57 & \textbf{0.386} & 0.395 & +0.381 & 0.664 & 0.089 & +0.911 \\
+\textsc{Gemma-12B} / \textsc{ScreenSpot} & \texttt{R1\_unan} (missed!) & \texttt{sdc\_abstain} (high FPR) & 164 / 44 & \textbf{0.795} & 0.095 & +0.125 & 0.668 & 0.978 & +0.022 \\
+\textsc{Qwen2.5-3B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} (sycoph.) & 130 / 60 & \textbf{0.983} & 0.017 & +0.017 & 0.854 & 0.383 & +0.214 \\
+\textsc{Qwen2.5-3B} / \textsc{ChartQA} & \texttt{R3\_hard} ($\theta{=}0.174$) & \texttt{sdc\_degen} (0/0 unan) & 0 / 0 & \textbf{1.000} & 0.000 & $-1.000$ & 0.500 & 0.039 & +0.529 \\
+\textsc{Gemma-4B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} (sycoph.) & 42 / 60 & \textbf{0.950} & 0.050 & +0.050 & 0.919 & 0.967 & +0.033 \\
+\textsc{Gemma-4B} / \textsc{ChartQA} & \texttt{R1\_unan} (missed!) & \texttt{sdc\_abstain} (sycoph.) & 136 / 51 & \textbf{1.000} & $-0.007$ & 0.000 & 0.522 & 1.000 & 0.000 \\
+\textsc{Qwen3-4B} / \textsc{SQA-Hard} & \texttt{degen\_abstain} & \texttt{sdc\_degen} (0 rules) & 0 / 0 & \textbf{1.000} & 0.000 & $-1.000$ & 0.500 & --- & --- \\
 \bottomrule
 \end{tabular}
 }
@@ -214,7 +252,28 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{Secondary Confirmatory Groups (\texttt{S3} Safety $N{=}800$ \& GUI $N{=}200$) and \textsc{ChartQA} Pix2Struct Metric Sensitivity.} On \textsc{ChartQA}, Pix2Struct's trailing-\texttt{\%} scaling shifts all arms uniformly downward by $18\text{--}31$ items without reversing relative arm order.}
+\caption{\textbf{Supplementary Prompt/Format Factorization (\texttt{P1-E2}, 1-Call Greedy) and Replay Sanity Checks.} Crossing length cap (\texttt{len2} vs.\ \texttt{free}) against box-format cue (\texttt{boxed} vs.\ \texttt{native}) separates baseline suppression from format compliance (Strict / Fallback \% and mean tokens). In fixed-candidate replay ($N{=}208$), no-rule repeatability \texttt{A2} ($61.06\%$, $+0.96\pp$ vs.\ \texttt{A}, $p{=}0.727$) and empty wrapper \texttt{E} ($59.62\%$, $-0.48\pp$, $p{=}1.0$) confirm null placebo/seed drift.}
+\label{tab:p1_ortho}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+\textbf{1-Call Prompt Arm} & \textbf{\textsc{Qwen2.5-7B ChartQA} ($N{=}200$)} & \textbf{\textsc{Qwen2.5-3B ChartQA} ($N{=}200$)} & \textbf{\textsc{Qwen3-8B SQA-Hard} ($N{=}100$)} \\
+\midrule
+\texttt{len2\_native} (2-sent, native) & 0.0 / 50.5\% (25.6 tok) & 0.0 / 69.5\% (8.9 tok) & 82.0 / 82.0\% (73.3 tok) \\
+\texttt{len2\_boxed} (2-sent, \texttt{\textbackslash boxed}) & 49.0 / 63.5\% (20.5 tok) & 0.0 / 75.0\% (7.2 tok) & 76.0 / 76.0\% (96.0 tok) \\
+\texttt{free\_native} (free CoT, native) & 10.5 / 68.0\% (24.8 tok) & 0.0 / 80.5\% (8.4 tok) & 84.0 / 84.0\% (274.1 tok) \\
+\textbf{\texttt{free\_boxed} (free CoT, \texttt{\textbackslash boxed})} & \textbf{56.5 / 90.0\% (7.1 tok)} & \textbf{0.0 / 89.5\% (4.9 tok)} & \textbf{85.0 / 85.0\% (281.4 tok)} \\
+\textbf{\texttt{vanilla\_free\_boxed} (no Teacher)} & \textbf{6.0 / 88.5\% (7.9 tok)} & \textbf{0.0 / 90.0\% (4.8 tok)} & \textbf{85.0 / 85.0\% (286.8 tok)} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Secondary Confirmatory Groups (\texttt{S3} Safety $N{=}800$ \& GUI $N{=}200$) and \textsc{ChartQA} Pix2Struct Metric Sensitivity.} All values are percentages (\%) except explicitly labeled `/200` Pix2Struct item counts. On \textsc{ScreenSpot-Workflow}, \textsc{ExpeL}(5) and \textsc{ReMem}(5) use the preregistered \textsc{SC@5} scaffold.}
 \label{tab:safety_s3}
 \label{tab:screenspot}
 \label{tab:pix2struct}
@@ -223,15 +282,54 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 \footnotesize
 \begin{tabular}{llcccc|llccccccc}
 \toprule
-\multicolumn{6}{c|}{\textbf{(A) Safety Group (\texttt{S3}, $N{=}800$) \& \textsc{ChartQA} Pix2Struct (/200)}} & \multicolumn{9}{c}{\textbf{(B) Single-Step GUI (\textsc{ScreenSpot-Workflow}, $N{=}200$)}} \\
-\textbf{Model / Domain} & \textbf{Metric} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{Model} & \textbf{Van} & \textbf{Gr} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}} & \textbf{\textsc{ReMem}} \\
+\multicolumn{6}{c|}{\textbf{(A) Safety Group (\texttt{S3}, $N{=}800$) \& \textsc{ChartQA} Pix2Struct}} & \multicolumn{9}{c}{\textbf{(B) Single-Step GUI (\textsc{ScreenSpot-Workflow}, $N{=}200$)}} \\
+\textbf{Model / Domain} & \textbf{Metric} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{Model} & \textbf{Van} & \textbf{Gr} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} \\
 \midrule
-\textsc{Qwen2.5-3B} \textsc{SQA} & EM & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 90.0 & 91.0 & 92.0 & 93.0 & 90.0 & 94.0 & \textbf{95.0} & 92.0 \\
-\textsc{Qwen2.5-3B} \textsc{Chart} & Local / Pix & 48 / 42 & 81 / 74 & 106 / 92 & 105 / 94 & \textsc{Gemma-12B} & \textbf{46.0} & 39.0 & 42.0 & 37.0 & 35.0 & 39.0 & 40.0 & 30.0 \\
-\textsc{Gemma-4B} \textsc{SQA} & EM & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{Pooled ($N{=}200$)} & \textbf{68.0} & 65.0 & 67.0 & 65.0 & 62.5 & 66.5 & 67.5 & 61.0 \\
-\textsc{Gemma-4B} \textsc{Chart} & Local / Pix & 108 / 88 & 108 / 89 & 108 / 90 & 110 / 93 & \multicolumn{9}{l}{\textit{Primary ChartQA Pix2Struct (/200, SC@10 vs.\ Auto vs.\ DC(5)):}} \\
+\textsc{Qwen2.5-3B} \textsc{SQA} & EM (\%) & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 90.0 & 91.0 & 92.0 & 93.0 & 90.0 & 94.0 & \textbf{95.0} & 92.0 \\
+\textsc{Qwen2.5-3B} \textsc{Chart} & Loc / Pix (\%) & 24.0 / 21.0 & 40.5 / 37.0 & 53.0 / 46.0 & 52.5 / 47.0 & \textsc{Gemma-12B} & \textbf{46.0} & 39.0 & 42.0 & 37.0 & 35.0 & 39.0 & 40.0 & 30.0 \\
+\textsc{Gemma-4B} \textsc{SQA} & EM (\%) & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{Pooled ($N{=}200$)} & \textbf{68.0} & 65.0 & 67.0 & 65.0 & 62.5 & 66.5 & 67.5 & 61.0 \\
+\textsc{Gemma-4B} \textsc{Chart} & Loc / Pix (\%) & 54.0 / 44.0 & 54.0 / 44.5 & 54.0 / 45.0 & 55.0 / 46.5 & \multicolumn{9}{l}{\textit{Primary ChartQA Pix2Struct (/200, SC@10 vs.\ Auto vs.\ DC(5)):}} \\
 \midrule
-\textbf{Safety Pool ($N{=}800$)} & Prereg. & 61.75 & 65.63 & 67.88 & 70.25 & \multicolumn{9}{l}{\textit{8B: 147 / 149 / 143; 7B: 142 / 140 / 134; 12B: 114 / 111 / 107.}} \\
+\textbf{Safety Pool ($N{=}800$)} & Prereg.\ (\%) & 61.75 & 65.63 & 67.88 & 70.25 & \multicolumn{9}{l}{\textit{8B: 147 / 149 / 143; 7B: 142 / 140 / 134; 12B: 114 / 111 / 107.}} \\
+\bottomrule
+\end{tabular}
+}
+\vspace{2pt}
+\footnotesize{$^\ddagger$Abstained \texttt{auto\_rec} executes the identical \texttt{pool10\_sc} code path as \textsc{SC@10}; the $3.0\pp$ difference ($17/200$ greedy flips) arises from \texttt{vllm} FP16 continuous-batching kernel nondeterminism (Appendix~\ref{app:transparency}, item~4).}
+\end{table}
+
+\clearpage
+\section{\textsc{VisConv-200} Specification, 1-Bit Feedback Protocol, and Per-Workspace Breakdown}
+\label{app:visconv}
+
+\paragraph{Four hidden visual conventions (\texttt{scripts/prepare\_visconv\_stream.py}).}
+\textsc{VisConv-200} comprises four $50$-item blocks ($N{=}200$, $768{\times}576$ rendered diagrams, 4-choice A--D) whose unstated visual conventions contradict standard VLM priors:
+(1)~\texttt{sensor\_panel}: 4 telemetry bars with diamond/circle badges; only \emph{blue-diamond-badged} units are active, pick the \emph{lowest} active reading (decoy: tallest red bar).
+(2)~\texttt{ledger\_chart}: 4 quarters with solid blue and diagonally hatched orange bars; hatched bars are \emph{deductions}, pick max net ($\text{solid}-\text{hatched}$) (decoy: max solid/sum).
+(3)~\texttt{route\_graph}: 4 terminals reachable from \texttt{START} via 2-hop weighted edges; \emph{green edges} grant a $-15$ priority credit, pick min effective cost (decoy: min raw weight).
+(4)~\texttt{signal\_matrix}: $2{\times}2$ board with filled/hollow markers; only \emph{hollow} markers are defects, pick quadrant with most hollow markers (decoy: most total/filled markers).
+
+\paragraph{1-bit feedback protocol and distilled rule example (\texttt{scripts/run\_visconv\_eval.py}).}
+Under $\text{fb}{>}0$, all memory arms (\mmttcl{}, ablations, \textsc{MM-DC}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}, \textsc{Random}) use identical upfront Round-1 retrieval + ACG early exit + 10-vote pooling so every method can override wrong unanimous priors. Strictly post-decision, monitored episodes observe only $\text{passed} \in \{0,1\}$ (zero gold letters or hints): \mmttcl{} writes a positive checklist on \texttt{passed=1} or an \texttt{"Avoid ..."} pitfall on \texttt{passed=0}; competitors append \texttt{"Environment verification: PASSED/FAILED"} to their identical curation/extraction/refine prompts. Under $\text{fb}{=}25\%$, unmonitored episodes ($75\%$) revert to $5/5$ self-consensus writes. A real distilled positive rule from \textsc{Qwen3-8B} \mmttcl{} (\texttt{fb=100\%}, \texttt{idx=117}, \texttt{route\_graph}) reads verbatim: \textit{``Condition: A directed graph with a single START node branching to four intermediate nodes (R1--R4), each connected to A--D with labeled edge weights; one path is highlighted in green. Rule: Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{\textsc{VisConv-200} Temporal Learning Curves (First 10 Items/Block vs.\ Second Half) and Per-Workspace Accuracy (\%, $N{=}50$/workspace).}}
+\label{tab:visconv_ws}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Arm (\textsc{Qwen3-VL-8B} unless noted)} & \textbf{Overall} & \textbf{1st 10/blk} & \textbf{2nd Half/blk} & \textbf{\texttt{ledger}} & \textbf{\texttt{route}} & \textbf{\texttt{sensor}} & \textbf{\texttt{signal}} \\
+\midrule
+\textsc{Adaptive SC@10} (no FB) & 8.0 & 2.5 & 11.0 & 0 & 10 & 0 & 22 \\
+\mmttcl{} (\texttt{fb=0\%} / \texttt{fb=25\%}) & 11.5 / 4.0 & 7.5 / 5.0 & 13.0 / 0.0 & 0 / 0 & 2 / 12 & 0 / 0 & 44 / 4 \\
+\textsc{MM-ReMem} / \textsc{MM-DC} / \textsc{MM-ExpeL} (\texttt{fb=100\%}) & 8.0 / 19.0 / 22.5 & 15.0 / 15.0 / 15.0 & 5.0 / 20.0 / 23.0 & 0 / 0 / 2 & 6 / 2 / 20 & 0 / 0 / 0 & 26 / 74 / 68 \\
+\mmttcl{} \textsc{Shuffled} / \textsc{NoVerify} / \textsc{Random} (\texttt{fb=100\%}) & 15.0 / 22.5 / 21.5 & 10.0 / 20.0 / 22.5 & 18.0 / 24.0 / 21.0 & 0 / 2 / 0 & 2 / 14 / 2 & 0 / 0 / 0 & 58 / 74 / 84 \\
+\textbf{\mmttcl{} (Recurrent, full, \texttt{fb=100\%})} & \textbf{33.5} & 5.0 & \textbf{49.0} & 0 & \textbf{60} & 0 & 74 \\
+\midrule
+\textsc{Qwen2.5-VL-7B} \textsc{SC@10} / \mmttcl{} (\texttt{fb=100\%} / \texttt{25\%}) & 25.0 / 23.5 / \textbf{28.0} & 25.0 / 22.5 / 25.0 & 24.0 / 21.0 / 25.0 & 0 / 2 / 0 & 64 / 22 / 42 & 0 / 0 / 0 & 36 / 70 / 70 \\
 \bottomrule
 \end{tabular}
 }

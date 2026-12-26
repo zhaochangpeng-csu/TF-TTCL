@@ -9,18 +9,18 @@ We formalize test-time rule transfer for a frozen Vision-Language Model (VLM) $\
 Directly porting text-only \tfttcl{}~\citep{zheng2026tfttcl} to VLMs degrades accuracy because unconditional text rewriting distorts visual anchors and unconditional rule injection perturbs already-confident visual predictions (quantified in Section~\ref{sec:res_causal}). \mmttcl{} therefore removes question rewriting and structures inference into two asymmetric rounds (Figure~\ref{fig:arch}, Algorithm~\ref{alg:mmttcl}):
 
 \paragraph{Round 1 (5-candidate ensemble) and selective gating (ACG).}
-Given $(I_t, q_t)$, $\mathcal{M}_\theta$ generates five memory-free native responses: one greedy \texttt{teacher} ($T{=}0.0$) and four sampled \texttt{students} ($T{=}0.7$, $\text{top-}p{=}0.9$, deterministic per-sample seeds; $\text{max\_tokens}{=}3{,}072$; greedy length retries use \texttt{presence\_penalty} $1.0 \to 1.5$). Equivalent answers are clustered; plurality yields $\hat{a}_t^{(5)}$ with support $c_t \in \{1,\dots,5\}$, breaking ties by minimum generation perplexity (\texttt{tied\_cluster\_min\_ppl}). If Round~1 is unanimous ($c_t{=}5$), \mmttcl{} exits immediately with $\hat{y}_t = \hat{a}_t^{(5)}$, consulting memory \emph{only} on disagreements ($c_t < 5$) so confident visual readings are never disturbed.
+Given $(I_t, q_t)$, $\mathcal{M}_\theta$ generates five memory-free native responses: one greedy \texttt{teacher} ($T{=}0.0$) and four sampled \texttt{students} ($T{=}0.7$, $\text{top-}p{=}0.9$, deterministic per-sample seeds; $\text{max\_tokens}{=}3{,}072$; greedy length retries increase presence penalty $1.0 \to 1.5$). Equivalent answers are clustered; plurality yields $\hat{a}_t^{(5)}$ with support $c_t \in \{1,\dots,5\}$, breaking ties by minimum generation perplexity. If Round~1 is unanimous ($c_t{=}5$), \mmttcl{} exits immediately with $\hat{y}_t = \hat{a}_t^{(5)}$, consulting memory \emph{only} on disagreements ($c_t < 5$) so confident visual readings are never disturbed.
 
 \subsection{Evidence-Backed Memory and \textsc{EviVerify-TextInject}}
 \label{sec:eviverify}
 
-A central dilemma in multimodal rule transfer is that historical visual context helps determine whether a rule is valid, yet exposing historical images to the solver invites copying irrelevant numbers or labels from past problems. \mmttcl{} resolves this tension via an explicit \emph{information isolation boundary} between verification and solving:
+A central dilemma in multimodal rule transfer is that historical visual context helps determine whether a rule is grounded, yet exposing historical images to the solver invites copying irrelevant numbers or labels from past problems. \mmttcl{} tests an explicit \emph{information isolation boundary} between verification and solving:
 
 \paragraph{Causal evidence-backed rule store $\mathcal{R}_t$.}
-Each entry $r_j = (u_j, k_j, \mathbf{e}_j, I_j, \tau_j) \in \mathcal{R}_t$ ($j < t$) stores: (i)~a JSON checklist $u_j = (\texttt{condition}, \texttt{rule})$ distilled under \texttt{visual\_checklist\_v3} ($T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$), (ii)~polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, (iii)~multimodal embedding $\mathbf{e}_j = E(I_j, q_j)$ (\textsc{Qwen3-VL-Embedding-2B}, \citealp{li2026qwen3vlembedding}), and (iv)~historical evidence $(I_j, \tau_j)$. Before writing, a deterministic scrubber strips question marks, source clauses, and OCR/choice literals, followed by a $T{=}0.0$ JSON content check.
+Each entry $r_j = (u_j, k_j, \mathbf{e}_j, I_j, \tau_j) \in \mathcal{R}_t$ ($j < t$) stores: (i)~a JSON visual checklist $u_j = (\texttt{condition}, \texttt{rule})$ ($T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$; prompts in Appendix~\ref{app:prompts}), (ii)~polarity $k_j \in \{\texttt{pos}, \texttt{neg}\}$, (iii)~shared-space rule-text embedding $\mathbf{e}_j = E(u_j)$ (\textsc{Qwen3-VL-Embedding-2B}, \citealp{li2026qwen3vlembedding}), and (iv)~historical evidence $(I_j, \tau_j)$. Before writing, a deterministic scrubber strips question marks, source clauses, and OCR/choice literals, followed by a $T{=}0.0$ JSON content-leakage check.
 
 \paragraph{Multimodal verification (\textsc{EviVerify}) and text-only injection (\textsc{TextInject}).}
-When $c_t < 5$, \mmttcl{} retrieves causal entries ($j < t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$. A frozen cross-image verifier $\mathcal{V}$ ($T{=}0.0, \text{max\_tokens}{=}320$, strict JSON) inspects \emph{both} $(I_t, q_t)$ and $(I_j, \tau_j, u_j)$ under \texttt{method\_transfer\_v2} (Appendix~\ref{app:prompts}), judging whether the \emph{reasoning procedure} transfers and whether $u_j$ is visually grounded rather than hallucinated, yielding up to one positive and one negative rule $\mathcal{U}_t$. Across the red isolation wall (Figure~\ref{fig:arch}), the Round-2 solver sees \emph{only} $(I_t, q_t)$ and $\mathcal{U}_t$---strictly excluding $I_j$ and $\tau_j$---draws five more candidates (1 greedy + 4 sampled), and pools all 10 votes via \texttt{pool10\_hard\_rule} to output $(\hat{y}_t, c_t^{(10)})$; when $\mathcal{U}_t = \emptyset$, it matches stateless \textbf{Adaptive \textsc{SC@10}}. Only \emph{after} $\hat{y}_t$ is finalized may an episode commit to $\mathcal{R}_{t+1}$: \texttt{unanimous\_only} writes $u_t^+$ when $c_t{=}5$; contrastive \texttt{hard\_only} writes $(u_t^+, u_t^-)$ when $c_t{<}5$ and $c_t^{(10)} \ge 6$.
+When $c_t < 5$, \mmttcl{} retrieves causal entries ($j < t$) via cross-modal similarity $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$. A frozen cross-image verifier $\mathcal{V}$ ($T{=}0.0, \text{max\_tokens}{=}320$, strict JSON) inspects \emph{both} $(I_t, q_t)$ and $(I_j, \tau_j, u_j)$ (Appendix~\ref{app:prompts}), judging whether the \emph{reasoning procedure} transfers and whether $u_j$ is visually grounded, yielding up to one positive and one negative rule $\mathcal{U}_t$. Across the red isolation wall (Figure~\ref{fig:arch}), the Round-2 solver sees \emph{only} $(I_t, q_t)$ and $\mathcal{U}_t$---strictly excluding $I_j$ and $\tau_j$---draws five stochastic candidates ($T{=}0.7, \text{top-}p{=}0.9$), and pools all 10 votes to output $(\hat{y}_t, c_t^{(10)})$; when $\mathcal{U}_t = \emptyset$, it matches stateless \textbf{Adaptive \textsc{SC@10}}. Only \emph{after} $\hat{y}_t$ is finalized may an episode commit to $\mathcal{R}_{t+1}$: \texttt{unanimous\_only} writes $u_t^+$ when $c_t{=}5$; contrastive \texttt{hard\_only} writes $(u_t^+, u_t^-)$ when $c_t{<}5$ and $c_t^{(10)} \ge 6$.
 
 \begin{algorithm}[t]
 \caption{\mmttcl{} (\textsc{EviVerify-TextInject})}
@@ -29,39 +29,42 @@ When $c_t < 5$, \mmttcl{} retrieves causal entries ($j < t$) with $\cos(E(I_t, q
 \begin{algorithmic}[1]
 \REQUIRE Frozen VLM $\mathcal{M}_\theta$, embedder $E$, policy $(W, \theta_{\text{cal}})$ frozen on unlabeled \texttt{cal50}, online stream $\{(I_t, q_t)\}_{t=1}^T$.
 \IF{$W = \texttt{abstain}$}
-  \STATE Run stateless \textsc{Adaptive SC@10} (\texttt{pool10\_sc}); \textbf{return}.
+  \STATE Run stateless \textsc{Adaptive SC@10}; \textbf{return}.
 \ENDIF
 \STATE $\mathcal{R}_1 \leftarrow \emptyset$.
 \FOR{$t = 1, \dots, T$}
   \STATE Sample 5 native candidates $\{a_t^{(1:5)}\} \sim \mathcal{M}_\theta(I_t, q_t)$ ($1$ greedy $T{=}0.0$, $4$ sampled $T{=}0.7$); cluster plurality $\to (\hat{a}_t^{(5)}, c_t)$.
   \IF{$c_t = 5$}
     \STATE $\hat{y}_t \leftarrow \hat{a}_t^{(5)}$ \hfill $\triangleright$ Asymmetric confidence early exit
-    \STATE If $W{=}\texttt{unanimous\_only}$, distill, scrub, and commit $r_t^+$.
+    \STATE If $W{=}\texttt{unanimous\_only}$, distill, scrub, and commit $r_t^+$ with $\mathbf{e}_t{=}E(u_t^+)$.
   \ELSE
     \STATE Retrieve $r_j \in \mathcal{R}_t$ ($j<t$) with $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$.
     \STATE Verify via $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$ ($T{=}0.0$) $\to$ text-only $\mathcal{U}_t$ ($\le$1 pos, 1 neg).
-    \STATE Sample $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$ \textbf{without} $(I_j, \tau_j)$; 10-vote cluster plurality $\to (\hat{y}_t, c_t^{(10)})$.
+    \STATE Sample 5 Round-2 candidates $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$ ($T{=}0.7$) \textbf{without} $(I_j, \tau_j)$; 10-vote plurality $\to (\hat{y}_t, c_t^{(10)})$.
     \STATE If $W{=}\texttt{hard\_only}$ and $c_t^{(10)} \ge 6$, distill \& commit $(r_t^+, r_t^-)$.
   \ENDIF
 \ENDFOR
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Zero-Label Policy Selection: \texttt{v1} \autottcl{} vs.\ \texttt{v2} SDC}
+\subsection{Zero-Label Policy Selection and 1-Bit Feedback Extension}
 \label{sec:controllers}
 
-Choosing between \texttt{unanimous\_only}, \texttt{hard\_only}, and abstention without peeking at test labels requires an unlabeled controller. We maintain a strict version boundary between our Git-preregistered \texttt{v1} controller and a post-hoc \texttt{v2} improvement motivated by our confirmatory audit:
+Choosing between \texttt{unanimous\_only}, \texttt{hard\_only}, and abstention without peeking at test labels requires an unlabeled controller. We maintain a strict version boundary between Git-preregistered \texttt{v1} and post-hoc \texttt{v2}:
 
 \paragraph{Preregistered \texttt{v1} (\autottcl{}).}
-Each $(\text{model}, \text{domain})$ cell executes two unlabeled 50-item calibration runs (\texttt{cal50}: \texttt{unan} and \texttt{hard}) and freezes $\theta_{\text{cal}}$ by maximizing $F_1$ between retrieval cosine similarity and $\mathcal{V}$'s binary accept/reject labels. Locked thresholds ($\theta_{\text{syc}}{=}0.30$, $\text{acc}_{\text{syc}}{=}0.85$, $F_{1,\min}{=}0.25$, $F_{1,\text{sharp}}{=}0.65$) route cells into three regimes:
+Each $(\text{model}, \text{domain})$ cell executes two unlabeled 50-item calibration runs (\texttt{cal50}: \texttt{unan} and \texttt{hard}) and freezes $\theta_{\text{cal}}$ by maximizing $F_1$ between retrieval cosine similarity and $\mathcal{V}$'s binary accept/reject labels. Locked thresholds ($\theta_{\text{syc}}{=}0.30$, $\text{acc}_{\text{syc}}{=}0.85$, $F_{1,\min}{=}0.25$, $F_{1,\text{sharp}}{=}0.65$) route cells into:
 (i)~\emph{Regime~I} ($\theta_{\text{unan}}{<}0.30$ or $\text{accept}_{\text{unan}}{>}0.85$): forbid \texttt{hard\_only}, keeping \texttt{unanimous\_only} only if $F_{1,\text{unan}} \ge 0.25$ else abstaining to \textsc{Adaptive SC@10};
-(ii)~\emph{Regime~II} ($F_{1,\text{hard}}{<}0.65$): select \texttt{unanimous\_only};
-(iii)~\emph{Regime~III} ($F_{1,\text{hard}}{\ge}0.65$): enable contrastive \texttt{hard\_only}.
+(ii)~\emph{Regime~II} ($F_{1,\text{hard}}{<}0.65$): \texttt{unanimous\_only};
+(iii)~\emph{Regime~III} ($F_{1,\text{hard}}{\ge}0.65$): contrastive \texttt{hard\_only}.
 
-\paragraph{Structural flaw in \texttt{v1} $F_1$ and \texttt{v2} Synthetic Decoy Calibration (\textsc{MM-TTCL-SDC}).}
+\paragraph{\texttt{v1} $F_1$ flaw and post-hoc \texttt{v2} Synthetic Decoy Calibration (\textsc{MM-TTCL-SDC}).}
 An always-accept threshold ($\theta{=}0$) automatically achieves
 \begin{equation}
   F_1(\theta{=}0) = \frac{2p}{1 + p},
   \label{eq:f1_bound}
 \end{equation}
-where $p$ is the verifier acceptance rate on \texttt{cal50}. When a verifier accepts nearly all candidate rules (e.g., $p{=}0.89$ on \textsc{Gemma-3-12B} \textsc{ScreenSpot}), Eq.~\eqref{eq:f1_bound} mechanically inflates $F_1 \ge 0.942$, defeating \texttt{v1}'s $F_{1,\min}{=}0.25$ guard even when $\mathcal{V}$ has near-zero discriminative power. To fix this without labels, \textbf{\textsc{MM-TTCL-SDC} (\texttt{v2})} pairs unlabeled \texttt{cal50} queries with lowest-cosine cross-cluster historical rules (guaranteed non-transferable synthetic decoys) and queries $\mathcal{V}$ to directly measure decoy false-positive rate $\text{FPR}_{\text{decoy}}$, matched acceptance $\text{TPR}_{\text{match}}$, Youden's $J = \text{TPR}_{\text{match}} - \text{FPR}_{\text{decoy}}$, and thresholded balanced accuracy $\text{BalAcc}(\theta_{\text{sdc}})$. Locked \texttt{v2} defaults ($\text{FPR}_{\text{decoy}} > 0.35$ or $J < 0.20$) trigger abstention to \textsc{Adaptive SC@10} without relying on base-rate-sensitive $F_1$ or domain-specific cosine cutoffs. We report \texttt{v1} and \texttt{v2} strictly separately throughout.
+where $p$ is $\mathcal{V}$'s acceptance rate on \texttt{cal50}. Under high acceptance (e.g., $p{=}0.89$ on \textsc{Gemma-3-12B} \textsc{ScreenSpot}), Eq.~\eqref{eq:f1_bound} inflates $F_1 \ge 0.942$, bypassing \texttt{v1}'s $F_{1,\min}{=}0.25$ guard despite near-zero discriminability. To probe separation without labels, \textbf{\textsc{MM-TTCL-SDC} (\texttt{v2})} pairs unlabeled \texttt{cal50} queries with lowest-cosine cross-cluster rules (synthetic decoys) to measure decoy false-positive rate $\text{FPR}_{\text{decoy}}$ and choose $\theta_{\text{sdc}} = \arg\max_\theta \text{BalAcc}(\theta)$, where $\text{BalAcc}(\theta) = \tfrac{1}{2}\big(\frac{|\{s \ge \theta : v{=}1\}|}{|\{v{=}1\}|} + \frac{|\{s < \theta : v{=}0\}|}{|\{v{=}0\}|}\big)$ over combined matched+decoy verifier labels $v \in \{0,1\}$. Whereas raw $J_{\text{raw}} = \text{TPR}_{\text{match}} - \text{FPR}_{\text{decoy}}$ is diluted by $\sim (K{-}1)/K$ cross-skill pairs below $\theta_{\text{sdc}}$, \textbf{threshold-gated Youden's $J$}, $J_{\text{gated}}(\theta_{\text{sdc}}) = \text{TPR}_{\text{match}}(\cos \ge \theta_{\text{sdc}}) - \text{FPR}_{\text{decoy}}$, evaluates discriminability above the active gate. Locked defaults ($\text{FPR}_{\text{decoy}} > 0.35$ or $J_{\text{gated}} < 0.20$) abstain to \textsc{SC@10}; non-abstained cells unlock \texttt{hard\_only} if $\text{FPR}_{\text{decoy}}^{\text{hard}} \le 0.25$ and $J_{\text{gated}}^{\text{hard}} \ge 0.35$, else \texttt{unanimous\_only}.
+
+\paragraph{1-bit feedback mode (\textsc{VisConv-200}).}
+When pass/fail verification is active ($\text{fb}{>}0$), wrong priors can cause unanimous Round-1 errors; hence \emph{every} memory arm retrieves verified memory upfront into Round~1 (keeping ACG early exit on agreement, else 10-vote pooling). Post-decision, monitored episodes see only 1-bit $\text{pass}\in\{0,1\}$ (zero gold letters): passing writes a positive rule, failing writes an \texttt{"Avoid ..."} pitfall, and unmonitored $\text{fb}{=}25\%$ episodes revert to $5/5$ self-consensus writes (Appendix~\ref{app:visconv}).

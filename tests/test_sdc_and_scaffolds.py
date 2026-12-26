@@ -50,6 +50,18 @@ class TestSDC(unittest.TestCase):
         self.assertEqual(dec.selected_write_scope, "hard_only")
         self.assertEqual(dec.selected_min_positive_support, 6)
 
+    def test_multiskill_gated_j_unlocks_cleanly(self) -> None:
+        # Replicates Qwen3-VL-8B SQA-New (4 skills): only 11/63 (~17.5%) all-candidate matches
+        # pass V, yet 100% of candidates >= theta_sdc pass V while 0/59 decoys pass V!
+        matches = [(0.45, True)] * 11 + [(0.20, False)] * 52
+        decoys = [(0.15, False)] * 59
+        stats = compute_sdc_stats(matches, decoys)
+        self.assertLess(stats.youden_j, 0.20)  # raw unthresholded J is conservative
+        self.assertAlmostEqual(stats.youden_j_gated, 1.0, places=3)  # gated J is 1.000!
+        dec = select_sdc_policy(stats)
+        self.assertEqual(dec.regime, "sdc_discriminative_unanimous")
+        self.assertFalse(dec.sycophancy_flagged)
+
     def test_legacy_auto_policy_preserved(self) -> None:
         # Ensure backward compatibility of legacy tests
         u = CalStats(0.15, 0.98, 0.96, 96, 4, "/tmp/u.json", "a" * 64)

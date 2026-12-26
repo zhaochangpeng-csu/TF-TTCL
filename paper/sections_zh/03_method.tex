@@ -20,13 +20,13 @@
 多模态规则迁移的核心两难在于：历史图像与轨迹有助于判断规则是否真实可靠，但若将历史图像直接交给求解器，模型可能照搬旧图中的具体数字或选项标签。\mmttcl{} 在验证与求解之间设立显式的\emph{信息隔离边界}以解耦二者：
 
 \paragraph{因果证据规则库 $\mathcal{R}_t$。}
-每条历史条目 $r_j = (u_j, k_j, \mathbf{e}_j, I_j, \tau_j) \in \mathcal{R}_t$（$j < t$）保存：(i)~按 \texttt{visual\_checklist\_v3} 提炼的结构化 JSON 视觉检查规则 $u_j = (\texttt{condition}, \texttt{rule})$（摘要器 $T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$）；(ii)~极性 $k_j \in \{\texttt{pos}, \texttt{neg}\}$；(iii)~由 \textsc{Qwen3-VL-Embedding-2B}~\citep{li2026qwen3vlembedding} 编码的图文向量 $\mathbf{e}_j = E(I_j, q_j)$；(iv)~历史视觉证据，即源图像 $I_j$ 与源推理轨迹 $\tau_j$。入库前先经确定性清洗去除问号、原题干与 OCR/选项字面量，再经 $T{=}0.0$ JSON 内容审计过滤泄露原题的条目。
+每条历史条目 $r_j = (u_j, k_j, \mathbf{e}_j, I_j, \tau_j) \in \mathcal{R}_t$（$j < t$）保存：(i)~提炼的结构化 JSON 视觉检查规则 $u_j = (\texttt{condition}, \texttt{rule})$（摘要器 $T{=}0.7, \text{top-}p{=}0.9, \text{max\_tokens}{=}256$；完整提示词见附录~\ref{app:prompts}）；(ii)~极性 $k_j \in \{\texttt{pos}, \texttt{neg}\}$；(iii)~由 \textsc{Qwen3-VL-Embedding-2B}~\citep{li2026qwen3vlembedding} 在共享多模态空间编码的纯文本规则向量 $\mathbf{e}_j = E(u_j)$；(iv)~历史视觉证据，即源图像 $I_j$ 与源推理轨迹 $\tau_j$。入库前先经确定性清洗去除问号、原题干与 OCR/选项字面量，再经 $T{=}0.0$ JSON 内容审计过滤泄露原题的条目。
 
 \paragraph{跨图多模态验证（\textsc{EviVerify}）。}
-当 $c_t < 5$ 时，系统计算查询向量 $\mathbf{e}_t = E(I_t, q_t)$，按余弦相似度检索满足 $\cos(\mathbf{e}_t, \mathbf{e}_j) \ge \theta_{\text{cal}}$ 的因果条目（$j < t$）。冻结跨图验证器 $\mathcal{V}$（$T{=}0.0, \text{max\_tokens}{=}320$，严格 JSON 输出）在 \texttt{method\_transfer\_v2} 提示下（附录~\ref{app:prompts}）同时审阅当前题 $(I_t, q_t)$ 与历史证据 $(I_j, \tau_j, u_j)$，判断\emph{推理步骤}是否可迁移（而非比较两张图是否包含相同实体或数值），并利用 $(I_j, \tau_j)$ 核对 $u_j$ 是否源于真实依据而非幻觉。通过验证的规则最多保留 1 条正向与 1 条负向，构成集合 $\mathcal{U}_t$。
+当 $c_t < 5$ 时，系统计算图文查询向量 $E(I_t, q_t)$，按跨模态余弦相似度检索满足 $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$ 的因果条目（$j < t$）。冻结跨图验证器 $\mathcal{V}$（$T{=}0.0, \text{max\_tokens}{=}320$，严格 JSON 输出）同时审阅当前题 $(I_t, q_t)$ 与历史证据 $(I_j, \tau_j, u_j)$（附录~\ref{app:prompts}），判断\emph{推理步骤}是否可迁移以及 $u_j$ 是否源于真实视觉依据，最多放行 1 条正向与 1 条负向规则，构成集合 $\mathcal{U}_t$。
 
 \paragraph{纯文本规则注入（\textsc{TextInject}）与两轮 10 票融合。}
-跨越图~\ref{fig:arch} 中的红色隔离墙后，第二轮求解器仅接收当前图像 $I_t$、问题 $q_t$ 与通过验证的纯文本规则 $\mathcal{U}_t$，严格屏蔽历史图像 $I_j$ 与轨迹 $\tau_j$。求解器再生成 5 条候选（1 贪心 + 4 采样），与第一轮 5 条候选按相同聚类计票与最小困惑度破平规则融合为 10 票结果 $(\hat{y}_t, c_t^{(10)})$（\texttt{pool10\_hard\_rule}）。每当 $\mathcal{U}_t = \emptyset$ 时，求解器自动回到与无状态 \textbf{\textsc{Adaptive SC@10}} 完全相同的提示与采样配置。
+跨越图~\ref{fig:arch} 中的红色隔离墙后，第二轮求解器仅接收当前图像 $I_t$、问题 $q_t$ 与通过验证的纯文本规则 $\mathcal{U}_t$，严格屏蔽历史图像 $I_j$ 与轨迹 $\tau_j$。求解器再生成 5 条采样候选（$T{=}0.7, \text{top-}p{=}0.9$），与第一轮 5 条候选按相同聚类计票与最小困惑度破平规则融合为 10 票结果 $(\hat{y}_t, c_t^{(10)})$。每当 $\mathcal{U}_t = \emptyset$ 时，求解器自动回到与无状态 \textbf{\textsc{Adaptive SC@10}} 完全相同的提示与采样配置。
 
 \paragraph{预测后严格因果写入。}
 仅在最终预测 $\hat{y}_t$ 锁定之后，样本才允许写入 $\mathcal{R}_{t+1}$：在 \texttt{unanimous\_only} 策略下，仅首轮全票样本（$c_t{=}5$）提炼正向规则 $u_t^+$；在对比式 \texttt{hard\_only} 策略下，首轮分歧且 10 票多数支持度 $c_t^{(10)} \ge 6$ 的样本同时提炼正向规则 $u_t^+$ 与对比负向避坑规则 $u_t^-$。
@@ -49,7 +49,7 @@
   \ELSE
     \STATE 因果检索 $r_j \in \mathcal{R}_t$（$j<t$）满足 $\cos(E(I_t, q_t), \mathbf{e}_j) \ge \theta_{\text{cal}}$。
     \STATE 跨图验证 $\mathcal{V}(I_t, q_t, I_j, \tau_j, u_j)$（$T{=}0.0$）$\to$ 纯文本集合 $\mathcal{U}_t$（$\le$1 正 1 负）。
-    \STATE 在\textbf{隔离} $(I_j, \tau_j)$ 条件下采样 $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$；10 票聚类得 $(\hat{y}_t, c_t^{(10)})$。
+    \STATE 在\textbf{隔离} $(I_j, \tau_j)$ 条件下采样 5 条第二轮候选 $\{a_t^{(6:10)}\} \sim \mathcal{M}_\theta(I_t, q_t, \mathcal{U}_t)$（$T{=}0.7$）；10 票聚类得 $(\hat{y}_t, c_t^{(10)})$。
     \STATE 若 $W{=}\texttt{hard\_only}$ 且 $c_t^{(10)} \ge 6$，提炼并提交对比规则 $(r_t^+, r_t^-)$。
   \ENDIF
 \ENDFOR
@@ -64,10 +64,13 @@
 \paragraph{预注册 \texttt{v1}（\autottcl{}）。}
 每个（模型，任务域）单元在独立的 50 题无标签校准流（\texttt{cal50}）上运行 \texttt{unan} 与 \texttt{hard} 两遍校准，以最大化检索余弦相似度与验证器 $\mathcal{V}$ 二值放行判决之间的 $F_1$ 冻结阈值 $\theta_{\text{cal}}$，并按锁定参数（$\theta_{\text{syc}}{=}0.30$、$\text{acc}_{\text{syc}}{=}0.85$、$F_{1,\min}{=}0.25$、$F_{1,\text{sharp}}{=}0.65$）分派三类工作区：(i)~\emph{Regime~I}（$\theta_{\text{unan}}{<}0.30$ 或放行率 $>0.85$）：禁用 \texttt{hard\_only}，仅在 $F_{1,\text{unan}} \ge 0.25$ 时保留 \texttt{unanimous\_only}，否则弃权回退至 \textsc{Adaptive SC@10}；(ii)~\emph{Regime~II}（$F_{1,\text{hard}}{<}0.65$）：采用 \texttt{unanimous\_only}；(iii)~\emph{Regime~III}（$F_{1,\text{hard}}{\ge}0.65$）：启用对比式 \texttt{hard\_only}。
 
-\paragraph{\texttt{v1} $F_1$ 下界缺陷与 \texttt{v2} 合成诱饵校准（\textsc{MM-TTCL-SDC}）。}
+\paragraph{\texttt{v1} $F_1$ 下界缺陷与事后 \texttt{v2} 合成诱饵校准（\textsc{MM-TTCL-SDC}）。}
 全放行阈值（$\theta{=}0$）在数学上必然获得下界
 \begin{equation}
   F_1(\theta{=}0) = \frac{2p}{1 + p},
   \label{eq:f1_bound}
 \end{equation}
-其中 $p$ 为验证器在 \texttt{cal50} 上的放行率。当验证器对候选规则几乎全盘放行时（如 \textsc{Gemma-3-12B} 在 \textsc{ScreenSpot} 上 $p{=}0.89$），式~\eqref{eq:f1_bound} 会机械地将 $F_1$ 抬高至 $\ge 0.942$，从而绕过 \texttt{v1} 的 $F_{1,\min}{=}0.25$ 保护阈值，即便验证器并无真实判别力。为此，\textbf{\textsc{MM-TTCL-SDC}（\texttt{v2}）} 将无标签 \texttt{cal50} 查询与跨簇最低余弦历史规则（无需任何金标即可确认为不可迁移的合成诱饵）配对，直接测量验证器的诱饵假阳性率 $\text{FPR}_{\text{decoy}}$、匹配放行率 $\text{TPR}_{\text{match}}$、基率不变的约登指数 $J = \text{TPR}_{\text{match}} - \text{FPR}_{\text{decoy}}$ 以及阈值化平衡准确率 $\text{BalAcc}(\theta_{\text{sdc}})$。锁定默认规则（$\text{FPR}_{\text{decoy}} > 0.35$ 或 $J < 0.20$）在无须依赖高基率敏感 $F_1$ 或跨领域余弦硬阈值的前提下触发安全弃权，回退至 \textsc{Adaptive SC@10}。后文始终严格分列 \texttt{v1} 与 \texttt{v2} 的结果。
+其中 $p$ 为验证器在 \texttt{cal50} 上的放行率。当验证器几乎全盘放行时（如 \textsc{Gemma-3-12B} 在 \textsc{ScreenSpot} 上 $p{=}0.89$），式~\eqref{eq:f1_bound} 会机械地将 $F_1$ 抬高至 $\ge 0.942$，绕过 \texttt{v1} 的 $F_{1,\min}{=}0.25$ 保护阈值。为此，\textbf{\textsc{MM-TTCL-SDC}（\texttt{v2}）} 将无标签 \texttt{cal50} 查询与跨簇最低余弦历史规则（合成诱饵）配对，直接测量诱饵假阳性率 $\text{FPR}_{\text{decoy}}$ 并求取 $\theta_{\text{sdc}} = \arg\max_\theta \text{BalAcc}(\theta)$，其中 $\text{BalAcc}(\theta) = \tfrac{1}{2}\big(\frac{|\{s \ge \theta : v{=}1\}|}{|\{v{=}1\}|} + \frac{|\{s < \theta : v{=}0\}|}{|\{v{=}0\}|}\big)$ 定义在合并后的匹配+诱饵验证器标签 $v \in \{0,1\}$ 上。由于原始 $J_{\text{raw}} = \text{TPR}_{\text{match}} - \text{FPR}_{\text{decoy}}$ 会被低于 $\theta_{\text{sdc}}$ 的 $\sim (K{-}1)/K$ 跨技能对稀释，我们采用\textbf{阈值门控约登指数} $J_{\text{gated}}(\theta_{\text{sdc}}) = \text{TPR}_{\text{match}}(\cos \ge \theta_{\text{sdc}}) - \text{FPR}_{\text{decoy}}$。锁定默认规则（$\text{FPR}_{\text{decoy}} > 0.35$ 或 $J_{\text{gated}} < 0.20$）触发弃权回退至 \textsc{SC@10}；通过筛选的单元在 $\text{FPR}_{\text{decoy}}^{\text{hard}} \le 0.25$ 且 $J_{\text{gated}}^{\text{hard}} \ge 0.35$ 时解锁 \texttt{hard\_only}，否则采用 \texttt{unanimous\_only}。
+
+\paragraph{1-bit 反馈模式（\textsc{VisConv-200}）。}
+当外部对/错环境核验开启（$\text{fb}{>}0$）时，错误预训练先验可能导致首轮全票误答；因此\emph{全部}记忆臂（\mmttcl{}、消融与三类竞品）统一在第一轮前即检索已验证记忆（仍保留首轮全票 ACG 早退，分歧则入 10 票融合）。预测锁定后，受监控样本仅观察 1-bit $\text{pass} \in \{0,1\}$（绝不提供金标字母或规范提示）：通过则写正向规则，失败则写 \texttt{"Avoid ..."} 避坑规则；$\text{fb}{=}25\%$ 中未受监控样本回退至 $5/5$ 自共识写入（完整提示见附录~\ref{app:visconv}）。

@@ -20,11 +20,11 @@
 \paragraph{无状态与记忆基线阶梯。}
 每个主确证单元均报告完整基线阶梯：无约束单次 \textsc{Vanilla VLM}（仅原图、原题与必要答案格式要求，去除 Teacher 角色与字数限制）、结构化单次 \textsc{Greedy}、无状态 \textsc{SC@5}、\textsc{Adaptive SC@10}（一致时 5 候选，分歧时最多 10 候选）及 \textsc{Adaptive SC@15}。外部记忆竞品包括 \textsc{MM-DynamicCheatsheet}~\citep{suzgun2026dynamiccheatsheet}、\textsc{MM-ExpeL}~\citep{zhao2024expel} 与 \textsc{MM-ReMem}~\citep{wei2025evomemory}（均严格因果、无标签，经 \textsc{Qwen3-VL-Embedding-2B} 检索 $\text{top-}k{=}3$），我们同时报告预注册的 \textsc{SC@5} 脚手架及对齐的 \textsc{ACG+SC@10} 重跑结果（完整适配参数见附录~\ref{app:prompts}）。
 
-\paragraph{三项受控因果归因协议。}
-为将真实规则内容的贡献从二次作答机会、提示脚手架与视觉证据角色中彻底剥离，我们执行三项定向反事实审计：
-(1)~\textbf{固定首轮候选反事实重放（$N{=}208$）：} 针对主确证池中 \autottcl{} 实际注入规则的全部 $208$ 个模型--题目对，冻结归档的同一组首轮 5 候选，采用绑定 \texttt{sample\_id} 的确定性种子重放 7 组受控第二轮臂：\texttt{A}（无规则）、\texttt{A2}（无规则重复性检验）、\texttt{B}（真实已验证纯文本规则）、\texttt{C}（严格因果随机历史规则 $j{<}t$，取 3 次抽样均值）、\texttt{D}（任务匹配静态检查表）、\texttt{E}（空格式外壳）以及 \texttt{F}（已验证文本规则\emph{附加}历史图像 $I_j$ 与轨迹 $\tau_j$，刻意打破求解器信息隔离墙）。
+\paragraph{受控因果归因协议。}
+为将真实规则内容的贡献从二次作答机会、提示脚手架与视觉证据角色中彻底剥离，我们执行两项核心反事实审计：
+(1)~\textbf{固定首轮候选反事实重放（$N{=}208$）：} 针对主确证池中 \autottcl{} 实际注入规则的全部 $208$ 个模型--题目对，冻结归档的同一组首轮 5 候选，采用绑定 \texttt{sample\_id} 的确定性种子重放 5 组核心第二轮臂：\texttt{A}（无规则）、\texttt{D}（任务匹配静态检查表）、\texttt{C}（严格因果随机历史规则 $j{<}t$，取 3 次抽样均值）、\texttt{B}（真实已验证纯文本规则）以及 \texttt{F}（已验证文本规则\emph{附加}历史图像 $I_j$ 与轨迹 $\tau_j$，刻意打破求解器信息隔离墙）；重复性检验 \texttt{A2} 与空壳检验 \texttt{E} 见附录~\ref{app:confirmatory_cells}。
 (2)~\textbf{验证器视觉证据消融：} 在全部 6 个主确证单元的固定匹配/诱饵规则对上，对比 $\mathcal{V}$ 的四种视觉输入：\texttt{text\_only\_curr\_img}、\texttt{hist\_img\_no\_trace}、\texttt{full\_evi\_verify} 以及用无关历史图替换原历史图的负对照 \texttt{mismatched\_hist\_img}。
-(3)~\textbf{正交 $2{\times}2$ 提示与格式因子分解：} 交叉检验推理长度限制（\texttt{len2} vs.\ \texttt{free}）与输出格式提示（\texttt{boxed} vs.\ \texttt{native}），附加 \texttt{vanilla\_free\_boxed}，同时按严格 \texttt{\textbackslash boxed\{\}} 与全文回退两种抽取口径计分。
+补充的提示长度与格式解析审计（\texttt{len2}/\texttt{free} $\times$ \texttt{boxed}/\texttt{native}）在第~\ref{sec:res_confounds} 节简述并将完整表格归入附录~\ref{app:confirmatory_cells}。
 
 \paragraph{非预训练视觉规范流（\textsc{VisConv-200}）。}
 \textsc{ScienceQA} 与 \textsc{ChartQA} 高度依赖预训练先验知识。为检验当预训练先验失效时 \mmttcl{} 能否迁移真正的新视觉规则，我们构建了 \textsc{VisConv-200}：涵盖 4 类合成视觉工作区（每块 $50$ 题：\texttt{ledger\_chart}、\texttt{route\_graph}、\texttt{sensor\_panel}、\texttt{signal\_matrix}）的 $200$ 道四选题，每类工作区由未写入提示词的隐含视觉规范决定答案。实验扫描 1-bit 二值对/错环境反馈比例（$\text{fb} \in \{0\%, 25\%, 100\%\}$，提示词严格零规范提示、零真值泄露），系统对比无状态基线、同脚手架记忆竞品、\mmttcl{} 及乱序流。

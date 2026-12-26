@@ -4,30 +4,30 @@
 \subsection{Mechanistic Synthesis}
 \label{sec:disc_synth}
 
-Our evidence tiers resolve the two questions in Section~\ref{sec:intro}. On pretrained VQA benchmarks (\textsc{ScienceQA-NewSkills}, \textsc{ChartQA}, \textsc{ScreenSpot-Workflow}), revisiting a disagreeing image with a transferred text rule yields no average gain over stateless \textsc{Adaptive SC@10} despite $35\%$ more calls and $59\%$ more input tokens. Fixed-candidate replay explains why: verified rules raise Round-2 accuracy over bare re-sampling across all $208$ injected pairs, yet static checklists and causal random rules capture nearly the entire margin---acting mainly as structured re-inspection nudges when the VLM already possesses the skill.
+Our evidence resolves both questions in Section~\ref{sec:intro}. On pretrained VQA benchmarks, revisiting a disagreeing image with an oracle-free text rule yields no average gain over stateless \textsc{Adaptive SC@10} despite $35\%$ more calls and $59\%$ more tokens: fixed-candidate replay ($N{=}208$) shows verified rules beat bare re-sampling, yet static checklists and random rules capture nearly the entire margin as structured re-inspection nudges (partly offsetting the 2-sentence Teacher cap).
 
-Yet \mmttcl{}'s architectural separation is mechanistically active: substituting an unrelated historical image halves verifier Youden's $J$ across every model family, proving $\mathcal{V}$ causally inspects Image~2 (with full \textsc{EviVerify} minimizing decoy FPR); removing solver isolation (\texttt{Arm F}) causes verbatim numeric/letter copying on \textsc{Gemma-3-12B} and \textsc{ChartQA} while unlocking 1-shot analogy on \textsc{Qwen2.5-7B SQA-New}; and \textsc{VisConv-200} marks the epistemic boundary where external 1-bit feedback enables continual rule transfer that stateless voting cannot match.
+Yet \mmttcl{}'s architectural separation is mechanistically active: unrelated historical images halve verifier Youden's $J$ across all families (confirming $\mathcal{V}$ inspects Image~2, with \textsc{EviVerify} minimizing decoy FPR on 5/6 cells without raising pooled $J$ over text-only checks); breaking isolation (\texttt{Arm F}) causes verbatim copying on \textsc{Gemma-3-12B} and \textsc{ChartQA} while unlocking 1-shot analogy on \textsc{Qwen2.5-7B SQA-New}; and \textsc{VisConv-200} marks the epistemic boundary where 1-bit feedback enables continual transfer on \textsc{Qwen3-VL-8B} ($5.0\% \to 49.0\%$ within blocks) while remaining capacity-limited on \textsc{Qwen2.5-VL-7B}.
 
 \subsection{Practical Controls for Evaluating Test-Time Memory Agents}
 \label{sec:controls}
 
-Our confound audits highlight five concrete controls to separate genuine memory transfer from inference or formatting artifacts:
-(1)~\textbf{Report the stateless frontier and observed cost:} Include 1-call \textsc{Vanilla VLM}, prompt-matched \textsc{Greedy}, and \textsc{Adaptive SC@K} with observed calls, tokens, and calibration cost; brevity-constrained baselines inflate apparent gains.
-(2)~\textbf{Match voting scaffolds:} Evaluate competitors on the same \textsc{ACG+SC@10} scaffold rather than pitting 10-candidate gated systems against 5-candidate baselines.
-(3)~\textbf{Run fixed-candidate replay with placebos:} Hold Round-1 votes fixed across no-rule, static checklist, and causal random rules ($j{<}t$) to isolate rule value.
-(4)~\textbf{Audit answer extraction:} Report strict marker-based and full-text fallback accuracy with unparsed rates.
-(5)~\textbf{Probe decoy separation without labels:} Test verifiers on mismatched decoys (\textsc{SDC}) to flag high-acceptance sycophancy inflating $F_1 \ge 2p/(1{+}p)$.
+Our audits yield five evaluation controls:
+(1)~\textbf{Stateless frontier:} Report 1-call \textsc{Vanilla VLM}, \textsc{Greedy}, and \textsc{Adaptive SC@K} with calls, tokens, and calibration cost.
+(2)~\textbf{Matched scaffolds:} Evaluate competitors on identical \textsc{ACG+SC@10} scaffolds.
+(3)~\textbf{Fixed-candidate replay:} Freeze Round-1 votes across no-rule, static checklist, and causal random rules ($j{<}t$).
+(4)~\textbf{Extraction audit:} Report strict and fallback accuracy with unparsed rates.
+(5)~\textbf{Zero-label decoy probe:} Score verifiers on mismatched decoys (\textsc{SDC}) to flag $F_1 \ge 2p/(1{+}p)$ sycophancy.
 
 \subsection{Limitations and Claim Boundaries}
 \label{sec:limitations}
 
-Four scope conditions bound our claims (disclosures in Appendix~\ref{app:transparency}):
-(1)~\emph{Model scale:} Our Hygon evaluation spans 3B--12B open VLMs; frontier models ($>70\text{B}$) may verify and execute rules more reliably.
-(2)~\emph{Horizon and task structure:} Confirmatory streams have $200$ queries and \textsc{ScreenSpot-Workflow} tests single-step grounding; longer horizons ($10^3$--$10^4$) or multi-step stateful environments with execution feedback may shift the frontier.
-(3)~\emph{Unthresholded \texttt{v2} SDC gate:} While \mmttclsdc{} flags every high-FPR verifier, its unthresholded $J{<}0.20$ gate is conservative on $K$-skill streams where $\text{TPR}_{\text{match}} \lesssim 1/K$; calibrating $J$ above $\theta_{\text{sdc}}$ is a clear next step.
-(4)~\emph{Serving stack and baseline scope:} \textsc{InternVL3-2B/8B-hf} failed \texttt{vllm} preflight and were replaced by \textsc{Gemma-3-4B/12B-IT} before preregistration; minor FP16 batching variance appeared on 3B/7B runs; and competitors reflect our label-free VLM adaptations.
+Four scope conditions bound our claims (Appendix~\ref{app:transparency}):
+(1)~\emph{Model scale:} Evaluation spans 3B--12B open VLMs; frontier models ($>70\text{B}$) may verify and execute rules more reliably.
+(2)~\emph{Horizon \& tasks:} Confirmatory streams have $200$ queries and \textsc{ScreenSpot} tests single-step grounding; longer horizons ($10^3$--$10^4$) or stateful environments may shift the frontier.
+(3)~\emph{Post-hoc \texttt{v2} SDC \& synthetic \textsc{VisConv-200}:} Threshold-gated \mmttclsdc{} ($J_{\text{gated}}$) merits prospective preregistration on unseen domains, and \textsc{VisConv-200} should be complemented by real-world stateful benchmarks.
+(4)~\emph{Serving \& baselines:} \textsc{InternVL3-2B/8B-hf} failed \texttt{vllm} preflight (replaced by \textsc{Gemma-3} pre-preregistration); FP16 batching ($5\text{--}8.5\%$ flips on 3B/7B) sets a sub-1\pp{} noise floor; competitors reflect label-free VLM adaptations.
 
 \subsection{Conclusion}
 \label{sec:conclusion}
 
-We introduced \mmttcl{}, pairing asymmetric confidence gating, decoupled cross-image verification with text-only solver injection, and zero-label calibration. Across preregistered evaluation, fixed-candidate replay, visual and prompt-format ablations, and \textsc{VisConv-200}, we established both why oracle-free text rules fail to beat stateless re-sampling on pretrained 3B--12B benchmarks and how cross-image verification, solver isolation, decoy calibration, and 1-bit feedback govern rule transfer.
+We introduced \mmttcl{}, pairing asymmetric confidence gating, decoupled cross-image verification with text-only injection, and zero-label calibration. Across preregistered streams, counterfactual replay, visual/format audits, and \textsc{VisConv-200}, we established why oracle-free text rules fail to beat stateless voting on pretrained 3B--12B VQA and how verification, isolation, decoy calibration, and 1-bit feedback govern continual transfer.

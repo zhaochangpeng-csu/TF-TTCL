@@ -30,10 +30,10 @@
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\floatsep}{6pt plus 2pt minus 2pt}
-\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{6pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{6pt plus 1pt minus 1pt}
+\setlength{\floatsep}{5pt plus 1pt minus 1pt}
+\setlength{\dblfloatsep}{5pt plus 1pt minus 1pt}
 
 \icmltitlerunning{MM-TTCL for Selective Rule Transfer in Vision-Language Models}
 
@@ -57,7 +57,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Test-time continual learning aims to improve frozen Vision-Language Models (VLMs) by distilling past predictions into reusable rules without labels or gradient updates. Transferring rules across images, however, poses a visual-interference dilemma: verifying whether a past procedure transfers requires inspecting the historical image, whereas exposing the solver to that image causes verbatim answer copying. We introduce \mmttcl{}, an inference-time architecture decoupling cross-image multimodal verification from text-only rule injection, paired with uncertainty-gated execution and zero-label synthetic decoy calibration (\mmttclsdc{}). In a Git-preregistered study across three VLM families (\textsc{Qwen2.5-VL}, \textsc{Qwen3-VL}, \textsc{Gemma-3}; $N{=}1{,}200$ primary, $N{=}800$ safety, $N{=}200$ GUI), oracle-free \autottcl{} achieves $86.17\%$ versus $86.25\%$ for stateless \textsc{Adaptive SC@10} ($-0.08\pp$, $p_{\text{Holm}}{=}1.0$) at $35\%$ more calls, and equalizing voting scaffolds lifts \textsc{MM-DynamicCheatsheet} from $83.42\%$ to $87.33\%$. Fixed-candidate counterfactual replay ($N{=}208$) resolves this aggregate null: verified rules raise accuracy on injected disagreements ($+6.73\pp$ vs.\ no-rule re-sampling, $p{=}0.0125$; $+6.52\pp$ on open-ended \textsc{ChartQA}), breaking solver isolation degrades performance up to $-16.33\pp$ via visual copying, and visual ablations prove cross-image verifier inspection. Finally, on a non-pretrained visual-convention benchmark (\textsc{VisConv-200}), oracle-free memory fails ($11.5\%$), whereas 1-bit pass/fail feedback lifts \mmttcl{} to $33.5\%$ ($+25.5\pp$ over \textsc{SC@10}), delineating real rule transfer from prompt, parser, and scaffold confounds.
+Test-time continual learning aims to improve frozen Vision-Language Models (VLMs) by distilling past predictions into reusable rules without labels or gradient updates, but poses an asymmetric visual dilemma: verifying a past rule benefits from inspecting the historical image, whereas showing that image to the solver risks verbatim answer copying. We introduce \mmttcl{}, a falsifiable inference-time architecture and audit framework combining asymmetric confidence gating, decoupled cross-image verification with text-only rule injection, and zero-label calibration (\texttt{v1} \autottcl{} and post-hoc threshold-gated \texttt{v2} \mmttclsdc{}). In a Git-preregistered study across three VLM families ($N{=}1{,}200$ primary model--item pairs, $N{=}800$ 3B/4B safety pairs, $N{=}200$ GUI pairs), oracle-free \texttt{v1} matches stateless \textsc{Adaptive SC@10} ($86.17\%$ vs.\ $86.25\%$, $p_{\text{Holm}}{=}1.0$) at $35\%$ more calls, and matching voting scaffolds lifts all three competitors ($86.58\%\text{--}87.42\%$); post-hoc \texttt{v2} reaches $86.42\%$ ($+0.17\pp$ vs.\ \textsc{SC@10}) while cutting \texttt{v1} calls by $17\%$ and avoiding GUI regression via abstention. Fixed-candidate replay ($N{=}208$) and visual ablations show verified rules beat no-rule re-sampling ($+6.73\pp$, $p{=}0.0125$) while random rules capture $+5.29\pp$; breaking solver isolation yields a cross-family trade-off ($-16.33\pp$ copying on \textsc{8B ChartQA} vs.\ $+13.89\pp$ analogy on \textsc{7B SQA-New}); and cross-image verification cuts decoy false positives on 5/6 cells without raising pooled Youden's $J$. Finally, on non-pretrained visual conventions (\textsc{VisConv-200}), oracle-free memory fails ($11.5\%$), whereas 1-bit pass/fail feedback lifts \textsc{Qwen3-VL-8B} \mmttcl{} to $33.5\%$ ($5.0\% \to 49.0\%$ within blocks; $p{\le}0.0013$ vs.\ every baseline, ablation, and competitor at $\sim 2\times$ verifier calls), while \textsc{Qwen2.5-VL-7B} remains capacity-limited ($23.5\%$ vs.\ \textsc{SC@10} $25.0\%$).
 \end{abstract}
 
 \input{sections/01_intro}

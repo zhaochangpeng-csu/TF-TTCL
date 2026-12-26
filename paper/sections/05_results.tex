@@ -1,24 +1,25 @@
 \section{Experimental Results and Causal Audits}
 \label{sec:results}
 
-We report our findings in four layers: preregistered confirmatory outcomes and scaffold equalization (Section~\ref{sec:res_primary}), fixed-candidate replay and visual ablations (Section~\ref{sec:res_causal}), parsing and prompt-format confounds (Section~\ref{sec:res_confounds}), and the 1-bit feedback boundary on \textsc{VisConv-200} (Section~\ref{sec:res_visconv}).
+We report our findings in four layers: preregistered confirmatory outcomes, scaffold equalization, and post-hoc \texttt{v2} SDC (Section~\ref{sec:res_primary}); fixed-candidate replay and visual ablations (Section~\ref{sec:res_causal}); parsing and prompt-format confounds (Section~\ref{sec:res_confounds}); and the 1-bit feedback boundary on \textsc{VisConv-200} (Section~\ref{sec:res_visconv}).
 
-\subsection{Preregistered Verdict, Cost Frontier, and Scaffold Equalization}
+\subsection{Preregistered Verdict, Scaffold Equalization, and \texttt{v2} SDC}
 \label{sec:res_primary}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig2_cost_frontier_and_forest.pdf}
-  \vspace{-10pt}
+  \includegraphics[width=0.88\textwidth]{figures/fig2_cost_frontier_and_forest.pdf}
+  \vspace{-11pt}
   \caption{\textbf{Preregistered Confirmatory Cost Frontier and Contrasts ($N{=}1{,}200$ Primary; $N{=}800$ Safety; $N{=}200$ GUI).}
-  \textbf{(a)} Observed calls/query vs.\ pooled accuracy (marker area $\propto$ input tokens); moving \textsc{MM-DC} to the matched \textsc{ACG+SC@10} scaffold lifts accuracy $+3.92\pp$ to $87.33\%$ at $7.40$ calls/q.
-  \textbf{(b)} Paired contrasts showing row-level (inner) and item-clustered (outer) 95\% CIs with unified 16-test Holm $p_H$.}
+  \textbf{(a)} Observed calls/query vs.\ pooled accuracy (marker area $\propto$ input tokens); moving all three memory competitors from \textsc{SC@5} to matched \textsc{ACG+SC@10} lifts accuracy across the board.
+  \textbf{(b)} Key preregistered contrasts showing row-level (inner) and item-clustered (outer) 95\% CIs with unified 16-test Holm $p_H$ (all 18 tests in Appendix Table~\ref{tab:holm18}).}
   \label{fig:confirmatory_n1200}
+  \vspace{-4pt}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Primary Confirmatory Pool ($N{=}1{,}200$: 3 VLM Families $\times$ \textsc{ScienceQA-NewSkills} + \textsc{ChartQA}).} Preregistered rows alongside 1-call \textsc{Vanilla VLM} and scaffold-matched \textsc{ACG+SC@10} \textsc{MM-DC}. Contrasts report \autottcl{} (Rec) minus row with 400-item cluster 95\% CIs and Holm $p_H$ (primary $m{=}2$; secondary $m{=}16$).}
+\caption{\textbf{Primary Confirmatory Pool ($N{=}1{,}200$: 3 VLM Families $\times$ \textsc{ScienceQA-NewSkills} + \textsc{ChartQA}).} Preregistered rows alongside 1-call \textsc{Vanilla VLM}, full $3{\times}3$ scaffold-matched \textsc{ACG+SC@10} competitors, and post-hoc threshold-gated \texttt{v2} \mmttclsdc{}. Contrasts report \autottcl{} \texttt{v1} Recurrent (\texttt{auto\_rec}) minus row with 400-item cluster 95\% CIs and Holm $p_H$ (primary $m{=}2$; secondary $m{=}16$). Evaluation-stream costs exclude \texttt{cal50} calibration ($5.53\text{K}$ calls for \texttt{v1}; $+665$ primary decoy calls for \texttt{v2}).}
 \label{tab:confirmatory_n1200}
 \vskip 0.02in
 \resizebox{\textwidth}{!}{%
@@ -27,117 +28,126 @@ We report our findings in four layers: preregistered confirmatory outcomes and s
 \toprule
 \textbf{Method / Baseline ($N{=}1{,}200$)} & \textbf{Pooled} & \textbf{SQA-New} & \textbf{ChartQA} & \textbf{Calls/q} & \textbf{In-Tok} & \textbf{\texttt{auto\_rec} $-$ Row (Cluster CI)} & \textbf{$W/L$} & \textbf{$p_H$} \\
 \midrule
-\textsc{Vanilla VLM} (1-call, fallback / strict) & 84.17 / 79.42\% & 89.33\% & 79.00 / 69.50\% & 1.00 & 0.48M & $+2.00\pp$ (fb) & --- & --- \\
+\textsc{Vanilla VLM} (1-call, fallback / strict) & 84.17 / 79.42\% & 89.33\% & 79.00 / 69.50\% & 1.00 & 0.48M & $+2.00$ / $+6.75\pp$ & --- & --- \\
 \textsc{Greedy} (1-call structured Teacher) & 83.50\% & 88.50\% & 78.50\% & 1.00 & 0.55M & $+2.67\pp$ $[+1.33,+4.00]$ & 48 / 16 & ref \\
 \textsc{SC@5} (stateless 5-vote) & 84.83\% & 90.83\% & 78.83\% & 5.00 & 2.74M & $+1.33\pp$ $[+0.25,+2.50]$ & 33 / 17 & ref \\
 \textbf{\textsc{Adaptive SC@10}} (stateless ref.) & 86.25\% & 91.83\% & \textbf{80.67\%} & \textbf{6.18} & \textbf{3.42M} & $-0.08\pp$ $[-1.08,+0.92]$ & 17 / 18 & 1.000 (H1) \\
-\textsc{Adaptive SC@15} (stateless) & 86.08\% & \textbf{92.33\%} & 79.83\% & 7.39 & 4.12M & $+0.08\pp$ $[-0.92,+1.08]$ & 20 / 19 & 1.000 (S2) \\
+\textsc{Adaptive SC@15} (stateless) & 86.08\% & 92.33\% & 79.83\% & 7.39 & 4.12M & $+0.08\pp$ $[-0.92,+1.08]$ & 20 / 19 & 1.000 (S2) \\
 \midrule
 \textsc{MM-DC} (prereg.\ \textsc{SC@5} scaffold) & 83.42\% & 89.17\% & 77.67\% & 7.00 & 4.07M & $\mathbf{+2.75\pp}$ $[+0.92,+4.58]$ & 72 / 39 & $\mathbf{0.036^*}$ (S2) \\
 \textsc{MM-ReMem} (prereg.\ \textsc{SC@5} scaffold) & 84.67\% & 89.83\% & 79.50\% & 6.00 & 4.06M & $+1.50\pp$ $[-0.00,+3.00]$ & 60 / 42 & 1.000 (S2) \\
 \textsc{MM-ExpeL} (prereg.\ \textsc{SC@5} scaffold) & 84.83\% & 90.00\% & 79.67\% & 5.96 & 3.76M & $+1.33\pp$ $[-0.25,+2.92]$ & 53 / 37 & 1.000 (S2) \\
-\textbf{\textsc{MM-DC} (matched \textsc{ACG+SC@10})} & \textbf{87.33\%} & \textbf{94.00\%} & \textbf{80.67\%} & 7.40 & 3.91M & $-1.17\pp$ (post-hoc rerun) & --- & --- \\
+\textbf{\textsc{MM-DC} (matched \textsc{ACG+SC@10})} & \textbf{87.33\%} & 94.00\% & \textbf{80.67\%} & 7.40 & 3.91M & $-1.17\pp$ $[-2.25,-0.08]$ & 15 / 29 & $p{=}.049$ \\
+\textsc{MM-ExpeL} (matched \textsc{ACG+SC@10}) & 86.58\% & 92.50\% & \textbf{80.67\%} & 7.13 & 3.81M & $-0.42\pp$ $[-1.50,+0.67]$ & 20 / 25 & $p{=}.552$ \\
+\textsc{MM-ReMem} (matched \textsc{ACG+SC@10}) & \textbf{87.42\%} & \textbf{94.50\%} & 80.33\% & 7.14 & 3.91M & $-1.25\pp$ $[-2.42,-0.08]$ & 18 / 33 & $p{=}.049$ \\
 \midrule
 \autottcl{} \texttt{v1} (Shuffled) & 86.17\% & 92.00\% & 80.33\% & 8.20 & 5.16M & $0.00\pp$ $[-1.00,+1.00]$ & 18 / 18 & 1.000 (H2) \\
 \textbf{\autottcl{} \texttt{v1} (Recurrent)} & 86.17\% & 92.17\% & 80.17\% & 8.35 & 5.45M & --- & --- & --- \\
+\textbf{\mmttclsdc{} \texttt{v2} (Gated $J$, post-hoc)} & 86.42\% & 92.17\% & \textbf{80.67\%} & 6.91 & 3.93M & $-0.25\pp$ $[-1.25,+0.67]^\dagger$ & 15 / 18 & $p{=}.728$ \\
 \bottomrule
 \end{tabular}
 }
+\vspace{1pt}
+\footnotesize{$^\dagger$\texttt{v2} SDC vs.\ \textsc{SC@10}: $+0.17\pp$ ($8\text{W}/6\text{L}$, $p{=}0.791$, cluster CI $[-0.42,+0.83]$); post-hoc rows report raw two-sided binomial $p$.}
+\vspace{-4pt}
 \end{table*}
 
-Table~\ref{tab:confirmatory_n1200} and Figure~\ref{fig:confirmatory_n1200} summarize the preregistered primary pool ($N{=}1{,}200$; per-cell and Pix2Struct tables in Appendix~\ref{app:confirmatory_cells}):
-(1)~\textbf{H1/H2 null at higher cost:} \autottcl{} \texttt{v1} scores $86.17\%$ vs.\ $86.25\%$ for \textsc{Adaptive SC@10} (H1: $-0.08\pp$, $17\text{W}/18\text{L}$, cluster CI $[-1.08,+0.92]$, $p_H{=}1.0$) and $86.17\%$ for shuffled order (H2: $0.00\pp$, $p_H{=}1.0$), despite $35\%$ more calls ($8.35$ vs.\ $6.18$) and $59\%$ more input tokens ($5.45\text{M}$ vs.\ $3.42\text{M}$, plus $5.53\text{K}$ \texttt{cal50} calls). Notably, 1-call \textsc{Vanilla VLM} reaches $84.17\%$ fallback ($0.48\text{M}$ tokens) and hits $100.0\%$ \textsc{SQA-New} / $85.5\%$ \textsc{ChartQA} on \textsc{Qwen3-VL-8B} ($92.75\%$), beating every multi-call arm on that backbone.
-(2)~\textbf{Scaffold confound:} Under the preregistered \textsc{SC@5} scaffold, \autottcl{} beats \textsc{MM-DC} by $+2.75\pp$ ($p_{H16}{=}0.0358^*$; $0/1{,}800$ winner changes under option normalization), with $+22/33$ net wins from \textsc{8B SQA-New} alone ($199$ vs.\ $177$). Moving \textsc{MM-DC} to the identical \textsc{ACG+SC@10} scaffold improves \textbf{8/8} primary and GUI cells: primary accuracy jumps $+3.92\pp$ to $\mathbf{87.33\%}$ ($7.40$ calls/q, $3.91\text{M}$ tokens; \textsc{8B SQA-New} $88.5\% \to 98.5\%$), and \textsc{7B} \textsc{MM-ExpeL}/\textsc{ReMem} jump $+2.25\text{--}5.25\pp$ ($93.5\%/85.5\%$ and $98.0\%/85.0\%$), proving the archived gap was a voting-scaffold artifact.
-(3)~\textbf{Safety (\texttt{S3}, $N{=}800$), GUI ($N{=}200$), and \texttt{v2} SDC ($13/13$):} On \textsc{ScreenSpot-Workflow}, 1-call \textsc{Vanilla VLM} ($68.0\%$) beats \textsc{SC@10} ($67.0\%$) and \autottcl{} \texttt{v1} ($65.0\%$, $p_{H16}{=}1.0$). On \textsc{Gemma-12B ScreenSpot} ($89\%$ \texttt{cal50} acceptance), Eq.~\eqref{eq:f1_bound} inflated \texttt{v1} $F_1{=}0.942$, causing a $-5.0\pp$ drop ($42\% \to 37\%$). By contrast, \textbf{\texttt{v2} \mmttclsdc{}} flags every high-FPR verifier across all 13 cells (Appendix Table~\ref{tab:sdc_13}: \textsc{Gemma-4B Chart} $100\%$, \textsc{Qwen2.5-3B SQA} $98.3\%$, \textsc{Gemma-4B SQA} $95.0\%$, \textsc{Gemma-12B ScreenSpot} $79.5\%$, \textsc{8B/12B Chart} $43.9\%/42.0\%$), while showing unthresholded $\text{TPR}_{\text{match}}$ is conservative on 4-skill streams.
+Table~\ref{tab:confirmatory_n1200} and Figure~\ref{fig:confirmatory_n1200} summarize the primary pool ($N{=}1{,}200$; per-cell, Pix2Struct, and all 18 Holm tests in Appendix~\ref{app:confirmatory_cells}):
+(1)~\textbf{H1/H2 null at higher cost.} Preregistered \autottcl{} \texttt{v1} scores $86.17\%$ vs.\ $86.25\%$ for \textsc{Adaptive SC@10} (H1: $-0.08\pp$, $17\text{W}/18\text{L}$, CI $[-1.08,+0.92]$, $p_H{=}1.0$) and $86.17\%$ for shuffled order (H2: $0.00\pp$, $p_H{=}1.0$), despite $35\%$ more calls ($8.35$ vs.\ $6.18$) and $59\%$ more input tokens ($5.45\text{M}$ vs.\ $3.42\text{M}$, plus $5.53\text{K}$ \texttt{cal50} calls). Notably, 1-call \textsc{Vanilla VLM} reaches $84.17\%$ fallback ($0.48\text{M}$ tokens) and hits $100.0\%$ \textsc{SQA-New} / $85.5\%$ \textsc{ChartQA} on \textsc{Qwen3-VL-8B} ($92.75\%$), beating every multi-call arm on that backbone.
+(2)~\textbf{Full $3{\times}3$ scaffold equalization.} Under preregistered \textsc{SC@5}, \autottcl{} beats \textsc{MM-DC} by $+2.75\pp$ ($p_{H16}{=}0.036^*$; $0/1{,}800$ winner flips under normalization), driven by \textsc{8B SQA-New} ($199$ vs.\ $177$). Moving all three competitors to matched \textsc{ACG+SC@10} reverses the gap: \textsc{MM-DC} improves in \textbf{8/8} primary and GUI cells ($+3.92\pp$, $73\text{W}/26\text{L}$, $p{<}10^{-4}$, to $\mathbf{87.33\%}$), \textsc{MM-ExpeL} rises $+1.75\pp$ to $86.58\%$, and \textsc{MM-ReMem} rises $+2.75\pp$ to $\mathbf{87.42\%}$ (both \textsc{MM-DC} and \textsc{MM-ReMem} beat \texttt{v1} at $p{=}0.049$, and marginally exceed \textsc{SC@10} at $p{=}0.066\text{--}0.070$). Crucially, on open-ended \textsc{ChartQA}, \emph{zero} memory systems beat \textsc{SC@10} ($80.67\%$); all gains concentrate on closed-set \textsc{SQA-New} ($94.00\%$/$94.50\%$ vs.\ $91.83\%$), consistent with a general-checklist hypothesis (cf.\ \texttt{Arm D})---and both collapse on \textsc{VisConv-200} (Section~\ref{sec:res_visconv}).
+(3)~\textbf{Safety (\texttt{S3}), GUI, and post-hoc \texttt{v2} SDC.} On \texttt{S3 Safety} ($N{=}800$, Table~\ref{tab:safety_s3}), \autottcl{} trails uncalibrated \texttt{diag\_hard} ($67.88\%$ vs.\ $70.25\%$, $-2.38\pp$, $p_{H16}{=}0.859$) while its $+2.25\pp$ strict lead over \textsc{SC@10} reflects the \textsc{3B ChartQA} parsing artifact (Section~\ref{sec:res_confounds}). On \textsc{ScreenSpot-Workflow} ($N{=}200$), 1-call \textsc{Vanilla VLM} ($68.0\%$) beats \textsc{SC@10} ($67.0\%$) and \texttt{v1} ($65.0\%$, $p_{H16}{=}1.0$); on \textsc{Gemma-12B ScreenSpot} ($89\%$ \texttt{cal50} accept), Eq.~\eqref{eq:f1_bound} inflated \texttt{v1} $F_1{=}0.942$, causing a $-5.0\pp$ drop ($42\% \to 37\%$). Under locked defaults across all 13 calibration cells (Table~\ref{tab:sdc_13}), post-hoc \textbf{\texttt{v2} \mmttclsdc{}} abstains on all $10$ high-FPR, sycophantic, low-recall, and degenerate cells---recovering GUI $67.0\%$ via full abstention (trading \textsc{8B} $-1.0\pp$ to eliminate \textsc{12B}'s $-5.0\pp$ drop)---while unlocking all $3$ \textsc{SQA-New} cells (including newly executed \textsc{7B} \texttt{sdc\_hard}, $\theta{=}0.356$, $90.5\%$, $1{,}663$ calls). End-to-end, \texttt{v2} reaches $86.42\%$ (indistinguishable from \textsc{SC@10}: $+0.17\pp$, $8\text{W}/6\text{L}$, $p{=}0.79$) while cutting \texttt{v1} calls by $17.2\%$ ($8.35 \to 6.91$/q) and tokens by $27.9\%$ ($5.45\text{M} \to 3.93\text{M}$).
 
 \subsection{Causal Attribution: Replay, Verifier Visibility, and Solver Isolation}
 \label{sec:res_causal}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig3_causal_replay_and_ablation.pdf}
-  \vspace{-10pt}
+  \includegraphics[width=0.88\textwidth]{figures/fig3_causal_replay_and_ablation.pdf}
+  \vspace{-11pt}
   \caption{\textbf{Causal Mechanism Audits.}
-  \textbf{(a)} Fixed-candidate replay ($N{=}208$): verified rules (\texttt{B}, $66.8\%$) beat no-rule re-sampling (\texttt{A}, $+6.73\pp$, $p{=}0.0125$) and empty wrappers (\texttt{E}, $+7.21\pp$), while random rules (\texttt{C}, $65.4\%$) capture most of the margin; breaking isolation (\texttt{F}) drops $-16.3\pp$ on \textsc{8B ChartQA} and $-10.0\pp$ on \textsc{12B SQA} but gains $+13.9\pp$ on \textsc{7B SQA}.
-  \textbf{(b)} Verifier visual ablation across all 6 primary cells: a mismatched historical image halves Youden's $J$ ($41.2 \to 20.0$).
-  \textbf{(c)} \texttt{v1} \texttt{cal50} $F_1$ vs.\ $2p/(1{+}p)$ lower bound across all 24 calibration runs.}
+  \textbf{(a)} Core fixed-candidate replay ($N{=}208$): verified text rules (\texttt{B}, $66.8\%$) beat no-rule re-sampling (\texttt{A}, $+6.73\pp$, $p{=}0.0125$), while causal random rules (\texttt{C}, $65.4\%$) capture most of the margin; breaking isolation (\texttt{F}) drops $-16.3\pp$ on \textsc{8B ChartQA} and $-10.0\pp$ on \textsc{12B SQA} but gains $+13.9\pp$ on \textsc{7B SQA}.
+  \textbf{(b)} Verifier visual ablation across 6 primary cells: unrelated historical images halve Youden's $J$ ($41.2 \to 20.0$).
+  \textbf{(c)} \texttt{v1} \texttt{cal50} $F_1$ vs.\ $2p/(1{+}p)$ lower bound across all 24 calibration runs (13 cells: 11 \texttt{unan}+\texttt{hard} + 2 single-run).}
   \label{fig:causal_replay}
+  \vspace{-4pt}
 \end{figure*}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Fixed-Candidate Counterfactual Replay ($N{=}208$) and Verifier Visual-Evidence Ablation (6 Primary Cells).} Left: Round-2 accuracy holding archived Round-1 votes fixed ($58.65\%$ R1 acc). Right: verifier Youden's $J$ (\%) (and decoy FPR for Full Evi) across all 6 cells.}
+\caption{\textbf{Fixed-Candidate Counterfactual Replay ($N{=}208$) and Verifier Visual-Evidence Ablation (6 Primary Cells; $188$ matched / $176$ decoy pairs).} Left: Round-2 accuracy holding archived Round-1 votes fixed ($58.65\%$ R1 acc; \texttt{A2} $61.06\%$, \texttt{E} $59.62\%$ in Appendix Table~\ref{tab:p1_ortho}). Right: verifier Youden's $J$ (\%) (decoy FPR in parentheses for \texttt{Full Evi}; per-cell denominators in Appendix~\ref{app:confirmatory_cells}).}
 \label{tab:causal_replay}
 \vskip 0.02in
 \resizebox{\textwidth}{!}{%
 \footnotesize
 \begin{tabular}{lcccc|lcccc}
 \toprule
-\multicolumn{5}{c|}{\textbf{(A) Fixed-Candidate Round-2 Replay ($N{=}208$ Injected Pairs)}} & \multicolumn{5}{c}{\textbf{(B) Verifier Visual Ablation (\texttt{P2-M1}, 6 Cells)}} \\
+\multicolumn{5}{c|}{\textbf{(A) Core Fixed-Candidate Replay ($N{=}208$ Injected Pairs)}} & \multicolumn{5}{c}{\textbf{(B) Verifier Visual Ablation (6 Primary Cells)}} \\
 \textbf{Round-2 Arm (fixed R1)} & \textbf{All (208)} & \textbf{SQA (70)} & \textbf{Chart (138)} & \textbf{vs.\ A ($p$)} & \textbf{Cell} & \textbf{TextOnly} & \textbf{+Img} & \textbf{Full Evi} & \textbf{Mismatch} \\
 \midrule
 \texttt{A}: No rule (re-sample) & 60.10\% & 70.00\% & 55.07\% & ref & \textsc{Qwen2.5-7B} SQA & 94.3 & 94.3 & 74.3 (2.9) & \textbf{8.6} \\
-\texttt{A2}: No rule (repeat) & 61.06\% & 70.00\% & 56.52\% & $+0.96$ (.727) & \textsc{Qwen2.5-7B} Chart & 28.6 & 20.0 & 2.9 (0.0) & \textbf{-2.9} \\
-\texttt{E}: Empty format wrapper & 59.62\% & 72.86\% & 52.90\% & $-0.48$ (1.00) & \textsc{Qwen3-8B} SQA & 80.0 & 75.0 & 61.8 (6.7) & \textbf{41.7} \\
-\texttt{D}: Static checklist & 62.98\% & \textbf{80.00\%} & 54.35\% & $+2.88$ (.345) & \textsc{Qwen3-8B} Chart & 11.4 & 10.3 & \textbf{21.4} (50.0) & \textbf{13.4} \\
-\texttt{C}: Random rule (3-draw) & 65.38\% & 76.67\% & 59.66\% & $+5.29$ (---) & \textsc{Gemma-12B} SQA & 70.4 & 69.6 & \textbf{87.1} (0.0) & \textbf{35.1} \\
-\textbf{\texttt{B}: Verified text rule} & \textbf{66.83\%} & 77.14\% & \textbf{61.59\%} & $\mathbf{+6.73^*}$ (.013) & \textsc{Gemma-12B} Chart & 2.2 & 11.4 & \textbf{19.7} (50.0) & \textbf{10.5} \\
-\texttt{F}: Rule + Hist.\ Img/Trace & 64.90\% & 81.43\% & 56.52\% & $+4.81$ (.184) & \textbf{Pooled 6 Cells ($J$ / FPR)} & 43.9 / 26.0 & 43.2 / 29.7 & 41.2 / \textbf{20.5} & \textbf{20.0} / 24.8 \\
+\texttt{D}: Static checklist & 62.98\% & \textbf{80.00\%} & 54.35\% & $+2.88$ (.345) & \textsc{Qwen2.5-7B} Chart & 28.6 & 20.0 & 2.9 (0.0) & \textbf{-2.9} \\
+\texttt{C}: Random rule (3-draw) & 65.38\% & 76.67\% & 59.66\% & $+5.29$ (---) & \textsc{Qwen3-8B} SQA & 80.0 & 75.0 & 61.8 (6.7) & \textbf{41.7} \\
+\textbf{\texttt{B}: Verified text rule} & \textbf{66.83\%} & 77.14\% & \textbf{61.59\%} & $\mathbf{+6.73^*}$ (.013) & \textsc{Qwen3-8B} Chart & 11.4 & 10.3 & \textbf{21.4} (50.0) & \textbf{13.4} \\
+\texttt{F}: Rule + Hist.\ Img/Trace & 64.90\% & 81.43\% & 56.52\% & $+4.81$ (.184) & \textsc{Gemma-12B} SQA & 70.4 & 69.6 & \textbf{87.1} (0.0) & \textbf{35.1} \\
+\multicolumn{5}{l|}{\textit{\texttt{B} vs.\ \texttt{C}: $+1.44\pp$ ($p{\ge}.40$); \texttt{A2} $61.06\%$ ($p{=}.73$), \texttt{E} $59.62\%$.}} & \textsc{Gemma-12B} Chart & 2.2 & 11.4 & \textbf{19.7} (50.0) & \textbf{10.5} \\
+\multicolumn{5}{l|}{\textit{Only $17.3\%$ of primary pairs are injected; Round-2 lift dilutes to $\sim 1.1\pp$.}} & \textbf{Pooled 6 Cells ($J$ / FPR)} & 43.9 / 26.0 & 43.2 / 29.7 & 41.2 / \textbf{20.5} & \textbf{20.0} / 24.8 \\
 \bottomrule
 \end{tabular}
 }
+\vspace{-4pt}
 \end{table*}
 
-Partitioning the $N{=}1{,}200$ funnel resolves why preregistered \autottcl{} tied \textsc{SC@10} ($17\text{W}/18\text{L}$): $921$ queries ($76.8\%$) exit unanimously; on the $208$ injected pairs, \autottcl{} leads $17\text{W}/11\text{L}$ ($+6$), which is offset by $0\text{W}/7\text{L}$ ($-7$) variance on $71$ uninjected disagreements. Freezing Round-1 candidates across all $208$ injected pairs (Table~\ref{tab:causal_replay}A, Figure~\ref{fig:causal_replay}a) establishes three causal effects:
-(1)~\textbf{Rule value vs.\ placebos:} \texttt{B\_real\_rule} ranks #1 ($66.83\%$), beating \texttt{A\_no\_rule} ($+6.73\pp$, $21\text{W}/7\text{L}$, $p{=}0.0125^*$, CI $[+1.92,+11.54]$) and empty wrapper \texttt{E} ($+7.21\pp$, $p{=}0.0135^*$), while repeatability \texttt{A2} is null ($+0.96\pp$). On open-ended \textsc{ChartQA} ($N{=}138$), static checklists fail (\texttt{D} $54.35\%$ vs.\ \texttt{A} $55.07\%$) while \texttt{B} hits $61.59\%$ ($+6.52\pp$, $p{=}0.0490^*$; $+10.20\pp$ on \textsc{8B ChartQA}: $73.47\%$ vs.\ $63.27\%$). Yet \texttt{B} beats 3-draw causal random rules \texttt{C} ($65.38\%$) by only $+1.44\pp$ ($p{\ge}0.40$), and on closed-set \textsc{SQA-New} static \texttt{D} ($80.0\%$) exceeds \texttt{B} ($77.1\%$). Because only $17.3\%$ of queries are injected, this Round-2 lift dilutes to $\sim 1.1\pp$ on the full stream.
-(2)~\textbf{Solver isolation (\texttt{B} vs.\ \texttt{F}):} Exposing historical images/traces ($1.79\times$ tokens: $1.03\text{M}$ vs.\ $0.57\text{M}$) drops \textsc{Qwen3-8B ChartQA} by $\mathbf{-16.33\pp}$ ($73.47\% \to 57.14\%$) and \textsc{Gemma-12B SQA-New} by $\mathbf{-10.00\pp}$ ($65.0\% \to 55.0\%$; $16/20$ match the historical letter, $8/20$ wrong copies), and produces $6/6$ ($100\%$) wrong verbatim numeric copies on \textsc{ChartQA} (e.g., \texttt{chartqa\_1448}, gold $2994.52$: \texttt{B} outputs \texttt{\textbackslash boxed\{3000\}} vs.\ \texttt{F} copying \texttt{\textbackslash boxed\{165.82\}}; Appendix~\ref{app:cases}). Conversely, \texttt{F} boosts \textsc{Qwen2.5-7B SQA-New} by $+13.89\pp$ ($77.8\% \to 91.7\%$, $2/36$ wrong copies) via 1-shot analogy---making \textsc{TextInject} a safe default while highlighting model-aware gating.
-(3)~\textbf{Verifier visual grounding (\texttt{P2-M1}):} Across all 6 primary cells (Table~\ref{tab:causal_replay}B, Figure~\ref{fig:causal_replay}b), \texttt{mismatched\_hist\_img} cuts Youden's $J$ in \textbf{6/6} cells (pooled $41.2 \to 20.0$). Full \textsc{EviVerify} attains the lowest decoy FPR on \textbf{5/6} cells (pooled $20.5\%$ vs.\ $26.0\%$ text-only) and beats text-only $J$ on \textbf{3/6} cells (\textsc{12B SQA} $+16.7\pp$, \textsc{12B Chart} $+17.5\pp$, \textsc{8B Chart} $+10.0\pp$), trading recall on conservative \textsc{7B ChartQA} ($28.6\% \to 2.9\%$ TPR).
+Partitioning the $N{=}1{,}200$ funnel shows why \texttt{v1} matched \textsc{SC@10} ($17\text{W}/18\text{L}$): $921$ queries ($76.8\%$) exit unanimously; on the $208$ injected pairs, live \texttt{auto\_rec} leads $17\text{W}/11\text{L}$ ($+6$), offset by $0\text{W}/7\text{L}$ drift on $71$ uninjected disagreements (from independent Round-1 stochastic draws and FP16 batching variance, Appendix~\ref{app:transparency}). Freezing Round-1 candidates across all $208$ pairs (Table~\ref{tab:causal_replay}A, Figure~\ref{fig:causal_replay}a) removes Round-1 noise (reconciling $+14$ replay vs.\ $+6$ live) and yields three findings:
+(1)~\textbf{Rule value vs.\ placebos:} Verified rules \texttt{B} rank first ($66.83\%$), beating no-rule \texttt{A} ($+6.73\pp$, $21\text{W}/7\text{L}$, $p{=}0.0125^*$, CI $[+1.92,+11.54]$); on \textsc{ChartQA} ($N{=}138$), static \texttt{D} fails ($54.35\%$ vs.\ $55.07\%$) while \texttt{B} hits $61.59\%$ ($+6.52\pp$, $p{=}0.049^*$). Yet \texttt{B} beats 3-draw random rules \texttt{C} ($65.38\%$) by only $+1.44\pp$ ($p{\ge}0.40$), and on \textsc{SQA-New} static \texttt{D} ($80.0\%$) matches/exceeds \texttt{B} ($77.1\%$).
+(2)~\textbf{Solver isolation (\texttt{B} vs.\ \texttt{F}):} Exposing historical images/traces ($1.79\times$ tokens: $1.03\text{M}$ vs.\ $0.57\text{M}$) drops \textsc{8B ChartQA} by $\mathbf{-16.33\pp}$ ($73.47\% \to 57.14\%$) and \textsc{12B SQA-New} by $\mathbf{-10.00\pp}$ ($65.0\% \to 55.0\%$; $8/20$ wrong letter copies), and induces $6/6$ wrong verbatim numeric copies on \textsc{ChartQA} (Appendix~\ref{app:cases}), while boosting \textsc{7B SQA-New} by $+13.89\pp$ ($77.8\% \to 91.7\%$) via 1-shot analogy---motivating \textsc{TextInject} as a safe default.
+(3)~\textbf{Verifier visual grounding:} Across all 6 primary cells (Table~\ref{tab:causal_replay}B, Figure~\ref{fig:causal_replay}b), \texttt{mismatched\_hist\_img} cuts Youden's $J$ in \textbf{6/6} cells (pooled $41.2 \to 20.0$), proving $\mathcal{V}$ inspects Image~2. Full \textsc{EviVerify} attains the lowest decoy FPR on \textbf{5/6} cells ($20.5\%$ vs.\ $26.0\%$ \texttt{TextOnly}) and beats \texttt{TextOnly} $J$ on \textbf{3/6} cells (\textsc{12B SQA} $+16.7\pp$, \textsc{12B Chart} $+17.5\pp$, \textsc{8B Chart} $+10.0\pp$), trading recall on conservative \textsc{7B} cells so pooled $J$ does not exceed \texttt{TextOnly} ($41.2\%$ vs.\ $43.9\%$). Exploratory audits (Appendix~\ref{app:exploratory}) confirm direct \tfttcl{} (\texttt{top\_k=10}) drops $-4.22\pp$ below \textsc{SC@5} on our 3-benchmark exploratory split (\texttt{heldout300}, $N{=}300$), Round-1 $5/5$ pseudo-labels beat non-unanimous votes across all 6 VLMs, and \textsc{Qwen3-4B}'s zero-rule outcome is an XGrammar whitespace loop.
 
-\paragraph{Exploratory direct-transfer, serving, and role-swap audits (Appendix~\ref{app:exploratory}).}
-(i)~Faithful direct \tfttcl{} transfer (\texttt{rule\_top\_k\_each=10}) on \textsc{Qwen2.5-7B} \texttt{heldout300} ($N{=}300$) still trails \textsc{SC@5} by $-4.22\pp$ ($79.44\%$ vs.\ $83.67\%$, losing 3/3 benchmarks).
-(ii)~\textsc{Qwen3-VL-4B}'s zero-rule failure on \texttt{SQA-Hard} is a \texttt{vllm}/XGrammar whitespace loop in \texttt{CONTENT\_SYSTEM} ($42/42$ truncated at $512$ tok, whereas \texttt{rule\_summary} finishes in $76\text{--}85$ tok).
-(iii)~Round-1 $5/5$ pseudo-labels exceed non-unanimous majorities across all 6 VLMs on \texttt{eval100} (Table~\ref{tab:waveA_6model}), and 5-cell 3B/8B role swaps (Table~\ref{tab:causal_5cell}) show upgrading only $\mathcal{V}$ cuts tokens ($-24.6\%$) without beating 3B \textsc{SC@10}, whereas downgrading the summarizer halves 8B's exploratory lift ($+6.0 \to +3.0\pp$).
-
-\subsection{Hidden Confounds: Parsing Sign-Flips and Prompt Factorization}
+\subsection{Answer-Extraction and Prompt-Format Confounds}
 \label{sec:res_confounds}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.94\textwidth]{figures/fig4_confounds_and_visconv.pdf}
+  \includegraphics[width=0.87\textwidth]{figures/fig4_confounds_and_visconv.pdf}
   \vspace{-11pt}
   \caption{\textbf{Output-Format Sign-Flip and Non-Pretrained Visual Conventions (\textsc{VisConv-200}).}
-  \textbf{(a)} On \textsc{Qwen2.5-3B ChartQA} ($N{=}200$), re-scoring the \emph{exact same winning outputs} with full-text fallback flips \autottcl{} vs.\ \textsc{SC@10} from $+12.5\pp$ to $-2.0\pp$, while 1-call \textsc{Vanilla VLM} jumps from $0.0\%$ to $90.0\%$.
-  \textbf{(b)} On \textsc{VisConv-200} (\textsc{Qwen3-8B}, $N{=}200$), stateless voting ($8.0\%$) and oracle-free memory ($11.5\%$) fail, whereas 1-bit pass/fail feedback (\texttt{fb=100\%}) lifts \mmttcl{} to $33.5\%$, beating \textsc{NoVerify} ($22.5\%$), \textsc{MM-DC} ($19.0\%$), and shuffled order ($15.0\%$).}
+  \textbf{(a)} On \textsc{Qwen2.5-3B ChartQA} ($N{=}200$), re-scoring the \emph{exact same outputs} with full-text fallback flips \autottcl{} vs.\ \textsc{SC@10} from $+12.5\pp$ to $-2.0\pp$, while \textsc{Vanilla VLM} jumps from $0.0\%$ to $90.0\%$.
+  \textbf{(b)} On \textsc{VisConv-200} (\textsc{Qwen3-8B}, $N{=}200$), 1-bit feedback (\texttt{fb=100\%}) lifts \mmttcl{} to $33.5\%$ ($5.0\% \to 49.0\%$ within blocks), beating every baseline, ablation, and competitor ($p{\le}0.0013$).}
   \label{fig:confounds_visconv}
+  \vspace{-4pt}
 \end{figure*}
 
-\begin{table*}[t]
-\centering
-\caption{\textbf{Orthogonal $2{\times}2$ Prompt \& Format Factorization (\texttt{P1-E2}, 1-Call Greedy).} Crossing length cap (\texttt{len2} vs.\ \texttt{free}) against box-format cue (\texttt{boxed} vs.\ \texttt{native}) separates baseline suppression from format compliance (Strict / Fallback \% and mean tokens).}
-\label{tab:p1_ortho}
-\vskip 0.02in
-\resizebox{\textwidth}{!}{%
-\footnotesize
-\begin{tabular}{lccc}
-\toprule
-\textbf{1-Call Prompt Arm} & \textbf{\textsc{Qwen2.5-7B ChartQA} ($N{=}200$)} & \textbf{\textsc{Qwen2.5-3B ChartQA} ($N{=}200$)} & \textbf{\textsc{Qwen3-8B SQA-Hard} ($N{=}100$)} \\
-\midrule
-\texttt{len2\_native} (2-sent, native) & 0.0 / 50.5\% (25.6 tok) & 0.0 / 69.5\% (8.9 tok) & 82.0 / 82.0\% (73.3 tok) \\
-\texttt{len2\_boxed} (2-sent, \texttt{\textbackslash boxed}) & 49.0 / 63.5\% (20.5 tok) & 0.0 / 75.0\% (7.2 tok) & 76.0 / 76.0\% (96.0 tok) \\
-\texttt{free\_native} (free CoT, native) & 10.5 / 68.0\% (24.8 tok) & 0.0 / 80.5\% (8.4 tok) & 84.0 / 84.0\% (274.1 tok) \\
-\textbf{\texttt{free\_boxed} (free CoT, \texttt{\textbackslash boxed})} & \textbf{56.5 / 90.0\% (7.1 tok)} & \textbf{0.0 / 89.5\% (4.9 tok)} & \textbf{85.0 / 85.0\% (281.4 tok)} \\
-\textbf{\texttt{vanilla\_free\_boxed} (no Teacher)} & \textbf{6.0 / 88.5\% (7.9 tok)} & \textbf{0.0 / 90.0\% (4.8 tok)} & \textbf{85.0 / 85.0\% (286.8 tok)} \\
-\bottomrule
-\end{tabular}
-}
-\end{table*}
-
-Two audits reveal how baseline design and answer parsing can invert apparent gains:
-(1)~\textbf{Answer-extraction sign-flip (Figure~\ref{fig:confounds_visconv}a):} On \textsc{Qwen2.5-3B ChartQA}, strict \texttt{\textbackslash boxed\{\}} scoring gave \autottcl{} a $+12.5\pp$ lead over \textsc{SC@10} ($53.0\%$ vs.\ $40.5\%$, $p{=}0.0002$) while \textsc{Vanilla VLM} scored $0.0\%$. Full-text fallback on the \emph{exact same winning outputs} flips the sign completely: \autottcl{} trails \textsc{SC@10} ($67.5\%$ vs.\ $69.5\%$, $-2.0\pp$) while 1-call \textsc{Vanilla VLM} jumps to $\mathbf{90.0\%}$ (Pix2Struct scaling shifts all arms uniformly $-18\text{--}31$ items without reversing order; Table~\ref{tab:pix2struct}).
-(2)~\textbf{Orthogonal $2{\times}2$ prompt--format factorization (Table~\ref{tab:p1_ortho}):} Removing the 2-sentence cap (\texttt{len2\_boxed} $\to$ \texttt{free\_boxed}) lifts 1-call fallback accuracy $\mathbf{+26.5\pp}$ on \textsc{7B ChartQA} ($63.5\% \to 90.0\%$ in $7.1$ tok, beating 8-call \autottcl{} $85.5\%$), $\mathbf{+14.5\pp}$ on \textsc{3B ChartQA} ($75.0\% \to 89.5\%$ in $4.9$ tok), and $\mathbf{+9.0\pp}$ on \textsc{8B SQA-Hard} ($76.0\% \to 85.0\%$, exceeding 721-call memory $83.0\%$). Holding the 2-sentence cap fixed on \textsc{8B SQA-Hard}, dropping \texttt{\textbackslash boxed\{\}} alone adds $+6.0\pp$ ($76.0\% \to 82.0\%$). Likewise, on \textsc{Gemma-4B SQA-New}, \textsc{Prompt Only} ($83.5\%$) and \textsc{Static Rules} ($84.0\%$) beat \textsc{SC@10} ($80.5\%$) and \autottcl{} ($80.0\%$).
+Two concise audits show how parser and baseline-prompt choices invert apparent memory gains (full $2{\times}2$ prompt--format table and prompts in Appendices~\ref{app:prompts} and~\ref{app:confirmatory_cells}):
+(1)~On \textsc{Qwen2.5-3B ChartQA} (Figure~\ref{fig:confounds_visconv}a), strict \texttt{\textbackslash boxed\{\}} scoring gave \autottcl{} a $+12.5\pp$ lead over \textsc{SC@10} ($53.0\%$ vs.\ $40.5\%$, $p{=}0.0002$) while \textsc{Vanilla VLM} scored $0.0\%$; re-scoring the \emph{exact same outputs} with full-text fallback flips the sign (\autottcl{} $67.5\%$ vs.\ \textsc{SC@10} $69.5\%$, $-2.0\pp$; 1-call \textsc{Vanilla VLM} $\mathbf{90.0\%}$).
+(2)~Removing the 2-sentence brevity cap from 1-call \textsc{Greedy} lifts fallback accuracy by $+26.5\pp$ on \textsc{7B ChartQA} ($63.5\% \to 90.0\%$, vs.\ $85.5\%$ matched strict/fallback on 8-call \autottcl{} with $0$ unparsed), $+14.5\pp$ on \textsc{3B ChartQA} ($75.0\% \to 89.5\%$), and $+9.0\pp$ on the exploratory \textsc{8B SQA-Hard} split ($N{=}100$: $76.0\% \to 85.0\%$, beating 721-call memory $83.0\%$); likewise on \textsc{Gemma-4B SQA-New}, \textsc{Prompt Only} ($83.5\%$) and \textsc{Static Rules} ($84.0\%$) exceed \textsc{SC@10} ($80.5\%$) and \autottcl{} ($80.0\%$).
 
 \subsection{Feedback Boundary on Non-Pretrained Visual Conventions (\textsc{VisConv-200})}
 \label{sec:res_visconv}
 
-When hidden workspace conventions contradict pretrained priors on \textsc{VisConv-200}, the regime reverses (Figure~\ref{fig:confounds_visconv}b):
-on \textsc{Qwen3-VL-8B}, 1-call \textsc{Vanilla VLM} ($13.0\%$, $0\%$ on 3/4 workspaces), stateless \textsc{SC@10} ($8.0\%$), \textsc{Prompt Only} ($7.5\%$), \textsc{Static Rules} ($9.5\%$), oracle-free \mmttcl{} (\texttt{fb=0\%}, $11.5\%$; random $7.5\%$), and sparse \texttt{fb=25\%} ($4.0\%$) all fail. Introducing 1-bit binary pass/fail feedback (\texttt{fb=100\%}, zero gold answers or hints) lifts recurrent \mmttcl{} to $\mathbf{33.5\%}$ ($\mathbf{+25.5\pp}$ vs.\ \textsc{SC@10}, $+20.5\pp$ vs.\ \textsc{Vanilla}). Crucially, ablating cross-image verification drops accuracy by $\mathbf{-11.0\pp}$ (\textsc{NoVerify} $22.5\%$), breaking block order drops $\mathbf{-18.5\pp}$ (\textsc{Shuffled} $15.0\%$), and \textsc{MM-DynamicCheatsheet} trails by $\mathbf{-14.5\pp}$ ($19.0\%$)---end-to-end proof that \textsc{EviVerify} and recurrent ordering drive genuine continual visual adaptation once external feedback anchors rule polarity. On \textsc{Qwen2.5-VL-7B}, \mmttcl{} (\texttt{fb=100\%} $23.5\%$, \texttt{fb=25\%} $28.0\%$) still outperforms \textsc{MM-DC} ($11.5\%$), \textsc{MM-ExpeL} ($15.5\%$), and \textsc{MM-ReMem} ($18.0\%$) yet matches \textsc{SC@10} ($25.0\%$) and random rules ($23.5\%$), showing that distilling new visual rules from 1-bit failures remains capacity-limited.
+\begin{table*}[t]
+\centering
+\caption{\textbf{Non-Pretrained Continual Visual Conventions (\textsc{VisConv-200}, $N{=}200$, 4 workspaces; Appendix~\ref{app:visconv}).} All memory arms share upfront retrieval, \textsc{ACG+SC@10}, and 1-bit pass/fail feedback (zero gold). On \textsc{Qwen3-VL-8B}, recurrent \mmttcl{} ($33.5\%$; $5.0\%{\to}49.0\%$ within blocks) beats every baseline, ablation, and competitor ($p{\le}0.0013$).}
+\label{tab:visconv}
+\vskip 0.02in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|lcccc}
+\toprule
+\textbf{No / Partial Feedback} & \textbf{FB} & \textbf{8B Acc} & \textbf{8B Calls} & \textbf{7B Acc (Calls)} & \textbf{1-Bit Feedback (\texttt{fb=100\%})} & \textbf{8B Acc} & \textbf{8B Calls} & \textbf{vs.\ Full ($p$)} & \textbf{7B Acc (Calls)} \\
+\midrule
+\textsc{Vanilla VLM} (1-call) & none & 13.0\% & 200 & 11.0\% (200) & \textsc{MM-ReMem} (\textsc{ACG+10}) & 8.0\% & 1,310 & $4.3{\times}10^{-11}$ & 18.0\% (1,415) \\
+\textsc{Adaptive SC@10} & none & 8.0\% & 1,215 & 25.0\% (1,550) & \mmttcl{} (\textsc{Shuffled}) & 15.0\% & 2,854 & $5.7{\times}10^{-8}$ & --- \\
+\textsc{Prompt Only} / \textsc{Static} & none & 7.5 / 9.5\% & 1,230 / 1,230 & --- & \textsc{MM-DC} (\textsc{ACG+10}) & 19.0\% & 1,529 & $9.0{\times}10^{-6}$ & 11.5\% (1,694) \\
+\mmttcl{} (\texttt{fb=0\%}) & 0\% & 11.5\% & 1,488 & 21.5\% (1,892) & \textsc{Random Rules} (1-bit pool) & 21.5\% & 1,390 & $3.9{\times}10^{-4}$ & 23.5\% (1,525) \\
+\textsc{Random} (\texttt{fb=0\%}) & 0\% & 7.5\% & 1,230 & --- & \textsc{MM-ExpeL} / \textsc{NoVerify} & 22.5 / 22.5\% & 1,430 / 1,310 & $.0013$ / $.0009$ & 15.5\% (1,505) / --- \\
+\mmttcl{} (sparse FB) & 25\% & 4.0\%$^\dagger$ & 2,700 & \textbf{28.0\%} (2,817) & \textbf{\mmttcl{} (Recurrent, full)} & \textbf{33.5\%} & 2,652 & \textbf{ref} & 23.5\% (2,499) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{1pt}
+\footnotesize{$^\dagger$\texttt{fb=25\%}: $133/137$ 8B positives come from unverified $5/5$ wrong-prior consensus, poisoning $199/200$ items.}
+\vspace{-4pt}
+\end{table*}
+
+When hidden workspace conventions contradict pretrained priors on \textsc{VisConv-200}, the regime reverses sharply (Table~\ref{tab:visconv}, Figure~\ref{fig:confounds_visconv}b; per-workspace curves in Appendix~\ref{app:visconv}).
+On \textsc{Qwen3-VL-8B}, 1-call \textsc{Vanilla VLM} ($13.0\%$), \textsc{SC@10} ($8.0\%$), \textsc{Prompt Only} ($7.5\%$), \textsc{Static Rules} ($9.5\%$), and oracle-free \mmttcl{} (\texttt{fb=0\%}, $11.5\%$) all fail. Under sparse \texttt{fb=25\%}, accuracy drops to $4.0\%$ from \emph{unverified-write poisoning}: $133/137$ positive rules come from unverified $5/5$ wrong-prior self-consensus on unmonitored episodes and poison $199/200$ queries.
+With full 1-bit pass/fail feedback (\texttt{fb=100\%}, zero unverified writes), recurrent \mmttcl{} rises to $\mathbf{33.5\%}$---not uniform prior-avoidance chance ($33.3\%$), because accuracy climbs from $5.0\%$ in the first $10$ items/block to $\mathbf{49.0\%}$ in the second half of each block, reaching $\mathbf{60\%}$ on \texttt{route\_graph} and $\mathbf{74\%}$ on \texttt{signal\_matrix} (while all methods stay at $0\text{--}2\%$ on \texttt{ledger\_chart} and \texttt{sensor\_panel}). Every comparison is statistically decisive ($p{\le}0.0013$): removing verification drops $-11.0\pp$ (\textsc{NoVerify} $22.5\%$, $32\text{W}/10\text{L}$), shuffling order at matched verifier call cost ($2{,}854$ vs.\ $2{,}652$ calls) drops $-18.5\pp$ ($15.0\%$, $43\text{W}/6\text{L}$), random rules drop $-12.0\pp$ ($21.5\%$), and all three competitors trail by $-11.0\text{ to }-25.5\pp$ (spending $1{,}310\text{--}1{,}529$ calls without cross-image verification). On \textsc{Qwen2.5-VL-7B}, \mmttcl{} (\texttt{fb=100\%} $23.5\%$, \texttt{fb=25\%} $28.0\%$) beats all three competitors ($11.5\%\text{--}18.0\%$) yet remains near \textsc{SC@10} ($25.0\%$), showing that distilling novel visual conventions from 1-bit failures remains capacity-limited.

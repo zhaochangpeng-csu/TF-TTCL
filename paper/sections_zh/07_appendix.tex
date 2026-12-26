@@ -158,23 +158,23 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{主确证池逐单元完整准确率（每单元 $N{=}200$），包含单次 \textsc{Vanilla VLM} 与脚手架对齐的 \textsc{ACG+SC@10} \textsc{MM-DC}。}}
+\caption{\textbf{主确证池逐单元完整准确率（每单元 $N{=}200$），包含单次 \textsc{Vanilla VLM}、阈值门控 \texttt{v2} SDC 及全部三种脚手架对齐的 \textsc{ACG+SC@10} 记忆基线。}}
 \label{tab:confirm_cells}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{llccccccccccc}
+\begin{tabular}{llcccccccccccccc}
 \toprule
-\textbf{模型} & \textbf{领域} & \textbf{Vanilla (fb/box)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} \\
+\textbf{模型} & \textbf{领域} & \textbf{Vanilla (fb/box)} & \textbf{Greedy} & \textbf{\textsc{SC@5}} & \textbf{\textsc{SC@10}} & \textbf{\textsc{SC@15}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{auto\_shuf}} & \textbf{\texttt{v2} SDC} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(10)} & \textbf{\textsc{ReMem}(10)} \\
 \midrule
-\textsc{Qwen2.5-7B} & \textsc{SQA-New} & 85.0 / 85.0 & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & 93.5 & \textbf{95.5} & 90.0 & 89.5 \\
-\textsc{Qwen2.5-7B} & \textsc{ChartQA} & 82.5 / 54.0 & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & 81.5 & 85.0 & 84.5 & 83.0 \\
-\textsc{Qwen3-8B} & \textsc{SQA-New} & \textbf{100.0 / 100.0} & 96.0 & 98.0 & 98.5 & 98.5 & 99.5 & 99.5 & 88.5 & 98.5 & 95.0 & 93.5 \\
-\textsc{Qwen3-8B} & \textsc{ChartQA} & 85.5 / 85.5 & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 84.0 & 85.5 & 85.5 & \textbf{86.0} \\
-\textsc{Gemma-12B} & \textsc{SQA-New} & 83.0 / 83.0 & 83.5 & 85.5 & 85.0 & 86.0 & 86.5 & 84.0 & 85.5 & \textbf{88.0} & 85.0 & 86.5 \\
-\textsc{Gemma-12B} & \textsc{ChartQA} & 69.0 / 69.0 & 67.0 & 69.5 & 71.0 & 70.5 & 69.5 & 69.5 & 67.5 & \textbf{71.5} & 69.0 & 69.5 \\
+\textsc{Qwen2.5-7B} & \textsc{SQA-New} & 85.0 / 85.0 & 86.0 & 89.0 & 92.0 & 92.5 & 90.5 & 92.5 & 90.5 & 93.5 & 90.0 & 89.5 & 95.5 & 93.5 & \textbf{98.0} \\
+\textsc{Qwen2.5-7B} & \textsc{ChartQA} & 82.5 / 54.0 & 85.0 & 83.5 & \textbf{86.0} & 84.0 & 85.5 & \textbf{86.0} & \textbf{86.0} & 81.5 & 84.5 & 83.0 & 85.0 & 85.5 & 85.0 \\
+\textsc{Qwen3-8B} & \textsc{SQA-New} & \textbf{100.0 / 100.0} & 96.0 & 98.0 & 98.5 & 98.5 & 99.5 & 99.5 & 99.5 & 88.5 & 95.0 & 93.5 & 98.5 & 99.0 & 99.5 \\
+\textsc{Qwen3-8B} & \textsc{ChartQA} & 85.5 / 85.5 & 83.5 & 83.5 & 85.0 & 85.0 & 85.5 & 85.5 & 85.0 & 84.0 & 85.5 & \textbf{86.0} & 85.5 & 85.5 & \textbf{86.0} \\
+\textsc{Gemma-12B} & \textsc{SQA-New} & 83.0 / 83.0 & 83.5 & 85.5 & 85.0 & 86.0 & 86.5 & 84.0 & 86.5 & 85.5 & 85.0 & 86.5 & \textbf{88.0} & 85.0 & 86.0 \\
+\textsc{Gemma-12B} & \textsc{ChartQA} & 69.0 / 69.0 & 67.0 & 69.5 & 71.0 & 70.5 & 69.5 & 69.5 & 71.0 & 67.5 & 69.0 & 69.5 & \textbf{71.5} & 71.0 & 70.0 \\
 \midrule
-\textbf{汇总（$N{=}1{,}200$）} & \textbf{双领域} & 84.17 / 79.42 & 83.50 & 84.83 & 86.25 & 86.08 & 86.17 & 86.17 & 83.42 & \textbf{87.33} & 84.83 & 84.67 \\
+\textbf{汇总（$N{=}1{,}200$）} & \textbf{双领域} & 84.17 / 79.42 & 83.50 & 84.83 & 86.25 & 86.08 & 86.17 & 86.17 & 86.42 & 83.42 & 84.83 & 84.67 & 87.33 & 86.58 & \textbf{87.42} \\
 \bottomrule
 \end{tabular}
 }
@@ -182,28 +182,64 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{全部 13 个单元的 \texttt{v2} \mmttclsdc{} 无标签合成诱饵校准诊断与预注册 \texttt{v1} 策略对比。}\texttt{u\_fpr} 度量验证器在最低余弦错配诱饵上的误放行率；\texttt{u\_bAcc} 报告阈值化检索平衡准确率。}
+\caption{\textbf{全部 18 项预注册确证假设检验总表（统一 Holm-Bonferroni 校正）。}主族（\textbf{H1/H2}，$m{=}2$）与全部 $16$ 项统一副族检验（\textbf{S1--S3}，$m{=}16$）均在锁定代码 \texttt{94f826f} 与切分 \texttt{ae02723} 上计算。}
+\label{tab:holm18}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{假设族 / 对比} & \textbf{样本池 ($N$)} & \textbf{臂 A vs.\ 臂 B (\%)} & \textbf{$\Delta$ (pp)} & \textbf{$W/L$} & \textbf{原始 $p$} & \textbf{Holm $p_H$} & \textbf{按题聚类 95\% CI} \\
+\midrule
+\textbf{H1}：\texttt{auto\_rec} vs.\ \textsc{SC@10} & 主池 ($1{,}200$) & 86.17 vs.\ 86.25 & $-0.08$ & 17 / 18 & 1.000 & 1.000 & $[-1.08, +0.92]$ \\
+\textbf{H2}：\texttt{auto\_rec} vs.\ \texttt{auto\_shuf} & 主池 ($1{,}200$) & 86.17 vs.\ 86.17 & $+0.00$ & 18 / 18 & 1.000 & 1.000 & $[-1.00, +1.00]$ \\
+\midrule
+\textbf{S1}：\textsc{SQA-New} \texttt{auto\_rec} vs.\ \textsc{SC@10} & SQA ($600$) & 92.17 vs.\ 91.83 & $+0.33$ & 10 / 8 & 0.815 & 1.000 & $[-1.00, +1.67]$ \\
+\textbf{S1}：\textsc{SQA-New} \texttt{auto\_rec} vs.\ \texttt{shuf} & SQA ($600$) & 92.17 vs.\ 92.00 & $+0.17$ & 12 / 11 & 1.000 & 1.000 & $[-1.33, +1.83]$ \\
+\textbf{S1}：\textsc{ChartQA} \texttt{auto\_rec} vs.\ \textsc{SC@10} & Chart ($600$) & 80.17 vs.\ 80.67 & $-0.50$ & 7 / 10 & 0.629 & 1.000 & $[-1.83, +0.83]$ \\
+\textbf{S1}：\textsc{ChartQA} \texttt{auto\_rec} vs.\ \texttt{shuf} & Chart ($600$) & 80.17 vs.\ 80.33 & $-0.17$ & 6 / 7 & 1.000 & 1.000 & $[-1.17, +0.83]$ \\
+\textbf{S2}：主池 \texttt{auto\_rec} vs.\ \textsc{SC@15} & 主池 ($1{,}200$) & 86.17 vs.\ 86.08 & $+0.08$ & 20 / 19 & 1.000 & 1.000 & $[-0.92, +1.08]$ \\
+\textbf{S2}：主池 \texttt{auto\_rec} vs.\ \textsc{MM-DC}(5) & 主池 ($1{,}200$) & 86.17 vs.\ 83.42 & $\mathbf{+2.75}$ & 72 / 39 & 0.0022 & $\mathbf{0.036^*}$ & $[+0.92, +4.58]$ \\
+\textbf{S2}：主池 \texttt{auto\_rec} vs.\ \textsc{MM-ExpeL}(5) & 主池 ($1{,}200$) & 86.17 vs.\ 84.83 & $+1.33$ & 53 / 37 & 0.113 & 1.000 & $[-0.25, +2.92]$ \\
+\textbf{S2}：主池 \texttt{auto\_rec} vs.\ \textsc{MM-ReMem}(5) & 主池 ($1{,}200$) & 86.17 vs.\ 84.67 & $+1.50$ & 60 / 42 & 0.092 & 1.000 & $[-0.00, +3.00]$ \\
+\textbf{S3}：安全组 \texttt{auto\_rec} vs.\ \textsc{SC@10} & 安全 ($800$) & 67.88 vs.\ 65.62 & $+2.25$ & 46 / 28 & 0.047 & 0.711 & $[+0.25, +4.25]$ \\
+\textbf{S3}：安全组 \texttt{auto\_rec} vs.\ \texttt{diag\_hard} & 安全 ($800$) & 67.88 vs.\ 70.25 & $-2.38$ & 37 / 56 & 0.061 & 0.859 & $[-4.75, +0.00]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \textsc{SC@10} & GUI ($200$) & 65.00 vs.\ 67.00 & $-2.00$ & 3 / 7 & 0.344 & 1.000 & $[-5.00, +1.00]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \texttt{shuf} & GUI ($200$) & 65.00 vs.\ 66.00 & $-1.00$ & 5 / 7 & 0.774 & 1.000 & $[-4.50, +2.50]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \textsc{SC@15} & GUI ($200$) & 65.00 vs.\ 66.50 & $-1.50$ & 3 / 6 & 0.508 & 1.000 & $[-4.50, +1.50]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \textsc{MM-DC}(5) & GUI ($200$) & 65.00 vs.\ 62.50 & $+2.50$ & 14 / 9 & 0.405 & 1.000 & $[-2.00, +7.00]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \textsc{MM-ExpeL}(5) & GUI ($200$) & 65.00 vs.\ 67.50 & $-2.50$ & 8 / 13 & 0.383 & 1.000 & $[-7.00, +2.00]$ \\
+\textbf{S3}：GUI \texttt{auto\_rec} vs.\ \textsc{MM-ReMem}(5) & GUI ($200$) & 65.00 vs.\ 61.00 & $+4.00$ & 24 / 16 & 0.268 & 1.000 & $[-2.50, +10.50]$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{全部 13 个单元的 \texttt{v2} \mmttclsdc{} 阈值门控诱饵校准诊断与预注册 \texttt{v1} 策略对比。}前缀 \texttt{u\_} 与 \texttt{h\_} 分别表示 \texttt{unanimous\_only} 与 \texttt{hard\_only} 校准流（13 单元合计 $1{,}218$ 次诱饵验证调用）；$n_m/n_d$ 为 \texttt{unan} 匹配/诱饵对数。\textsc{Qwen3-8B / SQA-New} 的 \texttt{hard} 项为 \texttt{---} 系 $n_d{=}0$（退化）。}
 \label{tab:sdc_13}
 \vskip 0.04in
 \resizebox{\textwidth}{!}{%
 \footnotesize
-\begin{tabular}{llccccccc}
+\begin{tabular}{llcccccccc}
 \toprule
-\textbf{单元} & \textbf{\texttt{v1} 冻结策略} & \textbf{\texttt{v2} SDC 决策} & \textbf{\texttt{u\_tpr}} & \textbf{\texttt{u\_fpr}} & \textbf{\texttt{u\_J}} & \textbf{\texttt{u\_bAcc}} & \textbf{\texttt{h\_fpr}} & \textbf{\texttt{h\_J}} \\
+\textbf{单元} & \textbf{\texttt{v1} 冻结策略} & \textbf{\texttt{v2} 阈值门控 SDC 决策} & \textbf{$n_m / n_d$ (\texttt{u})} & \textbf{\texttt{u\_fpr}} & \textbf{\texttt{u\_J\_raw}} & \textbf{\texttt{u\_J\_gated}} & \textbf{\texttt{u\_bAcc}} & \textbf{\texttt{h\_fpr}} & \textbf{\texttt{h\_J\_gated}} \\
 \midrule
-\textsc{Qwen3-8B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.386$) & \texttt{sdc\_abstain} & 0.175 & \textbf{0.000} & 0.175 & \textbf{1.000} & --- & --- \\
-\textsc{Gemma-12B} / \textsc{SQA-New} & \texttt{R3\_hard} ($\theta{=}0.331$) & \texttt{sdc\_abstain} & 0.193 & 0.193 & 0.000 & \textbf{0.875} & 0.104 & 0.333 \\
-\textsc{Qwen2.5-7B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.441$) & \texttt{sdc\_abstain} & 0.118 & 0.067 & 0.051 & 0.768 & 0.085 & 0.136 \\
-\textsc{Qwen2.5-7B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.233$) & \texttt{sdc\_abstain} & 0.147 & 0.033 & 0.114 & 0.694 & 0.000 & 0.049 \\
-\textsc{Qwen3-8B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.137$) & \texttt{sdc\_abstain} & 0.567 & \textbf{0.439} & 0.128 & 0.566 & 0.592 & $-0.032$ \\
-\textsc{Gemma-12B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.123$) & \texttt{sdc\_abstain} & 0.660 & \textbf{0.420} & 0.240 & 0.575 & 0.804 & 0.081 \\
-\textsc{Qwen3-8B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.279$) & \texttt{sdc\_abstain} & 0.781 & \textbf{0.386} & 0.395 & 0.664 & 0.089 & 0.111 \\
-\textsc{Gemma-12B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.248$) & \texttt{sdc\_abstain} & 0.890 & \textbf{0.795} & 0.095 & 0.668 & 0.978 & 0.022 \\
-\textsc{Qwen2.5-3B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.983} & 0.017 & 0.854 & --- & --- \\
-\textsc{Qwen2.5-3B} / \textsc{ChartQA} & \texttt{R3\_hard} ($\theta{=}0.174$) & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
-\textsc{Gemma-4B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain} & 1.000 & \textbf{0.950} & 0.050 & 0.919 & 0.967 & 0.033 \\
-\textsc{Gemma-4B} / \textsc{ChartQA} & \texttt{R1\_unan}（漏检！） & \texttt{sdc\_abstain} & 0.993 & \textbf{1.000} & $-0.007$ & 0.522 & 1.000 & $-0.006$ \\
-\textsc{Qwen3-4B} / \textsc{SQA-Hard} & \texttt{degen\_abstain} & \texttt{sdc\_degen} & 0.000 & \textbf{1.000} & 0.000 & 0.500 & --- & --- \\
+\textsc{Qwen3-8B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.386$) & \textbf{\texttt{sdc\_unan}} ($\theta{=}0.386$) & 63 / 59 & \textbf{0.000} & 0.175 & \textbf{+1.000} & \textbf{1.000} & --- & --- \\
+\textsc{Gemma-12B} / \textsc{SQA-New} & \texttt{R3\_hard} ($\theta{=}0.331$) & \textbf{\texttt{sdc\_hard}} ($\theta{=}0.331$) & 88 / 57 & 0.193 & 0.000 & \textbf{+0.807} & \textbf{0.875} & 0.104 & \textbf{+0.729} \\
+\textsc{Qwen2.5-7B} / \textsc{SQA-New} & \texttt{R2\_unan} ($\theta{=}0.441$) & \textbf{\texttt{sdc\_hard}} ($\theta{=}0.356$) & 195 / 60 & 0.067 & 0.051 & \textbf{+0.493} & 0.768 & 0.085 & \textbf{+0.365} \\
+\midrule
+\textsc{Qwen2.5-7B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.233$) & \texttt{sdc\_abstain}（低召回） & 231 / 60 & 0.033 & 0.114 & +0.179 & 0.694 & 0.000 & +0.078 \\
+\textsc{Qwen3-8B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.137$) & \texttt{sdc\_abstain}（高 FPR） & 217 / 57 & \textbf{0.439} & 0.128 & +0.160 & 0.566 & 0.592 & $-0.032$ \\
+\textsc{Gemma-12B} / \textsc{ChartQA} & \texttt{R1\_unan} ($\theta{=}0.123$) & \texttt{sdc\_abstain}（高 FPR） & 282 / 50 & \textbf{0.420} & 0.240 & +0.274 & 0.575 & 0.804 & +0.087 \\
+\textsc{Qwen3-8B} / \textsc{ScreenSpot} & \texttt{R1\_unan} ($\theta{=}0.279$) & \texttt{sdc\_abstain}（高 FPR） & 32 / 57 & \textbf{0.386} & 0.395 & +0.381 & 0.664 & 0.089 & +0.911 \\
+\textsc{Gemma-12B} / \textsc{ScreenSpot} & \texttt{R1\_unan}（漏检！） & \texttt{sdc\_abstain}（高 FPR） & 164 / 44 & \textbf{0.795} & 0.095 & +0.125 & 0.668 & 0.978 & +0.022 \\
+\textsc{Qwen2.5-3B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain}（奉承） & 130 / 60 & \textbf{0.983} & 0.017 & +0.017 & 0.854 & 0.383 & +0.214 \\
+\textsc{Qwen2.5-3B} / \textsc{ChartQA} & \texttt{R3\_hard} ($\theta{=}0.174$) & \texttt{sdc\_degen}（0/0 退化） & 0 / 0 & \textbf{1.000} & 0.000 & $-1.000$ & 0.500 & 0.039 & +0.529 \\
+\textsc{Gemma-4B} / \textsc{SQA-New} & \texttt{R1\_abstain} & \texttt{sdc\_abstain}（奉承） & 42 / 60 & \textbf{0.950} & 0.050 & +0.050 & 0.919 & 0.967 & +0.033 \\
+\textsc{Gemma-4B} / \textsc{ChartQA} & \texttt{R1\_unan}（漏检！） & \texttt{sdc\_abstain}（奉承） & 136 / 51 & \textbf{1.000} & $-0.007$ & 0.000 & 0.522 & 1.000 & 0.000 \\
+\textsc{Qwen3-4B} / \textsc{SQA-Hard} & \texttt{degen\_abstain} & \texttt{sdc\_degen}（0 规则） & 0 / 0 & \textbf{1.000} & 0.000 & $-1.000$ & 0.500 & --- & --- \\
 \bottomrule
 \end{tabular}
 }
@@ -211,7 +247,28 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 
 \begin{table}[!htbp]
 \centering
-\caption{\textbf{次确证组（低容量安全组 \texttt{S3} $N{=}800$ 与单步 GUI $N{=}200$）及 \textsc{ChartQA} Pix2Struct 指标敏感性。}在 \textsc{ChartQA} 上，Pix2Struct 对末尾 \texttt{\%} 的缩放使全部实验臂一致下移 $18\text{--}31$ 题，但不逆转相对排序。}
+\caption{\textbf{补充提示与格式正交因子分解（\texttt{P1-E2}，单次贪心）及回放稳定性核验。}交叉检验长度限制（\texttt{len2} vs.\ \texttt{free}）与格式提示（\texttt{boxed} vs.\ \texttt{native}），报告严格 / 回退准确率与平均输出 token。固定候选回放（$N{=}208$）中，无规则重复性检验 \texttt{A2}（$61.06\%$，较 \texttt{A} $+0.96\pp, p{=}0.727$）与空格式外壳 \texttt{E}（$59.62\%$，$-0.48\pp, p{=}1.0$）均证实零漂移。}
+\label{tab:p1_ortho}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+\textbf{单次提示臂} & \textbf{\textsc{Qwen2.5-7B ChartQA}（$N{=}200$）} & \textbf{\textsc{Qwen2.5-3B ChartQA}（$N{=}200$）} & \textbf{\textsc{Qwen3-8B SQA-Hard}（$N{=}100$）} \\
+\midrule
+\texttt{len2\_native}（2 句，原生） & 0.0 / 50.5\% (25.6 tok) & 0.0 / 69.5\% (8.9 tok) & 82.0 / 82.0\% (73.3 tok) \\
+\texttt{len2\_boxed}（2 句，\texttt{\textbackslash boxed}） & 49.0 / 63.5\% (20.5 tok) & 0.0 / 75.0\% (7.2 tok) & 76.0 / 76.0\% (96.0 tok) \\
+\texttt{free\_native}（不限长，原生） & 10.5 / 68.0\% (24.8 tok) & 0.0 / 80.5\% (8.4 tok) & 84.0 / 84.0\% (274.1 tok) \\
+\textbf{\texttt{free\_boxed}（不限长，\texttt{\textbackslash boxed}）} & \textbf{56.5 / 90.0\% (7.1 tok)} & \textbf{0.0 / 89.5\% (4.9 tok)} & \textbf{85.0 / 85.0\% (281.4 tok)} \\
+\textbf{\texttt{vanilla\_free\_boxed}（无 Teacher）} & \textbf{6.0 / 88.5\% (7.9 tok)} & \textbf{0.0 / 90.0\% (4.8 tok)} & \textbf{85.0 / 85.0\% (286.8 tok)} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{次确证组（低容量安全组 \texttt{S3} $N{=}800$ 与单步 GUI $N{=}200$）及 \textsc{ChartQA} Pix2Struct 指标敏感性。}除标注 \texttt{/200} 的 Pix2Struct 题数外其余均为百分比（\%）；GUI 中 \textsc{ExpeL}(5) 与 \textsc{ReMem}(5) 采用预注册 \textsc{SC@5} 脚手架。}
 \label{tab:safety_s3}
 \label{tab:screenspot}
 \label{tab:pix2struct}
@@ -220,15 +277,50 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 \footnotesize
 \begin{tabular}{llcccc|llccccccc}
 \toprule
-\multicolumn{6}{c|}{\textbf{(A) 安全组（\texttt{S3}，$N{=}800$）与 \textsc{ChartQA} Pix2Struct（/200）}} & \multicolumn{9}{c}{\textbf{(B) 单步 GUI（\textsc{ScreenSpot-Workflow}，$N{=}200$）}} \\
-\textbf{模型 / 领域} & \textbf{指标} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{模型} & \textbf{Van} & \textbf{Gr} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}} & \textbf{\textsc{ReMem}} \\
+\multicolumn{6}{c|}{\textbf{(A) 安全组（\texttt{S3}，$N{=}800$）与 \textsc{ChartQA} Pix2Struct}} & \multicolumn{9}{c}{\textbf{(B) 单步 GUI（\textsc{ScreenSpot-Workflow}，$N{=}200$）}} \\
+\textbf{模型 / 领域} & \textbf{指标} & \textbf{Greedy} & \textbf{\textsc{SC@10}} & \textbf{\texttt{auto\_rec}} & \textbf{\texttt{diag\_hard}} & \textbf{模型} & \textbf{Van} & \textbf{Gr} & \textbf{\textsc{SC10}} & \textbf{\texttt{auto}} & \textbf{\textsc{DC}(5)} & \textbf{\textsc{DC}(10)} & \textbf{\textsc{ExpeL}(5)} & \textbf{\textsc{ReMem}(5)} \\
 \midrule
-\textsc{Qwen2.5-3B} \textsc{SQA} & EM & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 90.0 & 91.0 & 92.0 & 93.0 & 90.0 & 94.0 & \textbf{95.0} & 92.0 \\
-\textsc{Qwen2.5-3B} \textsc{Chart} & Local / Pix & 48 / 42 & 81 / 74 & 106 / 92 & 105 / 94 & \textsc{Gemma-12B} & \textbf{46.0} & 39.0 & 42.0 & 37.0 & 35.0 & 39.0 & 40.0 & 30.0 \\
-\textsc{Gemma-4B} \textsc{SQA} & EM & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{汇总（$N{=}200$）} & \textbf{68.0} & 65.0 & 67.0 & 65.0 & 62.5 & 66.5 & 67.5 & 61.0 \\
-\textsc{Gemma-4B} \textsc{Chart} & Local / Pix & 108 / 88 & 108 / 89 & 108 / 90 & 110 / 93 & \multicolumn{9}{l}{\textit{主集 ChartQA Pix2Struct（/200，\textsc{SC@10} vs.\ \texttt{Auto} vs.\ \textsc{DC}(5)）：}} \\
+\textsc{Qwen2.5-3B} \textsc{SQA} & EM (\%) & 86.0 & 87.5 & 84.5$^\ddagger$ & 87.0 & \textsc{Qwen3-8B} & 90.0 & 91.0 & 92.0 & 93.0 & 90.0 & 94.0 & \textbf{95.0} & 92.0 \\
+\textsc{Qwen2.5-3B} \textsc{Chart} & Loc / Pix (\%) & 24.0 / 21.0 & 40.5 / 37.0 & 53.0 / 46.0 & 52.5 / 47.0 & \textsc{Gemma-12B} & \textbf{46.0} & 39.0 & 42.0 & 37.0 & 35.0 & 39.0 & 40.0 & 30.0 \\
+\textsc{Gemma-4B} \textsc{SQA} & EM (\%) & 83.0 & 80.5 & 80.0 & 86.5 & \textbf{汇总（$N{=}200$）} & \textbf{68.0} & 65.0 & 67.0 & 65.0 & 62.5 & 66.5 & 67.5 & 61.0 \\
+\textsc{Gemma-4B} \textsc{Chart} & Loc / Pix (\%) & 54.0 / 44.0 & 54.0 / 44.5 & 54.0 / 45.0 & 55.0 / 46.5 & \multicolumn{9}{l}{\textit{主集 ChartQA Pix2Struct（/200，\textsc{SC@10} vs.\ \texttt{Auto} vs.\ \textsc{DC}(5)）：}} \\
 \midrule
-\textbf{安全池（$N{=}800$）} & 预注册 & 61.75 & 65.63 & 67.88 & 70.25 & \multicolumn{9}{l}{\textit{8B：147 / 149 / 143；7B：142 / 140 / 134；12B：114 / 111 / 107。}} \\
+\textbf{安全池（$N{=}800$）} & 预注册 (\%) & 61.75 & 65.63 & 67.88 & 70.25 & \multicolumn{9}{l}{\textit{8B：147 / 149 / 143；7B：142 / 140 / 134；12B：114 / 111 / 107。}} \\
+\bottomrule
+\end{tabular}
+}
+\vspace{2pt}
+\footnotesize{$^\ddagger$熔断后的 \texttt{auto\_rec} 执行与 \textsc{SC@10} 完全相同的 \texttt{pool10\_sc} 代码路径；$3.0\pp$ 差异（$17/200$ 贪心翻转）源于 \texttt{vllm} FP16 连续批处理非确定性（附录~\ref{app:transparency} 第 4 项）。}
+\end{table}
+
+\clearpage
+\section{\textsc{VisConv-200} 规范定义、1-Bit 反馈协议与分工作区明细}
+\label{app:visconv}
+
+\paragraph{四类隐含视觉规范（\texttt{scripts/prepare\_visconv\_stream.py}）。}
+\textsc{VisConv-200} 包含四个 $50$ 题工作区块（$N{=}200$，$768{\times}576$ 渲染图，四选一 A--D），均刻意与 VLM 预训练启发式正交：(1)~\texttt{sensor\_panel}：4 根监测柱配菱形/圆形徽标，仅\emph{蓝色菱形徽标}有效，选有效柱中\emph{最低}读数（诱饵为最高红柱）；(2)~\texttt{ledger\_chart}：每季度含实心蓝柱与斜纹橙柱，斜纹柱为\emph{扣减项}，选最大净值（实心减斜纹）；(3)~\texttt{route\_graph}：从 \texttt{START} 经两跳加权边达四终点，\emph{绿色边}享有 $-15$ 优先抵扣，选最小有效代价；(4)~\texttt{signal\_matrix}：$2{\times}2$ 面板含实心/空心标记，仅\emph{空心}标记为缺陷，选空心标记最多象限。
+
+\paragraph{1-bit 反馈协议与真实提炼规则样例（\texttt{scripts/run\_visconv\_eval.py}）。}
+当 $\text{fb}{>}0$ 时，全部记忆臂共享一致的第一轮前置检索 + ACG 早退 + 10 票融合。预测锁定后，受监控样本仅获知 $\text{passed}\in\{0,1\}$（零金标与零提示）：\mmttcl{} 在通过时写正向检查规则、失败时写 \texttt{"Avoid ..."} 避坑规则；竞品在各自策展/抽提提示后追加 \texttt{"Environment verification: PASSED/FAILED"}。\textsc{Qwen3-8B} \mmttcl{}（\texttt{fb=100\%}，\texttt{idx=117}）在 \texttt{route\_graph} 提炼出的真实规则为：\textit{``Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{\textsc{VisConv-200} 块内在线学习曲线（每块前 10 题 vs.\ 后半块）与分工作区准确率（\%，每工作区 $N{=}50$）。}}
+\label{tab:visconv_ws}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{实验臂（除注明外均为 \textsc{Qwen3-VL-8B}）} & \textbf{总体} & \textbf{前 10 题/块} & \textbf{后半块/块} & \textbf{\texttt{ledger}} & \textbf{\texttt{route}} & \textbf{\texttt{sensor}} & \textbf{\texttt{signal}} \\
+\midrule
+\textsc{Adaptive SC@10}（无反馈） & 8.0 & 2.5 & 11.0 & 0 & 10 & 0 & 22 \\
+\mmttcl{}（\texttt{fb=0\%} / \texttt{fb=25\%}） & 11.5 / 4.0 & 7.5 / 5.0 & 13.0 / 0.0 & 0 / 0 & 2 / 12 & 0 / 0 & 44 / 4 \\
+\textsc{MM-ReMem} / \textsc{MM-DC} / \textsc{MM-ExpeL}（\texttt{fb=100\%}） & 8.0 / 19.0 / 22.5 & 15.0 / 15.0 / 15.0 & 5.0 / 20.0 / 23.0 & 0 / 0 / 2 & 6 / 2 / 20 & 0 / 0 / 0 & 26 / 74 / 68 \\
+\mmttcl{} \textsc{Shuffled} / \textsc{NoVerify} / \textsc{Random}（\texttt{fb=100\%}） & 15.0 / 22.5 / 21.5 & 10.0 / 20.0 / 22.5 & 18.0 / 24.0 / 21.0 & 0 / 2 / 0 & 2 / 14 / 2 & 0 / 0 / 0 & 58 / 74 / 84 \\
+\textbf{\mmttcl{}（循环流，完整，\texttt{fb=100\%}）} & \textbf{33.5} & 5.0 & \textbf{49.0} & 0 & \textbf{60} & 0 & 74 \\
+\midrule
+\textsc{Qwen2.5-VL-7B} \textsc{SC@10} / \mmttcl{}（\texttt{fb=100\%} / \texttt{25\%}） & 25.0 / 23.5 / \textbf{28.0} & 25.0 / 22.5 / 25.0 & 24.0 / 21.0 / 25.0 & 0 / 2 / 0 & 64 / 22 / 42 & 0 / 0 / 0 & 36 / 70 / 70 \\
 \bottomrule
 \end{tabular}
 }

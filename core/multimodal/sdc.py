@@ -46,6 +46,9 @@ class SDCStats:
     theta_sdc: float
     best_balanced_acc: float
     degenerate: bool
+    n_match_gated: int = 0
+    tpr_match_gated: float = 0.0
+    youden_j_gated: float = 0.0
     threshold_file: str = ""
     threshold_sha256: str = ""
 
@@ -135,6 +138,11 @@ def compute_sdc_stats(
             best_bal = bal
             best_th = th
 
+    m_gated = [v for s, v in match_records if s >= best_th]
+    n_m_gated = len(m_gated)
+    tpr_gated = (sum(1 for v in m_gated if v) / n_m_gated) if n_m_gated > 0 else 0.0
+    youden_j_gated = tpr_gated - fpr_decoy
+
     return SDCStats(
         n_match=n_m,
         n_decoy=n_d,
@@ -146,6 +154,9 @@ def compute_sdc_stats(
         theta_sdc=round(float(best_th), 6),
         best_balanced_acc=round(float(best_bal), 6),
         degenerate=False,
+        n_match_gated=n_m_gated,
+        tpr_match_gated=round(tpr_gated, 6),
+        youden_j_gated=round(youden_j_gated, 6),
         threshold_file=threshold_file,
         threshold_sha256=threshold_sha256,
     )
@@ -159,25 +170,34 @@ def select_sdc_policy(
     min_youden_j: float = DEFAULT_SDC_MIN_YOUDEN_J,
     hard_max_fpr: float = DEFAULT_SDC_HARD_MAX_FPR,
     hard_min_j: float = DEFAULT_SDC_HARD_MIN_J,
+    use_gated_j: bool = True,
 ) -> SDCPolicyDecision:
     """Deterministic zero-label policy routing via Synthetic Decoy Calibration (SDC).
+
+    Uses threshold-gated Youden's J (`youden_j_gated = tpr_match(cos >= theta_sdc) - fpr_decoy`)
+    by default so multi-skill streams (where raw unthresholded tpr_match is bounded by ~1/K)
+    do not over-abstain when the verifier cleanly accepts in-skill candidates above theta_sdc
+    while rejecting mismatched decoys.
 
     Rules (no hardcoded cosine threshold, no base-rate-inflated F1):
       1. Degenerate guard: if `unan.degenerate` (0 matched or 0 decoy or 0 rules/rejects),
          abstain cleanly to lossless Adaptive SC@10 (`pool10_sc`).
       2. Sycophancy / low-discriminability circuit breaker: if `unan.fpr_decoy > max_decoy_fpr`
-         OR `unan.youden_j < min_youden_j`, abstain cleanly to `pool10_sc`.
+         OR `u_j < min_youden_j`, abstain cleanly to `pool10_sc`.
       3. Sharp contrastive regime: else if `hard` is provided, non-degenerate, and satisfies
-         `hard.fpr_decoy <= hard_max_fpr` AND `hard.youden_j >= hard_min_j`, select
+         `hard.fpr_decoy <= hard_max_fpr` AND `h_j >= hard_min_j`, select
          `hard_only` (`min_positive_support=6`) with `hard.theta_sdc`.
       4. Conservative high-purity regime: else select `unanimous_only` (`min_positive_support=5`)
          with `unan.theta_sdc`.
     """
+    u_j = unan.youden_j_gated if use_gated_j else unan.youden_j
+    h_j = (hard.youden_j_gated if use_gated_j else hard.youden_j) if hard is not None else 0.0
     params = {
         "max_decoy_fpr": max_decoy_fpr,
         "min_youden_j": min_youden_j,
         "hard_max_fpr": hard_max_fpr,
         "hard_min_j": hard_min_j,
+        "use_gated_j": float(use_gated_j),
     }
     if unan.degenerate:
         regime = "sdc_degenerate_abstain"
@@ -192,7 +212,7 @@ def select_sdc_policy(
             f"Degenerate unlabeled calibration (n_match={unan.n_match}, n_decoy={unan.n_decoy}, "
             f"fpr_decoy={unan.fpr_decoy:.3f}) -> circuit-breaker abstain to lossless pool10_sc."
         )
-    elif unan.fpr_decoy > max_decoy_fpr or unan.youden_j < min_youden_j:
+    elif unan.fpr_decoy > max_decoy_fpr or u_j < min_youden_j:
         regime = "sdc_sycophancy_abstain"
         write_scope = "none"
         fusion = "pool10_sc"
@@ -203,13 +223,13 @@ def select_sdc_policy(
         syc = True
         reason = (
             f"Verifier failed decoy separation (fpr_decoy={unan.fpr_decoy:.3f} > {max_decoy_fpr:.2f} "
-            f"or youden_j={unan.youden_j:.3f} < {min_youden_j:.2f}) -> circuit-breaker abstain to pool10_sc."
+            f"or youden_j_eff={u_j:.3f} < {min_youden_j:.2f}) -> circuit-breaker abstain to pool10_sc."
         )
     elif (
         hard is not None
         and not hard.degenerate
         and hard.fpr_decoy <= hard_max_fpr
-        and hard.youden_j >= hard_min_j
+        and h_j >= hard_min_j
     ):
         regime = "sdc_sharp_hard"
         write_scope = "hard_only"
@@ -221,7 +241,7 @@ def select_sdc_policy(
         syc = False
         reason = (
             f"Sharp decoy-verified discriminator (hard fpr_decoy={hard.fpr_decoy:.3f}, "
-            f"youden_j={hard.youden_j:.3f}, theta_sdc={hard.theta_sdc:.4f}) -> contrastive hard_only."
+            f"youden_j_eff={h_j:.3f}, theta_sdc={hard.theta_sdc:.4f}) -> contrastive hard_only."
         )
     else:
         regime = "sdc_discriminative_unanimous"
@@ -234,7 +254,7 @@ def select_sdc_policy(
         syc = False
         reason = (
             f"Discriminative verifier (unan fpr_decoy={unan.fpr_decoy:.3f}, "
-            f"youden_j={unan.youden_j:.3f}, theta_sdc={unan.theta_sdc:.4f}) -> high-purity unanimous_only."
+            f"youden_j_eff={u_j:.3f}, theta_sdc={unan.theta_sdc:.4f}) -> high-purity unanimous_only."
         )
 
     body = {

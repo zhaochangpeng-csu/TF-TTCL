@@ -155,9 +155,9 @@ def main() -> None:
         "Zero-Label Calibration (cal50)",
         "• v1 (Auto): cosine $F_1$ gating\n"
         "• v2 (SDC): synthetic decoys\n"
-        "  $J = \\mathrm{TPR}_{\\mathrm{match}} - \\mathrm{FPR}_{\\mathrm{decoy}}$\n"
+        "  $J_{\\mathrm{gated}} = \\mathrm{TPR}_{\\geq\\theta} - \\mathrm{FPR}_{\\mathrm{decoy}}$\n"
         "• Abstain if separation fails",
-        fc="#FFFBEB", ec=C_AMBER, lw=1.2, header_fc=C_AMBER, body_size=7.4,
+        fc="#FFFBEB", ec=C_AMBER, lw=1.2, header_fc=C_AMBER, body_size=7.3,
     )
     draw_box(
         ax, 0.022, 0.285, 0.202, 0.305,
