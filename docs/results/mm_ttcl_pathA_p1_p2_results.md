@@ -1,6 +1,6 @@
 # MM-TTCL Path-A & GPT P1/P2 Experimental Results Report
 
-Date: 2026-12-25. All experiments executed on Hygon HCUs (`vllm 0.21.0`, `labels_read=false`, strict causal indexing $j<t$, deterministic `sample_id`-bound seeding). Machine-audited via `scripts/score_pathA_p1_p2.py` against offline gold files; paired tests use exact two-sided binomial sign tests and 10,000-resample paired bootstrap 95% CIs.
+Date: 2026-12-26. All experiments executed on Hygon HCUs (`vllm 0.21.0`, strict causal indexing $j<t$, deterministic `sample_id`-bound seeding). All label-free (`fb=0%`) runs enforce `labels_read=false`; exploratory `VisConv-200` feedback runs (`fb>0`) load offline gold strictly post-decision in an environment checker to compute 1-bit `passed = (pred == gold)` before writing rules (never passing gold letters to the solver). Machine-audited via `scripts/score_pathA_p1_p2.py` against offline gold files; paired tests use exact two-sided binomial sign tests and 10,000-resample paired bootstrap 95% CIs.
 
 ---
 
@@ -120,31 +120,34 @@ Key paired contrasts on `N = 208`:
 ## 7. Threshold-Gated `v2 MM-TTCL-SDC` (`13 / 13` Cells + End-to-End Validation) & `4B`/`G4` Audits
 
 - **Threshold-Gated `v2 SDC` ($J_{\text{gated}}(\theta_{\text{sdc}}) = \text{TPR}_{\text{match}}(\cos \ge \theta_{\text{sdc}}) - \text{FPR}_{\text{decoy}}$)**: Under identical locked defaults (`max_decoy_fpr=0.35`, `min_youden_j=0.20`, `hard_max_fpr=0.25`, `hard_min_j=0.35`, $1,218$ total decoy verifier calls across 13 cells, $665$ across 6 primary cells), `v2 SDC` abstains on all `10/10` high-FPR, sycophantic, low-recall, and degenerate cells (`g4_chart 1.000`, `q3_sqa 0.983`, `g4_sqa 0.950`, `g12_sspot 0.795`, `q8_chart 0.439`, `g12_chart 0.420`, `q8_sspot 0.386`, `q7_chart J_gated=0.179`, `q3_chart/q4_sqahard` degenerate) while cleanly unlocking all `3/3` discriminative `SQA-New` cells (`q8_sqa J_gated=+1.000`, `g12_sqa +0.807/+0.729`, `q7_sqa +0.493/+0.365`).
-- **End-to-End `v2 SDC` Validation (`N=1,200` Primary + `N=200` GUI)**: Including newly executed `q7_sqa_v2_sdc_hard` ($\theta=0.356$, `181/200 = 90.50%`, `1,663` calls, `743K` ptok, 0 rule errors), `v2 SDC` achieves **`86.42%`** (`1,037/1,200`; `SQA-New 92.17%`, `ChartQA 80.67%`; `+0.17 pp` vs `SC@10`, `8W/6L`, $p=0.791$, CI `[-0.42, +0.83]`; `+0.25 pp` vs `v1`, `18W/15L`, $p=0.728$) while cutting `v1` evaluation calls by **17.2%** (`8.35 -> 6.91` calls/q) and input tokens by **27.9%** (`5.45M -> 3.93M`), and recovering GUI accuracy from `65.0%` to `67.0%` via abstention.
+- **End-to-End `v2 SDC` Validation (`N=1,200` Primary + `N=200` GUI)**: Including newly executed `q7_sqa_v2_sdc_hard` ($\theta=0.356$, `181/200 = 90.50%`, `1,663` calls, `743K` ptok, 0 rule errors), `v2 SDC` achieves **`86.42%`** (`1,037/1,200`, `+2` net vs `SC@10` `1,035/1,200`; `+0.17 pp`, `8W/6L`, row binomial $p=0.791$, 400-item cluster CI `[-0.42, +0.83]`; neither superiority nor equivalence is established). Exact per-cell injection decomposition: `76/1,200 (6.33%)` actual injections (`8B SQA` `14` injected [`2W/0L`, `0/0` other], `7B SQA` `42` injected [`2W/5L`, `0/0` other], `12B SQA` `20` injected [`4W/0L`, `0/1` other], `ChartQA` `0` injected), yielding **`8W/5L` on injected rows + `0W/1L` on uninjected rows**; however, `66/600` ScienceQA pairs have differing Round-1 normalized answer sequences (`11/14` flip pairs), so individual flips cannot be attributed purely to rules. `v2` cuts `v1` evaluation calls by `17.2%` (`8.35 -> 6.91`) while still using `~12%` more calls than `SC@10` (`6.18`, excluding calibration), and all three matched competitors (`86.58%–87.42%`) have higher point estimates; GUI recovers `67.0%` solely via full abstention.
 - **`Qwen3-VL-4B` 512-Token Audit**: Even at `CONTENT_CHECK_MAX_TOKENS=512`, `rule_summary` completes cleanly in 76–85 tokens, whereas `CONTENT_SYSTEM` enters a `vllm`/XGrammar whitespace repetition loop (`\n\t\t\t...`, `42/42` truncated at 512 tok) — proving an inference-engine structured-decoding artifact, not cognitive abstraction collapse.
 - **`Gemma-3-4B` Ablations (`8 / 8`)**: `SQA-New` (`Vanilla 78.5%`, `Prompt Only 83.5%`, `Static 84.0%`, `Random 80.5%`, vs. archived `SC@10 80.5%`, `Auto 80.0%`); `SQA-Hard` (`Vanilla 61.0%`, `Prompt Only 57.0%`, `Static 57.0%`, `Random 62.0%`, vs. archived `SC@10 61.0%`).
 
 ---
 
-## 8. `VisConv-200` Non-Pretrained Continual Visual Conventions (Complete `13/13` 8B + `9/9` 7B) & Determinism
+## 8. Exploratory External-Feedback Study (`VisConv-200`, `13/13` 8B + `9/9` 7B) & Determinism
+
+> **Scope & Audit Caveats**: (1) `VisConv-200` (`fb>0`) is an **exploratory external-feedback study** separate from our label-free main claim; the environment checker loads offline gold strictly post-decision to compute 1-bit pass/fail before rule writes (never exposing gold letters to the solver). (2) Enabling `fb>0` simultaneously turns on 1-bit feedback, moves memory retrieval upfront into Round 1, and changes write gating, so `11.5% -> 33.5%` (`+22.0 pp`) is the **combined** protocol delta rather than feedback alone. (3) **`q8_fb0_random` (`7.5%`) actually injected `0/200` rules** (archived `random_rules` only wrote when `fb_observed=True`), so it is NOT an active random-memory placebo (raw score retained for provenance; `fb=100% Random` and replay `Arm C` are unaffected). (4) **Visual shortcut caveat**: On `Qwen3-VL-8B` (`fb=100%`), `MM-TTCL` (`67/200`: ledger `0`, route `30`, sensor `0`, signal `37`) beats `NoVerify` (`45/200`: `1/7/0/37`) by `+22` items, with `route_graph` alone contributing **`+23` (`30` vs `7`)**; in `prepare_visconv_stream.py`, only the target route's second edge is green (`positive_130`/`positive_129` injected `19`/`16` times directly reference the green-highlighted path), and `signal_matrix` is solvable by fewest filled markers—so results show **visual-cue reuse**, not induction of `-15` arithmetic rules. Within-stream per-item contrasts must not be generalized as cross-workspace significance. (5) Archived `run_visconv_eval.py` labeled self-consensus writes as "VERIFIED" in solver prompts (fixed for future runs; archived logs preserved). (6) `Qwen3-VL-8B` vs `Qwen2.5-VL-7B` differ across model generations, so their gap cannot be attributed solely to capacity.
 
 ### `Qwen3-VL-8B` (`N = 200` across 4 hidden-convention workspaces)
-| Arm | Feedback | Accuracy (`N=200`) | 1st 10 / 2nd Half | Calls | Paired vs. `MM-TTCL (100%)` ($W/L$, $p$) |
-|---|---|---:|---:|---:|---|
-| `Vanilla VLM` (1-call) | none | 13.0% | 12.5% / 12.0% | 200 | +20.5 pp (`51W/10L`, $p=9.6\times 10^{-8}$) |
-| `SC@10` (stateless) | none | 8.0% | 2.5% / 11.0% | 1,215 | +25.5 pp (`53W/2L`, $p=8.6\times 10^{-14}$) |
-| `Prompt Only` / `Static Rules` | none | 7.5% / 9.5% | 2.5–5.0% / 10–13% | 1,230 / 1,230 | +26.0 / +24.0 pp |
-| `Random Rules` / `MM-TTCL` | `fb=0%` | 7.5% / 11.5% | 2.5–7.5% / 10–13% | 1,230 / 1,488 | +22.0 pp (`49W/5L`, $p=3.9\times 10^{-10}$) |
-| `MM-TTCL` (sparse FB, unverified-write poisoning) | `fb=25%` | 4.0% | 5.0% / 0.0% | 2,700 | +29.5 pp (133/137 unverified wrong-prior writes) |
-| `MM-ReMem (ACG+10)` | `fb=100%` | 8.0% | 15.0% / 5.0% | 1,310 | +25.5 pp (`58W/7L`, $p=4.3\times 10^{-11}$) |
-| `MM-TTCL (Shuffled)` | `fb=100%` | 15.0% | 10.0% / 18.0% | 2,854 | +18.5 pp (`43W/6L`, $p=5.7\times 10^{-8}$) |
-| `MM-DC (ACG+10)` | `fb=100%` | 19.0% | 15.0% / 20.0% | 1,529 | +14.5 pp (`36W/7L`, $p=9.0\times 10^{-6}$) |
-| `Random Rules (1-bit pool)` | `fb=100%` | 21.5% | 22.5% / 21.0% | 1,390 | +12.0 pp (`34W/10L`, $p=0.00039$) |
-| `MM-ExpeL (ACG+10)` | `fb=100%` | 22.5% | 15.0% / 23.0% | 1,430 | +11.0 pp (`33W/11L`, $p=0.00126$) |
-| `MM-TTCL (NoVerify)` | `fb=100%` | 22.5% | 20.0% / 24.0% | 1,310 | +11.0 pp (`32W/10L`, $p=0.00094$) |
-| **`MM-TTCL (Recurrent, full EviVerify)`** | **`fb=100%`** | **33.5%** | **5.0% → 49.0%** | 2,652 | **ref (`route_graph` 60%, `signal_matrix` 74%)** |
+| Arm | Feedback | Accuracy (`N=200`) | Ledger / Route / Sensor / Signal | 1st 10 / 2nd Half | Calls | Notes |
+|---|---|---:|---|---:|---:|---|
+| `Vanilla VLM` (1-call) | none | 13.0% (26) | 0 / 0 / 0 / 26 | 12.5% / 12.0% | 200 | label-free |
+| `SC@10` (stateless) | none | 8.0% (16) | 0 / 5 / 0 / 11 | 2.5% / 11.0% | 1,215 | label-free |
+| `Prompt Only` / `Static Rules` | none | 7.5% / 9.5% | 0/5/0/10 vs 0/8/0/11 | 2.5–5% / 10–13% | 1,230 / 1,230 | label-free |
+| `Random Rules` (`fb=0%`, **0 inj.**) | `fb=0%` | 7.5% (15) | 0 / 4 / 0 / 11 | 2.5% / 10.0% | 1,230 | **0/200 injections** (not active placebo) |
+| `MM-TTCL` | `fb=0%` | 11.5% (23) | 0 / 1 / 0 / 22 | 7.5% / 13.0% | 1,488 | label-free, ACG Round-2 retrieval |
+| `MM-TTCL` (sparse FB) | `fb=25%` | 4.0% (8) | 0 / 6 / 0 / 2 | 5.0% / 0.0% | 2,700 | `51/200` FB; `133/137` unverified (`132` wrong + `1` right); `199/200` exposed |
+| `MM-ReMem (ACG+10)` | `fb=100%` | 8.0% (16) | 0 / 3 / 0 / 13 | 15.0% / 5.0% | 1,310 | combined upfront + 1-bit FB |
+| `MM-TTCL (Shuffled)` | `fb=100%` | 15.0% (30) | 0 / 1 / 0 / 29 | 10.0% / 18.0% | 2,854 | combined upfront + 1-bit FB |
+| `MM-DC (ACG+10)` | `fb=100%` | 19.0% (38) | 0 / 1 / 0 / 37 | 15.0% / 20.0% | 1,529 | combined upfront + 1-bit FB |
+| `Random Rules (1-bit pool)` | `fb=100%` | 21.5% (43) | 0 / 1 / 0 / 42 | 22.5% / 21.0% | 1,390 | active random memory (`fb=100%`) |
+| `MM-ExpeL (ACG+10)` | `fb=100%` | 22.5% (45) | 1 / 10 / 0 / 34 | 15.0% / 23.0% | 1,430 | combined upfront + 1-bit FB |
+| `MM-TTCL (NoVerify)` | `fb=100%` | 22.5% (45) | 1 / 7 / 0 / 37 | 20.0% / 24.0% | 1,310 | combined upfront + 1-bit FB |
+| **`MM-TTCL (Recurrent, full)`** | **`fb=100%`** | **33.5% (67)** | **0 / 30 / 0 / 37** | **5.0% → 49.0%** | 2,652 | `+22` vs NoVerify (`+23` from `route_graph` green cue) |
 
-- **`fb=25% (4.0%)` Smoking Gun**: In `q8_fb25_mm_ttcl/memory.jsonl`, `133/137` positive writes originate from unverified `5/5` wrong-prior self-consensus on the `75%` unmonitored episodes (`fb_verified=False`); retrieved upfront alongside verified negatives, they poison `199/200` queries (`11.5% -> 4.0%`), whereas `fb=100%` has `0` unverified writes (`67` verified pos + `133` verified neg) and surges from `5.0%` (first 10/block) to `49.0%` (second half of each block).
+- **`fb=25% (4.0%)` Exact Audit**: Feedback covered `51/200` episodes. Of `137` positive writes, `133` were unverified (`fb_verified=False`), comprising **`132` from wrong answers and `1` from a correct answer**; `199/200` episodes were exposed to wrong-prior rules (observed exposure, not a causal count of 199 errors).
 
 ### `Qwen2.5-VL-7B` (`N = 200`)
 - `Vanilla VLM = 11.0%` (`200` calls), `SC@10 = 25.0%` (`1,550`), `fb=0% MM-TTCL = 21.5%` (`1,892`), `fb=25% MM-TTCL = 28.0%` (`2,817`), `fb=100% MM-TTCL = 23.5%` (`2,499`), `fb=100% Random Rules = 23.5%` (`1,525`), `fb=100% MM-DC = 11.5%` (`1,694`), `fb=100% MM-ExpeL = 15.5%` (`1,505`), `fb=100% MM-ReMem = 18.0%` (`1,415`).

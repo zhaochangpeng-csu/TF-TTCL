@@ -205,15 +205,17 @@ def solve_batch(
 def format_mm_ttcl_context(pos_rules: Sequence[dict[str, Any]], neg_rules: Sequence[dict[str, Any]]) -> str:
     if not pos_rules and not neg_rules:
         return ""
-    lines = ["Verified visual SOP checklist from prior verified episodes (apply strictly to matching workspace):"]
+    lines = ["Historical visual checklists from prior episodes (apply strictly if grounded on the current image):"]
     if pos_rules:
-        lines.append("[VERIFIED VISUAL SOP RULES - Apply carefully]")
+        lines.append("[POSITIVE VISUAL CHECKLISTS]")
         for r in pos_rules:
-            lines.append(f"- {r['text']}")
+            src = "externally passed" if r.get("fb_verified") else "model self-consensus"
+            lines.append(f"- ({src}) {r['text']}")
     if neg_rules:
-        lines.append("[VERIFIED VISUAL PITFALLS - Heuristics that FAILED; DO NOT repeat]")
+        lines.append("[NEGATIVE VISUAL PITFALLS - Heuristics to avoid]")
         for r in neg_rules:
-            lines.append(f"- {r['text']}")
+            src = "externally failed" if r.get("fb_verified") else "model self-consensus"
+            lines.append(f"- ({src}) {r['text']}")
     lines.append("Inspect the current image carefully before selecting A, B, C, or D.")
     return "\n".join(lines)
 
@@ -523,7 +525,10 @@ def main() -> None:
                         write_kind = "positive"
 
                     if write_kind is not None:
-                        s_sys_w = VISCONV_POS_SUMMARY_SYSTEM if write_kind == "positive" else VISCONV_NEG_SUMMARY_SYSTEM
+                        if fb_observed:
+                            s_sys_w = VISCONV_POS_SUMMARY_SYSTEM if write_kind == "positive" else VISCONV_NEG_SUMMARY_SYSTEM
+                        else:
+                            s_sys_w = RULE_SYSTEM_POS_V3 if write_kind == "positive" else RULE_SYSTEM_NEG_V3
                         s_usr = f"Workspace question context:\n{q_text}\n\nAgent trajectory:\n{winning_trace}\nReturn JSON with keys \"condition\" and \"rule\"."
                         rs = backend.generate(
                             s_sys_w, s_usr, [sample.image_paths[0]],

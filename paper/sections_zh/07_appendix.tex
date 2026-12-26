@@ -300,8 +300,32 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 \paragraph{四类隐含视觉规范（\texttt{scripts/prepare\_visconv\_stream.py}）。}
 \textsc{VisConv-200} 包含四个 $50$ 题工作区块（$N{=}200$，$768{\times}576$ 渲染图，四选一 A--D），均刻意与 VLM 预训练启发式正交：(1)~\texttt{sensor\_panel}：4 根监测柱配菱形/圆形徽标，仅\emph{蓝色菱形徽标}有效，选有效柱中\emph{最低}读数（诱饵为最高红柱）；(2)~\texttt{ledger\_chart}：每季度含实心蓝柱与斜纹橙柱，斜纹柱为\emph{扣减项}，选最大净值（实心减斜纹）；(3)~\texttt{route\_graph}：从 \texttt{START} 经两跳加权边达四终点，\emph{绿色边}享有 $-15$ 优先抵扣，选最小有效代价；(4)~\texttt{signal\_matrix}：$2{\times}2$ 面板含实心/空心标记，仅\emph{空心}标记为缺陷，选空心标记最多象限。
 
-\paragraph{1-bit 反馈协议与真实提炼规则样例（\texttt{scripts/run\_visconv\_eval.py}）。}
-当 $\text{fb}{>}0$ 时，全部记忆臂共享一致的第一轮前置检索 + ACG 早退 + 10 票融合。预测锁定后，受监控样本仅获知 $\text{passed}\in\{0,1\}$（零金标与零提示）：\mmttcl{} 在通过时写正向检查规则、失败时写 \texttt{"Avoid ..."} 避坑规则；竞品在各自策展/抽提提示后追加 \texttt{"Environment verification: PASSED/FAILED"}。\textsc{Qwen3-8B} \mmttcl{}（\texttt{fb=100\%}，\texttt{idx=117}）在 \texttt{route\_graph} 提炼出的真实规则为：\textit{``Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+\paragraph{1-bit 反馈协议、视觉捷径审计与真实提炼规则样例（\texttt{scripts/run\_visconv\_eval.py}）。}
+当 $\text{fb}{>}0$ 时，离线检查器于预测锁定后加载离线答案表计算 $\text{passed}\in\{0,1\}$（绝不向求解器提供金标字母），同时将全部记忆臂检索前移至第一轮并改变写入策略，因此 $\text{fb}{=}100\%$ 相对 $\text{fb}{=}0\%$ 反映组合设定分差而非单一反馈效应。归档 \texttt{8B fb=0\% Random} 实际注入 $0/200$ 次，且归档提示将自共识写入亦标注为“VERIFIED”（已针对后续运行修正提示，保留旧日志不动）。在 $\text{fb}{=}25\%$（覆盖 $51/200$）下，$133/137$ 条正例未验证（$132$ 错答、$1$ 对答），$199/200$ 题接触错答规则。在 \texttt{route\_graph} 中生成器保证仅正确路线第二段为绿色（高频规则 \texttt{positive\_130}/\texttt{129} 分别注入 $19$/$16$ 次，均直接按绿色路径作答而不计算 $-15$ 抵扣），\texttt{signal\_matrix} 亦可按实心标记最少解出，故证据支持视觉线索复用而非算术规范归纳。\textsc{Qwen3-8B} \mmttcl{}（\texttt{fb=100\%}，\texttt{idx=117}）提炼出的真实规则为：\textit{``Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{有反馈探索研究（\textsc{VisConv-200}，$N{=}200$ 跨 4 类工作区）。}开启 $\text{fb}{>}0$ 时离线检查器在预测锁定后计算 1-bit 对/错（不向求解器泄露金标）且将检索前移至第一轮，故分差反映组合设定。\textsc{Qwen3-8B} 增益主要来自 \texttt{route\_graph} 视觉线索复用。}
+\label{tab:visconv}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|lcccc}
+\toprule
+\textbf{无 / 稀疏反馈臂} & \textbf{反馈} & \textbf{8B 准确率} & \textbf{8B 调用} & \textbf{7B 准确率（调用）} & \textbf{前置检索 + 1-Bit 反馈（\texttt{fb=100\%}）} & \textbf{8B 准确率} & \textbf{8B 调用} & \textbf{较完整} & \textbf{7B 准确率（调用）} \\
+\midrule
+\textsc{Vanilla VLM}（单次） & 无 & 13.0\% & 200 & 11.0\% (200) & \textsc{MM-ReMem}（\textsc{ACG+10}） & 8.0\% & 1,310 & $-25.5\pp$ & 18.0\% (1,415) \\
+\textsc{Adaptive SC@10} & 无 & 8.0\% & 1,215 & 25.0\% (1,550) & \mmttcl{}（乱序 \textsc{Shuffled}） & 15.0\% & 2,854 & $-18.5\pp$ & --- \\
+\textsc{Prompt Only} / \textsc{Static} & 无 & 7.5 / 9.5\% & 1,230 / 1,230 & --- & \textsc{MM-DC}（\textsc{ACG+10}） & 19.0\% & 1,529 & $-14.5\pp$ & 11.5\% (1,694) \\
+\mmttcl{}（\texttt{fb=0\%}） & 0\% & 11.5\% & 1,488 & 21.5\% (1,892) & \textsc{Random Rules}（活跃 1-bit 池） & 21.5\% & 1,390 & $-12.0\pp$ & 23.5\% (1,525) \\
+\textsc{Random}（\texttt{fb=0\%}，0 注入$^\star$） & 0\% & 7.5\% & 1,230 & --- & \textsc{MM-ExpeL} / \textsc{NoVerify} & 22.5 / 22.5\% & 1,430 / 1,310 & $-11.0\pp$ & 15.5\% (1,505) / --- \\
+\mmttcl{}（稀疏反馈） & 25\% & 4.0\%$^\dagger$ & 2,700 & \textbf{28.0\%} (2,817) & \textbf{\mmttcl{}（循环流，完整）} & \textbf{33.5\%} & 2,652 & \textbf{参照} & 23.5\% (2,499) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{2pt}
+\footnotesize{$^\star$\texttt{8B fb=0\% Random} 实际注入 $0/200$ 次（非有效随机记忆对照）。$^\dagger$\texttt{fb=25\%}（覆盖 $51/200$）：$133/137$ 正例未验证（$132$ 错答、$1$ 对答），$199/200$ 题接触错答规则。}
+\end{table}
 
 \begin{table}[!htbp]
 \centering
@@ -342,7 +366,7 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 \label{app:audit}
 \label{app:transparency}
 
-本研究全部运行均通过自动化离线审计脚本（\texttt{scripts/audit\_rule\_memory.py} 与 \texttt{scripts/audit\_competitor\_run.py}，由 122 项容器单元测试保障），强制校验：（i）\texttt{labels\_read: false} 与递归 ID/图片 SHA-256 零重叠；（ii）严格因果记忆索引（$r.\texttt{sample\_index} < t$）；（iii）确定性清洗问号、源问题与 OCR 字面量；（iv）解耦因果单元中的逐条调用模型身份核验；（v）全部样本 \texttt{finish\_reason=="stop"} 且零候选截断。
+本研究全部无反馈运行均通过自动化离线审计脚本（\texttt{scripts/audit\_rule\_memory.py} 与 \texttt{scripts/audit\_competitor\_run.py}，由 122 项容器单元测试保障），强制校验：（i）\texttt{labels\_read: false} 与递归 ID/图片 SHA-256 零重叠（\textsc{VisConv-200} $\text{fb}{>}0$ 有反馈探索单独于预测锁定后在离线检查器中计算 1-bit 对/错，不向求解器提供金标字母）；（ii）严格因果记忆索引（$r.\texttt{sample\_index} < t$）；（iii）确定性清洗问号、源问题与 OCR 字面量；（iv）解耦因果单元中的逐条调用模型身份核验；（v）全部样本 \texttt{finish\_reason=="stop"} 且零候选截断。
 
 我们透明披露以下五项工程与实验细节：
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
@@ -352,3 +376,35 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
   \item \textbf{\texttt{vllm} 连续批处理非确定性：}在 \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills} 上，两次逻辑完全相同的 \texttt{pool10\_sc} 运行（\textsc{SC@10} 与熔断后的 \texttt{auto\_rec}）在 $17/200$ 题贪心输出上出现分歧（$87.5\%$ vs.\ $84.5\%$），源于并发服务下 FP16 算子的批大小非确定性；同样地，\textsc{Qwen2.5-VL-7B ChartQA} 的 \textsc{SC@10} 重复复现得分为 $171/200$（$85.5\%$）对比归档 $172/200$（$86.0\%$，$10/200$ 答案分歧）。
   \item \textbf{探索期 \textsc{TextVQA} 与 \textsc{MathVista-MC} 溯源：}探索期 \textsc{TextVQA} 采用标准本地 10 标注员 VQA 软准确率；探索期 \textsc{MathVista-MC} 从 \texttt{testmini} 递归去重抽样并保持 \texttt{labels\_read=false}；二者均未进入预注册确证池。
 \end{enumerate}
+
+\clearpage
+\section{受控三臂跨文档 \textsc{SP-DocVQA} 测试（\texttt{v3} \mmttcldga{}）}
+\label{app:dga_docvqa}
+
+\paragraph{数据构建与跨文档隔离（\texttt{scripts/prepare\_sp\_docvqa\_stream.py}）。}
+基于 ModelScope \texttt{lmms-lab/DocVQA} 验证集（$5{,}349$ 行 / $938$ 份独立 UCSF 文档，与旧 80 题 \textsc{DocVQA-2026} 完全隔离），选样仅读取无标签元数据（\texttt{questionId}、\texttt{question}、\texttt{question\_types}、\texttt{ucsf\_document\_id}、原始与 PNG 图像 SHA-256）。每份独立文档至多保留 1 题，排除旧 \textsc{DocVQA-2026} 图像哈希，保留自然难易分布，按无标签 \texttt{question\_types} 构造四个连续块（\texttt{form}、\texttt{table/list}、\texttt{layout}、\texttt{free\_text}）：\texttt{smoke20}（每块 $5$ 题，SHA-256 \texttt{ddb8de13}，仅做无标签审计未评分）与 \texttt{dev100}（每块 $25$ 题，SHA-256 \texttt{4ef846f7}；\texttt{gold\_offline} SHA-256 \texttt{e3315ab6}），另保留 $799$ 份未触碰留出文档。三臂统一冻结确定性短答案抽取（\texttt{extract\_docvqa\_short\_answer}）、归一化多数聚类与官方连续 ANLS（0--100，阈值 $0.5$）。
+
+\paragraph{冻结配置、审计门禁与分块明细。}
+冻结 \textsc{Qwen2.5-VL-7B-Instruct}（\texttt{vllm 0.21.0}，BF16，\texttt{VLLM\_USE\_FLASHINFER\_SAMPLER=0}，\texttt{max\_pixels=2007040}，\texttt{seed=0}，\texttt{max\_tokens=1024}）配 \textsc{Qwen3-VL-Embedding-2B}（\texttt{min\_cosine=0.25}，\texttt{top\_k=3}），\texttt{dev100} 墙钟耗时 $677.5\text{s}$（峰值显存 HCU~0 VLM $47.04$\,GiB [74\%]，HCU~1 嵌入 $5.34$\,GiB [8\%]，结束后均归零）。计分前审计核验 $855/855$ 候选真实 PPL、0 截断、\texttt{labels\_read=false}、$11/11$ 注入严格跨文档（$j{<}t$、$\text{doc}_j \neq \text{doc}_t$、$\text{hash}_j \neq \text{hash}_t$、\texttt{model\_self\_consensus}）及 $19/19$ 未注入分歧精确回退至臂 B。
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{\textsc{SP-DocVQA} \texttt{dev100} 分块 ANLS（左）与全部 $C \neq B$ 得分变化逐题记录（右）。}}
+\label{tab:dga_docvqa_detail}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|clll}
+\toprule
+\textbf{任务块（每块 25 题）} & \textbf{A (SC@10)} & \textbf{B (无记忆复核)} & \textbf{C (DGA v3)} & \textbf{$C{-}B$} & \textbf{题序 / 文档} & \textbf{金标 / B $\to$ C} & \textbf{$\Delta$} & \textbf{注入规则与失效原因} \\
+\midrule
+\texttt{form} (0--24) & 93.97 & 92.60 & 92.60 & 0.00 & 47 / \texttt{fgfl0228} & ``2''/``Figure 2'' & $-0.125$ & \texttt{dga\_3}（\texttt{kggn0020}，\texttt{cos=.346}，``Item \#''） \\
+\texttt{table/list} (25--49) & 94.67 & 94.10 & 93.60 & $-0.50$ & （\texttt{table/list}） & B: ``2'' $\to$ C: ``Figure2'' & & 验证器引用无空格 ``Figure2'' 扰动格式。 \\
+\texttt{layout} (50--74) & 99.64 & 99.39 & 99.39 & 0.00 & 98 / \texttt{mzfm0227} & ``three''/``three sections'' & $-1.000$ & \texttt{dga\_41}（\texttt{jpgn0226}，\texttt{cos=.327}，表格列） \\
+\texttt{free\_text} (75--99) & 95.67 & 99.67 & 95.67 & $-4.00$ & （\texttt{free\_text}） & B: ``three'' $\to$ C: ``3'' & & 无关表格规则覆盖了臂 B 原文词 ``three''。 \\
+\midrule
+\textbf{全流汇总（$N{=}100$）} & \textbf{95.99} & \textbf{96.44} & \textbf{95.31} & \textbf{$-1.13$} & \multicolumn{4}{l}{\textit{其余 9 次注入（$C{=}B$）：6 题已满分 1.000（含 \texttt{idx=61} 误引历史图 ``Guatemala''）；3 题手写/切分持平（\texttt{14,24,30}）。}} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}

@@ -393,7 +393,7 @@ def make_fig4(p0: dict[str, Any], pa: dict[str, Any]) -> None:
         ax2.set_xticklabels([p[0] for p in present], rotation=32, ha="right", rotation_mode="anchor", fontsize=7.3)
         ax2.set_ylabel("VisConv-200 Accuracy (%, Qwen3-VL-8B)")
         ax2.set_ylim(0, ymax)
-        ax2.set_title("(b) Non-Pretrained Visual Conventions (VisConv-200)")
+        ax2.set_title("(b) Exploratory External-Feedback Study (VisConv-200)")
 
     save_fig(fig, "fig4_confounds_and_visconv")
 

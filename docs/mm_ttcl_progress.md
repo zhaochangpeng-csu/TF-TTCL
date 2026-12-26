@@ -424,3 +424,16 @@ ScienceQA 七条流均生成 50 题并释放显存。去 VLM 验证流中有一�
   - 将低 ROI 的 `\boxed{}`/`len2` $2{\times}2$ 表格、`A2`/`E` 回放边角检查与工程细节移入附录，将完整 $3{\times}3$ `ACG+10`、阈值门控 `v2 SDC` 与完整 `VisConv-200` 主表（Table 3）提升至 8 页正文；
   - 针对 3 位独立盲审人共同指出的全部核心问题一次性闭环修复：对齐图 1 与第 3.2 节/算法 1 至冻结代码实现（$\mathbf{e}_j = E(u_j)$ 与 Round-2 五路 $T{=}0.7$ 采样）、补齐附录 C 完整 18 行预注册统一 Holm 检验总表与 `Tab. 9` 缺失脚注、新增附录 D `VisConv-200` 四类规范与 1-bit 反馈协议/真实规则样例/块内学习曲线表、补齐表 1 全部配对 `W/L` 与 400 题聚类 CI、并在摘要与正文中均衡校准 `EviVerify`、`Arm B vs C` 与 `7B VisConv` 边界；
   - 双语 PDF 零报错、零未定义引用、零 Overfull hbox 编译定版：[paper/main.pdf](paper/main.pdf)（**严格 8 页正文** + 第 9 页 Impact Statement 与参考文献 + 第 11–17 页附录 A–F）与 [paper/main_zh.pdf](paper/main_zh.pdf)（21 页同步中文版）。
+
+
+### 2026-12-26（续）：`e6c9441` 复核改错、全新跨文档 `SP-DocVQA dev100` 三臂对照（`v3 MM-TTCL-DGA`）与诊断边界定调
+
+- **步骤 1（全量法医级改错，保留历史归档不动）**：同步修正中英文论文、图 4(b)、`docs/results/mm_ttcl_pathA_p1_p2_results.md` 与 `scripts/run_visconv_eval.py` 未来提示词——准确区分无反馈（`labels_read=false`）与 `VisConv-200` 有反馈探索（预测锁定后离线检查器计算 1-bit 对/错且前置首轮检索）；移除 `8B fb=0% Random`（`0/200` 注入）作为有效随机记忆对照；精确修正 `8B fb=25%`（`51/200` FB、`133/137` 未验证正例含 `132` 错答 + `1` 对答、`199/200` 题接触）；披露 `VisConv-200` 视觉捷径（`route_graph` 绿色边贡献 `+23/+22` 净胜题、`signal_matrix` 可按最少实心标记解出）及 8B/7B 跨代际边界；补全 `v2 SDC` 实际注入 `76/1,200`（`6.33%`）明细与 `66/600` 首轮序列差异归因边界。
+- **步骤 2（唯一优先实验：全新跨文档 `SP-DocVQA` 三臂配对流 `v3 MM-TTCL-DGA`，[docs/results/mm_ttcl_sp_docvqa_dga_dev100.md](docs/results/mm_ttcl_sp_docvqa_dga_dev100.md)）**：
+  - 新增 `core/multimodal/dga_runner.py`、`scripts/prepare_sp_docvqa_stream.py`、`scripts/run_sp_docvqa_dga.py`、`scripts/score_sp_docvqa_dga.py`、`tests/test_dga_runner.py`（14/14 单元测试通过）。
+  - 从 ModelScope `lmms-lab/DocVQA` 验证集（5,349 行 / 938 份独立 UCSF 文档，与曾审阅的旧 80 题 `DocVQA-2026` 完全隔离）仅凭无标签元数据构建 `smoke20`（20 份文档，通过无标签审计未评分：175 候选 100% 真实 PPL、0 截断、1/7 分歧注入、17 条自共识规则）与 `dev100`（100 份独立文档，4 块 × 25 题，保留 799 份留出文档未运行）。
+  - 在海光空闲卡 HCU 0（冻结 `Qwen/Qwen2.5-VL-7B-Instruct`，峰值显存 `47.04 GiB` / `74%`）与 HCU 1（`Qwen3-VL-Embedding-2B`，峰值显存 `5.34 GiB` / `8%`）上完成 `dev100` 三臂配对运行（结束后已停止 vLLM 并核验 HCU 0–3/5–7 均释放至 `0%`），通过全部计分前审计（855 候选 100% 真实 PPL、0 截断、`labels_read=false`、11/11 注入严格跨文档、19/19 未注入分歧精确回退至臂 B）。
+  - **官方连续 SP-DocVQA ANLS（0–100）结果**：**臂 A (`Adaptive SC@10`) `95.986`**（`6.50` 调用/题）、**臂 B（同预算无记忆当前图 2-pass 复核）`96.438`**（`7.10` 调用/题）、**臂 C (`MM-TTCL-DGA v3`) `95.313`**（`9.15` 调用/题；注入率 `11.0%` 全流 / `36.67%` 分歧；回退率 `63.33%` 分歧）。主对比 **`C − B = −1.125 pp`（95% CI `[-3.250, 0.000]`，`0` 胜 `2` 负）**，次对比 `C − A = −0.673 pp`（`[-1.359, -0.143]`，`0` 胜 `5` 负）；两例负向翻转（`idx=47`: `"2" -> "Figure2"`, `-0.125`；`idx=98`: `"three" -> "3"`, `-1.000`）均系噪声历史规则扰动表面格式，且验证器仍偶发跨图误放行（如 `idx=61` 引用历史图 `"Guatemala"`）。**触发预设停止条件，不扩量至 799 份留出文档。**
+- **步骤 3（按证据定调论文与双语 PDF 终稿）**：
+  - 依据全流无反馈与 `SP-DocVQA dev100` 证据，将论文定题为 ***MM-TTCL: When Does Test-Time Memory Help Vision-Language Models?***（中文版：《MM-TTCL：测试时记忆何时有助于视觉语言模型？》），从“固定首轮回放 `+14` 对 vs 全流 `v1 -1` / `v2 +2`”的矛盾切入，在正文表 3 突出全新 `SP-DocVQA dev100` 三臂配对结果并将 `VisConv-200` 完整 12 臂表移至附录 D（保留图 4(b) 与第 5.4 节审慎界定），新增附录 G 完整记录 `SP-DocVQA dev100` 配置、分块 ANLS 与全部得分变化样本；
+  - 双语 PDF 零报错、零未定义引用、零 Overfull hbox 编译定版：[paper/main.pdf](paper/main.pdf)（**严格 8 页正文** + 第 9 页 Impact Statement 与参考文献 + 第 11–19 页附录 A–G）与 [paper/main_zh.pdf](paper/main_zh.pdf)（22 页同步中文版）。

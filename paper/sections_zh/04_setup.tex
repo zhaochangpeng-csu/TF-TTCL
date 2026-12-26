@@ -1,7 +1,7 @@
 \section{实验设置与审计协议}
 \label{sec:setup}
 
-本文将实证证据严格划分为三个层级：(i)~\textbf{Git 预注册确证研究}（$N{=}2{,}200$ 个模型--题目对）；(ii)~\textbf{受控因果与混杂审计}，分别剥离规则内容、验证器视觉输入、求解器信息隔离与提示/格式的影响；以及 (iii)~\textbf{非预训练视觉规范持续适应基准（\textsc{VisConv-200}）}，刻画受控 1-bit 反馈下的适应边界。所有实验均在海光 HCU 上通过 \texttt{vllm}~\citep{kwon2023vllm} 运行，并经自动化离线审计强制校验 \texttt{labels\_read=false}、严格因果顺序（$j{<}t$）、样本 ID 与图像 SHA-256 不重叠及零候选截断（附录~\ref{app:audit}）。
+本文将实证证据严格划分为四个层级：(i)~\textbf{Git 预注册无标签确证研究}（$N{=}2{,}200$）；(ii)~\textbf{受控因果与混杂审计}；(iii)~\textbf{受控跨文档三臂测试（\textsc{SP-DocVQA} \texttt{dev100}，$N{=}100$）}，直接对比分歧定向跨文档记忆与同预算无记忆当前图复核；以及 (iv)~独立的\textbf{有反馈探索研究（\textsc{VisConv-200}）}。所有实验均在海光 HCU 上通过 \texttt{vllm}~\citep{kwon2023vllm} 运行，并经自动化离线审计强制校验因果顺序（$j{<}t$）、ID 与图像 SHA-256 去重、零候选截断、真实逐 token PPL 及无反馈实验 \texttt{labels\_read=false}（附录~\ref{app:audit}）。
 
 \subsection{预注册确证基准与模型}
 \label{sec:setup_conf}
@@ -26,8 +26,11 @@
 (2)~\textbf{验证器视觉证据消融：} 在全部 6 个主确证单元的固定匹配/诱饵规则对上，对比 $\mathcal{V}$ 的四种视觉输入：\texttt{text\_only\_curr\_img}、\texttt{hist\_img\_no\_trace}、\texttt{full\_evi\_verify} 以及用无关历史图替换原历史图的负对照 \texttt{mismatched\_hist\_img}。
 补充的提示长度与格式解析审计（\texttt{len2}/\texttt{free} $\times$ \texttt{boxed}/\texttt{native}）在第~\ref{sec:res_confounds} 节简述并将完整表格归入附录~\ref{app:confirmatory_cells}。
 
-\paragraph{非预训练视觉规范流（\textsc{VisConv-200}）。}
-\textsc{ScienceQA} 与 \textsc{ChartQA} 高度依赖预训练先验知识。为检验当预训练先验失效时 \mmttcl{} 能否迁移真正的新视觉规则，我们构建了 \textsc{VisConv-200}：涵盖 4 类合成视觉工作区（每块 $50$ 题：\texttt{ledger\_chart}、\texttt{route\_graph}、\texttt{sensor\_panel}、\texttt{signal\_matrix}）的 $200$ 道四选题，每类工作区由未写入提示词的隐含视觉规范决定答案。实验扫描 1-bit 二值对/错环境反馈比例（$\text{fb} \in \{0\%, 25\%, 100\%\}$，提示词严格零规范提示、零真值泄露），系统对比无状态基线、同脚手架记忆竞品、\mmttcl{} 及乱序流。
+\paragraph{受控跨文档三臂测试（\textsc{SP-DocVQA} \texttt{dev100}）。}
+从标准 \textsc{SP-DocVQA} 验证集（$5{,}349$ 行 / $938$ 份独立 UCSF 文档，与曾审阅的旧 80 题 \textsc{DocVQA-2026} 完全隔离）仅凭无标签元数据构建严格跨文档流（每份 \texttt{ucsf\_document\_id} 至多 1 题、原始与 PNG 双重 SHA-256 去重、保留自然难易分布，按无标签 \texttt{question\_types} 组织为 \texttt{form}、\texttt{table/list}、\texttt{layout}、\texttt{free\_text} 四个重复操作块）：先执行 20 题无标签流程检查（\texttt{smoke20}，不评分），再运行 100 题开发流（\texttt{dev100}，每块 $25$ 题，保留 $799$ 份未触碰留出文档）。冻结 \textsc{Qwen2.5-VL-7B-Instruct} 以共享首轮 5 候选、统一冻结短答案抽取/聚类与官方连续 ANLS（0--100，阈值 $0.5$）执行三臂配对对比：\textbf{臂 A}（\textsc{Adaptive SC@10}）、\textbf{臂 B}（同预算无记忆 2-pass 当前图复核 + 冻结清单）、\textbf{臂 C}（\texttt{v3} \mmttcldga{}，无通过规则时精准回退至 B），预设主对比为 $C{-}B$，并规定若无正向跨文档信号即停止扩量（附录~\ref{app:dga_docvqa}）。
+
+\paragraph{有反馈探索研究（\textsc{VisConv-200}）。}
+与无标签主研究相独立，\textsc{VisConv-200} 涵盖 4 类合成视觉工作区（每块 $50$ 题：\texttt{sensor\_panel}、\texttt{ledger\_chart}、\texttt{route\_graph}、\texttt{signal\_matrix}）共 $200$ 道四选题（完整规范与视觉捷径审计见附录~\ref{app:visconv}）。在 $\text{fb}\in\{25\%, 100\%\}$ 下，离线检查器于预测锁定后计算 1-bit 对/错（不向求解器提供金标字母），同时将全部记忆臂的检索前移至第一轮并改变写入策略。
 
 \subsection{统计推断与完整成本核算}
 \label{sec:setup_stats}

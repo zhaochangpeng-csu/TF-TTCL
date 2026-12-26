@@ -1,33 +1,29 @@
-\section{Discussion, Practical Controls, and Limitations}
+\section{Discussion and Limitations}
 \label{sec:discussion}
 
-\subsection{Mechanistic Synthesis}
+\subsection{When Does Test-Time Memory Help VLMs?}
 \label{sec:disc_synth}
 
-Our evidence resolves both questions in Section~\ref{sec:intro}. On pretrained VQA benchmarks, revisiting a disagreeing image with an oracle-free text rule yields no average gain over stateless \textsc{Adaptive SC@10} despite $35\%$ more calls and $59\%$ more tokens: fixed-candidate replay ($N{=}208$) shows verified rules beat bare re-sampling, yet static checklists and random rules capture nearly the entire margin as structured re-inspection nudges (partly offsetting the 2-sentence Teacher cap).
+Our four tiers converge on a clear boundary. Without external feedback, test-time rule memory fails to beat strong stateless voting (\textsc{SC@10}) or same-budget current-image auditing (Arm~B) on frozen 3B--12B VLMs---both on broad VQA ($N{=}1{,}200$: \texttt{v1} $-1$, \texttt{v2} $+2$, CI $[-0.42,+0.83]$) and fresh cross-document \textsc{SP-DocVQA} \texttt{dev100} (\texttt{v3} vs.\ Arm~B: $-1.125\pp$ ANLS, $0\text{W}/2\text{L}$, $+28.9\%$ calls). Replay gains ($+14$ pairs, $N{=}208$) vanish online because replay conditions on selected disagreements against bare resampling while random/static nudges capture most of the margin. Cross-image verification cuts decoy FPR on 5/6 cells (yet leaks residual false positives), text-only isolation blocks copying (\textsc{8B ChartQA} $-16.33\pp$, \textsc{12B SQA}), and \textsc{VisConv-200} bounds 1-bit feedback gains to visual-cue reuse (\texttt{route\_graph}).
 
-Yet \mmttcl{}'s architectural separation is mechanistically active: unrelated historical images halve verifier Youden's $J$ across all families (confirming $\mathcal{V}$ inspects Image~2, with \textsc{EviVerify} minimizing decoy FPR on 5/6 cells without raising pooled $J$ over text-only checks); breaking isolation (\texttt{Arm F}) causes verbatim copying on \textsc{Gemma-3-12B} and \textsc{ChartQA} while unlocking 1-shot analogy on \textsc{Qwen2.5-7B SQA-New}; and \textsc{VisConv-200} marks the epistemic boundary where 1-bit feedback enables continual transfer on \textsc{Qwen3-VL-8B} ($5.0\% \to 49.0\%$ within blocks) while remaining capacity-limited on \textsc{Qwen2.5-VL-7B}.
-
-\subsection{Practical Controls for Evaluating Test-Time Memory Agents}
+\subsection{Practical Controls and Limitations}
 \label{sec:controls}
-
-Our audits yield five evaluation controls:
-(1)~\textbf{Stateless frontier:} Report 1-call \textsc{Vanilla VLM}, \textsc{Greedy}, and \textsc{Adaptive SC@K} with calls, tokens, and calibration cost.
-(2)~\textbf{Matched scaffolds:} Evaluate competitors on identical \textsc{ACG+SC@10} scaffolds.
-(3)~\textbf{Fixed-candidate replay:} Freeze Round-1 votes across no-rule, static checklist, and causal random rules ($j{<}t$).
-(4)~\textbf{Extraction audit:} Report strict and fallback accuracy with unparsed rates.
-(5)~\textbf{Zero-label decoy probe:} Score verifiers on mismatched decoys (\textsc{SDC}) to flag $F_1 \ge 2p/(1{+}p)$ sycophancy.
-
-\subsection{Limitations and Claim Boundaries}
 \label{sec:limitations}
 
-Four scope conditions bound our claims (Appendix~\ref{app:transparency}):
-(1)~\emph{Model scale:} Evaluation spans 3B--12B open VLMs; frontier models ($>70\text{B}$) may verify and execute rules more reliably.
-(2)~\emph{Horizon \& tasks:} Confirmatory streams have $200$ queries and \textsc{ScreenSpot} tests single-step grounding; longer horizons ($10^3$--$10^4$) or stateful environments may shift the frontier.
-(3)~\emph{Post-hoc \texttt{v2} SDC \& synthetic \textsc{VisConv-200}:} Threshold-gated \mmttclsdc{} ($J_{\text{gated}}$) merits prospective preregistration on unseen domains, and \textsc{VisConv-200} should be complemented by real-world stateful benchmarks.
-(4)~\emph{Serving \& baselines:} \textsc{InternVL3-2B/8B-hf} failed \texttt{vllm} preflight (replaced by \textsc{Gemma-3} pre-preregistration); FP16 batching ($5\text{--}8.5\%$ flips on 3B/7B) sets a sub-1\pp{} noise floor; competitors reflect label-free VLM adaptations.
+\paragraph{Evaluation controls.}
+(1)~\textbf{Stateless + audit frontier:} Report \textsc{Vanilla VLM}, \textsc{SC@K}, and same-budget current-image audit (Arm~B) with calls, tokens, latency, and VRAM.
+(2)~\textbf{Matched scaffolds:} Evaluate competitors on identical \textsc{ACG+SC@10} scaffolds.
+(3)~\textbf{Fixed-candidate replay:} Compare no-rule, static, and causal random rules ($j{<}t$) on frozen Round-1 votes.
+(4)~\textbf{Extraction audit:} Report strict and fallback accuracy with unparsed rates.
+(5)~\textbf{Zero-label decoy probe:} Measure decoy FPR (\textsc{SDC}) to flag $F_1 \ge 2p/(1{+}p)$ sycophancy.
+
+\paragraph{Limitations.}
+(1)~3B--12B open VLMs; $>70\text{B}$ models may verify rules more reliably.
+(2)~Confirmatory streams span $200$ items, \textsc{SP-DocVQA} \texttt{dev100} halted at $100$ docs under our no-signal stop rule ($799$ holdout docs untouched), and \textsc{ScreenSpot} is single-step.
+(3)~\texttt{v2} SDC is post-hoc; \textsc{VisConv-200} is synthetic with visual shortcuts combining upfront retrieval and 1-bit feedback.
+(4)~\textsc{InternVL3} failed preflight (replaced by \textsc{Gemma-3} pre-preregistration); FP16 batching adds a sub-1\pp{} noise floor (Appendix~\ref{app:transparency}).
 
 \subsection{Conclusion}
 \label{sec:conclusion}
 
-We introduced \mmttcl{}, pairing asymmetric confidence gating, decoupled cross-image verification with text-only injection, and zero-label calibration. Across preregistered streams, counterfactual replay, visual/format audits, and \textsc{VisConv-200}, we established why oracle-free text rules fail to beat stateless voting on pretrained 3B--12B VQA and how verification, isolation, decoy calibration, and 1-bit feedback govern continual transfer.
+Through \mmttcl{} (\texttt{v1}--\texttt{v3}), we mapped when test-time memory helps frozen 3B--12B VLMs. Across preregistered VQA, replay audits, a controlled 3-arm \textsc{SP-DocVQA} test against same-budget current-image auditing, and exploratory \textsc{VisConv-200}, label-free text memory does not outperform stateless or current-image auditing, whereas abstention, isolation, and explicit external feedback define practical test-time boundaries.

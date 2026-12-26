@@ -1,17 +1,13 @@
 \section{引言}
 \label{sec:intro}
 
-一条用于读取柱状图的步骤规则可以迁移到另一张全新柱状图，即便新图的坐标标签、图例配色与具体数值已全部改变。然而，让冻结视觉语言模型（VLM）在无真值答案反馈、无参数更新的在线流中复用这类历史经验，面临一道非对称的信息两难：审阅历史图像与推理轨迹有助于核验候选规则是否真实可靠、而非模型幻觉，但若将历史图像直接交给求解器，模型则容易把旧图中的数字或选项标签照搬到新题上。
+在冻结模型参数、无外部答案反馈、严格单遍在线的条件下，将过去积累的经验提炼为规则，能否比把同样推理预算直接用于复核当前题稳定地多答对题？已有测试时记忆智能体通过备忘表、经验洞察或对比规则扩展文本推理~\citep{zhao2024expel,suzgun2026dynamiccheatsheet,wei2025evomemory,zheng2026tfttcl,li2026m2note}，但将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植到冻结视觉语言模型（VLM）时，即便沿用默认检索上限，准确率仍明显低于无状态投票（第~\ref{sec:res_causal} 节）。
 
-已有测试时记忆智能体表明，语言模型可将历史轨迹提炼为外部备忘表、经验洞察或对比规则~\citep{zhao2024expel,suzgun2026dynamiccheatsheet,wei2025evomemory,zheng2026tfttcl}，近期多模态工作也探索了基于批级验证回滚的错题笔记~\citep{li2026m2note}。但将纯文本 \tfttcl{}~\citep{zheng2026tfttcl} 直接移植到冻结 VLM 时，即便保持原始检索上限，准确率仍显著低于无状态多数投票（第~\ref{sec:res_causal} 节）。因此，在线多模态场景下仍有两项核心问题悬而未决：\emph{(i)~历史视觉证据在规则验证与问题求解两个阶段究竟各自承担何种作用？(ii)~当冻结 VLM 对当前图像产生分歧时，带着从历史经验迁移的规则再次看图，是否真的优于单纯再次查看当前图像？}
+本文从评测 \textbf{\mmttcl{}}（\emph{Multimodal Test-Time Contrastive Learning}；图~\ref{fig:arch}）时发现的一项尖锐矛盾切入。\mmttcl{} 组合了三项可证伪设计：(1)~\textbf{非对称置信门控（ACG）}仅在首轮 5 候选分歧时查询记忆；(2)~\textbf{\textsc{EviVerify-TextInject}} 将跨图验证（审阅历史图与轨迹 $(I_j,\tau_j)$）与纯文本规则注入（求解器仅见当前图 $I_t$）物理隔离；(3)~无标签校准涵盖预注册 \texttt{v1} \autottcl{}、事后诱饵校准 \texttt{v2} \mmttclsdc{} 与分歧定向跨文档版本 \texttt{v3} \mmttcldga{}。在固定首轮候选的局部回放（$N{=}208$）中，已验证历史规则比无规则重采净多答对 $+14$ 对（$+6.73\pp, p{=}0.0125$）；然而换到全流无标签在线评测（$N{=}1{,}200$），预注册 \texttt{v1} 反较无状态 \textsc{Adaptive SC@10} 少对 $1$ 题（$86.17\%$ vs.\ $86.25\%$），事后 \texttt{v2} 亦仅净增 $+2$ 题（$86.42\%$，注入率 $6.33\%$）。为何局部纠错未能转化为全流净收益？将规则准入严格收窄至“在当前图上区分首轮领先候选”能否在真实跨文档任务流上扭转局面？
 
-为回答这两个问题，本文提出 \textbf{\mmttcl{}}（\emph{Multimodal Test-Time Contrastive Learning}；图~\ref{fig:arch}），以一项可被消融检验的架构分工组织选择性规则迁移。首先，\textbf{非对称置信门控（ACG）}在首轮 5 候选全票一致时立即早退，仅在出现分歧时查询记忆，避免扰动已确信的视觉判断。其次，\textbf{\textsc{EviVerify-TextInject}} 在验证与求解之间设立显式信息隔离墙：跨图验证器 $\mathcal{V}$ 同时审阅当前题与历史视觉证据 $(I_j, \tau_j)$ 以判定推理步骤是否可迁移，而第二轮求解器仅接收通过验证的纯文本规则与当前原图。再次，为避免在测试标签上事后调参，我们系统评测了 Git 预注册的无标签控制器（\texttt{v1} \autottcl{}），并针对其高放行基率缺陷提出基于合成诱饵的无标签校准扩展（\texttt{v2} \textsc{MM-TTCL-SDC}），直接测量验证器在不相关历史规则上的假阳性率。
-
-然而，识别检索规则的真实价值远比战胜单次基线困难。第二次查看原图本身就可能纠错；不相等的候选投票脚手架、固定的静态检查表、随机历史规则或输出格式提示，均可能在并无跨题规则迁移的情况下抬高表观分数。因此，我们将全部实证严格划分为三个证据层级：跨三大 VLM 家族与三个未见任务域的 Git 预注册确证研究（$N{=}2{,}200$ 个模型--题目对）；固定首轮候选并逐项剥离规则内容、验证器视觉输入、求解器隔离与提示/格式因子的受控因果审计；以及在受控 1-bit 环境反馈下检验非预训练视觉规范迁移的 \textsc{VisConv-200} 基准。
-
-本文作出三项主要贡献：
+本文通过四个递进证据层回答上述问题：跨三大 VLM 家族的 Git 预注册无标签确证研究（$N{=}2{,}200$）；固定首轮反事实回放、验证器视觉消融与解析/格式混杂审计（$N{=}208$ 与 6 主单元）；在全新 100 份独立 UCSF 文档流（\textsc{SP-DocVQA} \texttt{dev100}）上直接对比分歧定向跨文档记忆（\texttt{v3} \mmttcldga{}）与同预算无记忆当前图复核（臂 B）的三臂配对实验；以及独立的有反馈探索研究（\textsc{VisConv-200}）。主要贡献如下：
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
-  \item \textbf{可复现的选择性多模态规则迁移框架：} 提出结合非对称置信门控、解耦 \textsc{EviVerify-TextInject} 信息隔离与无标签策略校准（\texttt{v1} \autottcl{} 与诱饵校准 \texttt{v2} \textsc{MM-TTCL-SDC}）的 \mmttcl{} 算法，完整公开提示、解码与因果审计细节。
-  \item \textbf{预注册实证检验与固定候选因果归因：} 在跨三大模型家族的未见 \textsc{ScienceQA-NewSkills}、\textsc{ChartQA} 与 \textsc{ScreenSpot-Workflow} 流上，无外部反馈的 \autottcl{} 虽然多消耗 $35\%$ 模型调用，却未检出相对无状态 \textsc{Adaptive SC@10} 的平均准确率优势。针对全部 $208$ 个注入样本对的固定候选反事实重放与同脚手架竞品重跑，将规则语义贡献从二次作答、静态/随机规则安慰剂与脚手架不对等中剥离出来；视觉消融进一步证实 $\mathcal{V}$ 因果依赖历史图像，且求解器信息隔离在不同模型家族间呈现出实体泄露与单样本类比的鲜明权衡。
-  \item \textbf{混杂机制刻画与反馈边界：} 正交提示--格式因子分解与严格/回退抽取对比表明，答案解析口径与受限基线足以反转部分表观记忆增益；\textsc{VisConv-200} 进一步刻画了在预训练先验失效时，外部 1-bit 反馈如何解锁超越无状态推理的持续规则迁移。
+  \item \textbf{全流无反馈适用边界：} 在未见 \textsc{ScienceQA-NewSkills}、\textsc{ChartQA} 与 \textsc{ScreenSpot-Workflow} 上，无标签 \texttt{v1}/\texttt{v2} 多消耗 $12\%\text{--}35\%$ 调用却未稳定超越 \textsc{Adaptive SC@10}，且对齐投票脚手架后竞品 \textsc{MM-DC}/\textsc{MM-ReMem} 反超。在全新跨文档 \textsc{SP-DocVQA} \texttt{dev100} 上，\texttt{v3} \mmttcldga{} 较同预算无记忆当前图复核低 $-1.125\pp$ ANLS（$0$ 胜 $2$ 负）且多耗 $+28.9\%$ 调用，按预设停止条件终止扩量。
+  \item \textbf{局部回放与全流落差的机制拆解：} 固定候选回放（$N{=}208$）与视觉消融表明随机/静态提示复现了大部分回放涨幅，跨图验证在 5/6 单元降低诱饵假阳性但仍存在残余误放行，而拆除求解器隔离在 \textsc{8B ChartQA}（$-16.33\pp$）与 \textsc{12B SQA}（$-10.0\pp$）诱发原样照抄。
+  \item \textbf{混杂对照协议与有反馈边界：} 解析与提示限长审计揭示可翻转结论的混杂因素；\textsc{VisConv-200} 进一步界定外部 1-bit 反馈与前置检索的组合增益主要源于视觉线索复用而非算术归纳。
 \end{enumerate}

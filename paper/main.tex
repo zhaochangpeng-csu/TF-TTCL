@@ -27,6 +27,7 @@
 \newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
 \newcommand{\autottcl}{\texorpdfstring{\textsc{Auto-MM-TTCL}}{Auto-MM-TTCL}}
 \newcommand{\mmttclsdc}{\texorpdfstring{\textsc{MM-TTCL-SDC}}{MM-TTCL-SDC}}
+\newcommand{\mmttcldga}{\texorpdfstring{\textsc{MM-TTCL-DGA}}{MM-TTCL-DGA}}
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
@@ -35,12 +36,12 @@
 \setlength{\floatsep}{5pt plus 1pt minus 1pt}
 \setlength{\dblfloatsep}{5pt plus 1pt minus 1pt}
 
-\icmltitlerunning{MM-TTCL for Selective Rule Transfer in Vision-Language Models}
+\icmltitlerunning{MM-TTCL: When Does Test-Time Memory Help Vision-Language Models?}
 
 \begin{document}
 
 \twocolumn[
-  \icmltitle{MM-TTCL for Selective Rule Transfer in Vision-Language Models}
+  \icmltitle{MM-TTCL: When Does Test-Time Memory Help Vision-Language Models?}
 
   \begin{icmlauthorlist}
     \icmlauthor{Anonymous Authors}{anon}
@@ -57,7 +58,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Test-time continual learning aims to improve frozen Vision-Language Models (VLMs) by distilling past predictions into reusable rules without labels or gradient updates, but poses an asymmetric visual dilemma: verifying a past rule benefits from inspecting the historical image, whereas showing that image to the solver risks verbatim answer copying. We introduce \mmttcl{}, a falsifiable inference-time architecture and audit framework combining asymmetric confidence gating, decoupled cross-image verification with text-only rule injection, and zero-label calibration (\texttt{v1} \autottcl{} and post-hoc threshold-gated \texttt{v2} \mmttclsdc{}). In a Git-preregistered study across three VLM families ($N{=}1{,}200$ primary model--item pairs, $N{=}800$ 3B/4B safety pairs, $N{=}200$ GUI pairs), oracle-free \texttt{v1} matches stateless \textsc{Adaptive SC@10} ($86.17\%$ vs.\ $86.25\%$, $p_{\text{Holm}}{=}1.0$) at $35\%$ more calls, and matching voting scaffolds lifts all three competitors ($86.58\%\text{--}87.42\%$); post-hoc \texttt{v2} reaches $86.42\%$ ($+0.17\pp$ vs.\ \textsc{SC@10}) while cutting \texttt{v1} calls by $17\%$ and avoiding GUI regression via abstention. Fixed-candidate replay ($N{=}208$) and visual ablations show verified rules beat no-rule re-sampling ($+6.73\pp$, $p{=}0.0125$) while random rules capture $+5.29\pp$; breaking solver isolation yields a cross-family trade-off ($-16.33\pp$ copying on \textsc{8B ChartQA} vs.\ $+13.89\pp$ analogy on \textsc{7B SQA-New}); and cross-image verification cuts decoy false positives on 5/6 cells without raising pooled Youden's $J$. Finally, on non-pretrained visual conventions (\textsc{VisConv-200}), oracle-free memory fails ($11.5\%$), whereas 1-bit pass/fail feedback lifts \textsc{Qwen3-VL-8B} \mmttcl{} to $33.5\%$ ($5.0\% \to 49.0\%$ within blocks; $p{\le}0.0013$ vs.\ every baseline, ablation, and competitor at $\sim 2\times$ verifier calls), while \textsc{Qwen2.5-VL-7B} remains capacity-limited ($23.5\%$ vs.\ \textsc{SC@10} $25.0\%$).
+When does online test-time memory help a frozen Vision-Language Model (VLM) beat spending the same compute on the current image alone? We investigate this through \mmttcl{}, a falsifiable rule-transfer and audit framework pairing asymmetric confidence gating, decoupled cross-image verification with text-only rule injection, and zero-label calibration (\texttt{v1} \autottcl{}, post-hoc \texttt{v2} \mmttclsdc{}, and disagreement-targeted \texttt{v3} \mmttcldga{}). Our study confronts a sharp contradiction: in fixed-candidate replay ($N{=}208$ injected pairs, $153$ unique items), verified text rules beat bare re-sampling by $+14$ net pairs ($+6.73\pp$, $p{=}0.0125$; random rules capture $+5.29\pp$), yet in full-stream label-free deployment across three VLM families ($N{=}1{,}200$ primary, $N{=}800$ safety, $N{=}200$ GUI), preregistered \texttt{v1} trails \textsc{Adaptive SC@10} by $-1$ item ($86.17\%$ vs.\ $86.25\%$, $p_H{=}1.0$) at $+35\%$ calls, matched scaffolds lift all competitors ($86.58\%\text{--}87.42\%$), and post-hoc \texttt{v2} adds only $+2$ ($86.42\%$, $76$ injections, CI $[-0.42,+0.83]$, $p{=}0.791$; $+12\%$ calls) while preventing GUI regression via abstention. On a fresh 100-document \textsc{SP-DocVQA} stream (\textsc{Qwen2.5-VL-7B}, shared Round-1, lossless fallback, official ANLS), \texttt{v3} \mmttcldga{} trails a same-budget memory-free current-image audit ($95.31$ vs.\ $96.44$, $\Delta{=}-1.125\pp$, CI $[-3.25,0.00]$, $0\text{W}/2\text{L}$) at $+28.9\%$ calls ($9.15$ vs.\ $7.10$/q) and $+5.34$\,GiB embedder VRAM, halting before holdout scaling. Mechanism audits show cross-image verification cuts decoy FPR on 5/6 cells yet leaks residual false positives, breaking isolation induces verbatim copying (\textsc{8B ChartQA} $-16.33\pp$), and exploratory \textsc{VisConv-200} 1-bit feedback gains on \textsc{Qwen3-VL-8B} ($11.5\% \to 33.5\%$) stem largely from \texttt{route\_graph} visual shortcuts while \textsc{Qwen2.5-VL-7B} trails \textsc{SC@10} ($23.5\%$ vs.\ $25.0\%$).
 \end{abstract}
 
 \input{sections/01_intro}
@@ -68,7 +69,7 @@ Test-time continual learning aims to improve frozen Vision-Language Models (VLMs
 \input{sections/06_discussion}
 
 \section*{Impact Statement}
-This paper introduces \mmttcl{} for selective test-time rule transfer in Vision-Language Models and audits when transferred rules genuinely improve over stateless re-sampling. By separating cross-image verification from text-only rule injection, exposing hidden confounds in answer parsing and voting scaffolds, and introducing zero-label decoy calibration, our work helps practitioners avoid silent accuracy regressions and wasted test-time compute in deployed multimodal systems while promoting transparent, reproducible agent evaluation.
+This paper evaluates when online test-time memory genuinely helps frozen Vision-Language Models over strong stateless and current-image audit baselines. By exposing why local replay gains fail to translate into full-stream label-free improvements, isolating parsing and voting-scaffold confounds, and providing decoy calibration and same-budget audit controls, our work helps practitioners avoid silent regressions and wasted inference compute in deployed multimodal agents.
 
 \bibliography{references}
 \bibliographystyle{icml2026}

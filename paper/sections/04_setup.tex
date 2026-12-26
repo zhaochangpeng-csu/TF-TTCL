@@ -1,7 +1,7 @@
 \section{Experimental Setup and Audit Protocol}
 \label{sec:setup}
 
-We evaluate across three tiers: (i)~\textbf{Git-preregistered confirmatory streams} ($N{=}2{,}200$ pairs), (ii)~\textbf{causal and confound audits} isolating rule content, verifier visibility, solver isolation, and prompt/format effects, and (iii)~\textbf{non-pretrained continual adaptation} (\textsc{VisConv-200}) under 1-bit feedback. All streams run via \texttt{vllm}~\citep{kwon2023vllm} on Hygon HCUs under automated audits enforcing \texttt{labels\_read=false}, causal ordering ($j{<}t$), image/ID SHA-256 disjointness, and zero truncations (Appendix~\ref{app:audit}).
+We evaluate across four tiers: (i)~\textbf{Git-preregistered label-free confirmatory streams} ($N{=}2{,}200$ pairs), (ii)~\textbf{causal and confound audits} isolating rule content, verifier visibility, solver isolation, and prompt/format effects, (iii)~a \textbf{controlled 3-arm cross-document test} (\textsc{SP-DocVQA} \texttt{dev100}, $N{=}100$) comparing disagreement-targeted memory directly against same-budget current-image auditing, and (iv)~an \textbf{exploratory external-feedback study} (\textsc{VisConv-200}). All streams run via \texttt{vllm}~\citep{kwon2023vllm} on Hygon HCUs under automated audits enforcing causal ordering ($j{<}t$), image/ID SHA-256 disjointness, zero truncations, real per-token PPL, and \texttt{labels\_read=false} on every label-free run (Appendix~\ref{app:audit}).
 
 \subsection{Preregistered Confirmatory Benchmarks and Models}
 \label{sec:setup_conf}
@@ -23,8 +23,11 @@ We report unconstrained 1-call \textsc{Vanilla VLM} (image + question + answer-f
 (2)~\textbf{Verifier Visual-Evidence Ablation:} Holding candidate rules fixed across matched/decoy pairs on all 6 primary cells, we ablate $\mathcal{V}$'s inputs across \texttt{text\_only\_curr\_img}, \texttt{hist\_img\_no\_trace}, \texttt{full\_evi\_verify}, and negative control \texttt{mismatched\_hist\_img}.
 Additional prompt/format parsing audits (\texttt{len2} vs.\ \texttt{free} $\times$ \texttt{boxed} vs.\ \texttt{native}) are summarized in Section~\ref{sec:res_confounds} and tabulated in Appendix~\ref{app:confirmatory_cells}.
 
-\paragraph{Non-pretrained visual conventions (\textsc{VisConv-200}).}
-To test continual transfer when pretrained priors fail, \textsc{VisConv-200} provides $200$ synthetic 4-choice diagrams across four workspaces ($50$/block: \texttt{sensor\_panel}, \texttt{ledger\_chart}, \texttt{route\_graph}, \texttt{signal\_matrix}) governed by hidden visual conventions orthogonal to standard VLM heuristics (full rules, prompts, and a distilled example in Appendix~\ref{app:visconv}). We sweep 1-bit binary pass/fail feedback ($\text{fb}\in\{0\%,25\%,100\%\}$; strictly zero gold answers) across stateless baselines, scaffold-matched memory competitors, and \mmttcl{}.
+\paragraph{Controlled cross-document test (\textsc{SP-DocVQA} \texttt{dev100}).}
+From standard \textsc{SP-DocVQA} validation ($5{,}349$ rows / $938$ unique UCSF docs, disjoint from our previously viewed 80-item \textsc{DocVQA-2026} subset), we select streams from unlabeled metadata only (1 question/doc, raw+PNG SHA-256 deduplicated, natural easy+hard retention, grouped into 4 unlabeled \texttt{question\_types} blocks: \texttt{form}, \texttt{table/list}, \texttt{layout}, \texttt{free\_text}): an unlabeled 20-item smoke (\texttt{smoke20}, audited unscored) and a 100-item dev stream (\texttt{dev100}, $25$/block, reserving $799$ holdout docs). Frozen \textsc{Qwen2.5-VL-7B-Instruct} runs three paired arms sharing Round-1 candidates, frozen short-answer extraction, and official continuous ANLS (0--100, threshold $0.5$): \textbf{Arm~A} (\textsc{Adaptive SC@10}), \textbf{Arm~B} (same-budget memory-free 2-pass current-image audit + checklist), and \textbf{Arm~C} (\texttt{v3} \mmttcldga{} with lossless fallback to~B), testing $C{-}B$ with a pre-set stop-before-holdout rule (Appendix~\ref{app:dga_docvqa}).
+
+\paragraph{Exploratory external-feedback study (\textsc{VisConv-200}).}
+Separate from our label-free evaluation, \textsc{VisConv-200} provides $200$ synthetic 4-choice diagrams across four workspaces ($50$/block; rules and visual-shortcut audit in Appendix~\ref{app:visconv}). Under $\text{fb}\in\{25\%,100\%\}$, an offline checker computes post-decision 1-bit pass/fail (no gold letters to solver) while moving retrieval upfront into Round~1.
 
 \subsection{Statistical Inference and Cost Accounting}
 \label{sec:setup_stats}

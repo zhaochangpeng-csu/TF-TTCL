@@ -35,6 +35,7 @@
 \newcommand{\mmttcl}{\texorpdfstring{\textsc{MM-TTCL}}{MM-TTCL}}
 \newcommand{\autottcl}{\texorpdfstring{\textsc{Auto-MM-TTCL}}{Auto-MM-TTCL}}
 \newcommand{\mmttclsdc}{\texorpdfstring{\textsc{MM-TTCL-SDC}}{MM-TTCL-SDC}}
+\newcommand{\mmttcldga}{\texorpdfstring{\textsc{MM-TTCL-DGA}}{MM-TTCL-DGA}}
 \newcommand{\tfttcl}{\texorpdfstring{\textsc{TF-TTCL}}{TF-TTCL}}
 \newcommand{\pp}{\,\text{pp}}
 \setlength{\emergencystretch}{2em}
@@ -43,12 +44,12 @@
 \setlength{\floatsep}{8pt plus 2pt minus 2pt}
 \setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
 
-\icmltitlerunning{\footnotesize MM-TTCL：视觉语言模型测试时的选择性规则迁移}
+\icmltitlerunning{\footnotesize MM-TTCL：测试时记忆何时有助于视觉语言模型？}
 
 \begin{document}
 
 \twocolumn[
-  \icmltitle{MM-TTCL：视觉语言模型测试时的选择性规则迁移}
+  \icmltitle{MM-TTCL：测试时记忆何时有助于视觉语言模型？}
 
   \begin{icmlauthorlist}
     \icmlauthor{匿名作者（ICML 2026 中文同步版）}{anon}
@@ -65,7 +66,7 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-测试时持续学习旨在免梯度、无标签地将历史预测提炼为可复用规则，以持续提升冻结视觉语言模型（VLM）。然而，跨图规则迁移面临非对称信息两难：验证历史规则是否可靠可借助检视历史图像，而将历史图像暴露给求解器则会引发原样照抄答案。我们提出可证伪的推理期规则迁移与审计框架 \mmttcl{}，结合非对称置信门控、跨图多模态验证与纯文本规则注入的物理隔离，以及无标签策略校准（预注册 \texttt{v1} \autottcl{} 与事后阈值门控合成诱饵校准 \texttt{v2} \mmttclsdc{}）。在跨越三大 VLM 家族（\textsc{Qwen2.5-VL}、\textsc{Qwen3-VL}、\textsc{Gemma-3}）的 Git 预注册研究中（主池 $N{=}1{,}200$ 模型--样本对、3B/4B 安全组 $N{=}800$、GUI $N{=}200$），无真值 \autottcl{} \texttt{v1} 与无状态 \textsc{Adaptive SC@10} 持平（$86.17\%$ vs.\ $86.25\%$，$p_{\text{Holm}}{=}1.0$）但多耗 $35\%$ 调用，且对齐投票脚手架后三类竞品全面跃升（$86.58\%\text{--}87.42\%$）；事后 \texttt{v2} \mmttclsdc{} 达 $86.42\%$（超 \textsc{SC@10} $+0.17\pp$），同时将 \texttt{v1} 调用削减 $17\%$ 并通过弃权规避 GUI 退化。固定候选反事实回放（$N{=}208$）与视觉消融表明：已验证纯文本规则显著优于无规则重采（$+6.73\pp, p{=}0.0125$），但随机因果规则复现了 $+5.29\pp$；打破求解器隔离呈跨家族权衡（\textsc{8B ChartQA} 照抄跌 $-16.33\pp$，\textsc{7B SQA-New} 类比涨 $+13.89\pp$）；跨图验证在 5/6 单元降低诱饵假阳性率但未超越纯文本检查的汇总约登指数 $J$。最后，在违背预训练先验的 \textsc{VisConv-200} 上，无反馈记忆失效（$11.5\%$），而 1-bit 对/错反馈将 \textsc{Qwen3-VL-8B} \mmttcl{} 推升至 $33.5\%$（工作区块内从 $5.0\%$ 飙升至 $49.0\%$，全面击败全部基线、消融与竞品，$p{\le}0.0013$），而 \textsc{Qwen2.5-VL-7B} 仍受容量制约（$23.5\%$ vs.\ \textsc{SC@10} $25.0\%$）。
+在不更新参数、不读取外部标签的单遍在线流中，测试时记忆究竟何时能帮助冻结视觉语言模型（VLM）稳定超越把同等算力用于当前题本身的无记忆方案？本文通过可证伪的规则迁移与审计框架 \mmttcl{}（结合非对称置信门控、跨图验证与纯文本规则注入物理隔离，以及 \texttt{v1} \autottcl{}、事后 \texttt{v2} \mmttclsdc{} 与分歧定向 \texttt{v3} \mmttcldga{}）系统回答这一问题。研究直面一项尖锐的实证矛盾：在固定首轮候选回放（$N{=}208$ 注入对，$153$ 独立题号）中，已验证纯文本规则净胜无规则重采 $+14$ 对（$+6.73\pp, p{=}0.0125$；随机规则亦复现 $+5.29\pp$）；但在跨三大 VLM 家族的全流无标签确证评测（$N{=}1{,}200$ 主池、$N{=}800$ 安全组、$N{=}200$ GUI）中，预注册 \texttt{v1} 较无状态 \textsc{Adaptive SC@10} 少对 $1$ 题（$86.17\%$ vs.\ $86.25\%$，$p_H{=}1.0$）且多耗 $35\%$ 调用，对齐投票脚手架后三类竞品全面跃升（$86.58\%\text{--}87.42\%$），事后 \texttt{v2} 仅净增 $+2$ 题（$86.42\%$，实际注入 $76$ 次，CI $[-0.42,+0.83]$，$p{=}0.791$，仍多耗 $12\%$ 调用）但通过弃权规避 GUI 退化。进一步在全新 100 份独立文档的 \textsc{SP-DocVQA} 跨文档开发流（\textsc{Qwen2.5-VL-7B}，共享首轮、无损回退、官方 ANLS）上将分歧定向 \texttt{v3} \mmttcldga{} 直接对比同预算无记忆当前图复核（臂 B），\texttt{v3} 得 $95.31$ 落后臂 B 的 $96.44$（$\Delta{=}-1.125\pp$，CI $[-3.25,0.00]$，$0$ 胜 $2$ 负），且多耗 $+28.9\%$ 调用（$9.15$ vs.\ $7.10$/题）与 $+5.34$\,GiB 嵌入显存，触发停止条件不再扩量留出集。机制审计阐明了原因：跨图验证在 5/6 单元降低诱饵假阳性但未消除残余误放行；拆除求解器隔离导致 \textsc{8B ChartQA}（$-16.33\pp$）与 \textsc{12B SQA} 原样照抄；即便在有外部 1-bit 反馈的探索研究（\textsc{VisConv-200}）中，前置检索与 1-bit 反馈组合将 \textsc{Qwen3-VL-8B} 从 $11.5\%$ 提至 $33.5\%$ 亦主要源于 \texttt{route\_graph} 绿色边视觉捷径复用，而 \textsc{Qwen2.5-VL-7B} 仍低于 \textsc{SC@10}（$23.5\%$ vs.\ $25.0\%$）。
 \end{abstract}
 
 \input{sections_zh/01_intro}
@@ -76,7 +77,7 @@
 \input{sections_zh/06_discussion}
 
 \section*{社会影响声明（Impact Statement）}
-本文提出面向视觉语言模型的选择性测试时规则迁移框架 \mmttcl{}，并系统审计了迁移规则何时真正优于无状态重新采样。通过将跨图多模态验证与纯文本规则注入解耦、揭示答案解析与投票脚手架中的隐蔽混杂因素并引入无标签诱饵校准，本研究有助于避免多模态系统部署中的静默准确率回退与推理算力浪费，推动更透明、可复现的智能体记忆评测。
+本文系统评估在线测试时记忆何时能帮助冻结视觉语言模型真正超越强无状态与当前图复核基线。通过阐明局部回放增益为何未转化为全流无反馈收益、剥离解析与脚手架混杂并提供无标签诱饵校准与同预算复核对照，本研究有助于避免多模态智能体部署中的静默退化与算力浪费。
 
 \bibliography{references}
 \bibliographystyle{icml2026}

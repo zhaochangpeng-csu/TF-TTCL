@@ -309,8 +309,32 @@ Geometry / Figure / VQA / Textbook & 64 / 72 / 76 / 72 & 64 / 76 / 80 / 68 & 64 
 (3)~\texttt{route\_graph}: 4 terminals reachable from \texttt{START} via 2-hop weighted edges; \emph{green edges} grant a $-15$ priority credit, pick min effective cost (decoy: min raw weight).
 (4)~\texttt{signal\_matrix}: $2{\times}2$ board with filled/hollow markers; only \emph{hollow} markers are defects, pick quadrant with most hollow markers (decoy: most total/filled markers).
 
-\paragraph{1-bit feedback protocol and distilled rule example (\texttt{scripts/run\_visconv\_eval.py}).}
-Under $\text{fb}{>}0$, all memory arms (\mmttcl{}, ablations, \textsc{MM-DC}, \textsc{MM-ExpeL}, \textsc{MM-ReMem}, \textsc{Random}) use identical upfront Round-1 retrieval + ACG early exit + 10-vote pooling so every method can override wrong unanimous priors. Strictly post-decision, monitored episodes observe only $\text{passed} \in \{0,1\}$ (zero gold letters or hints): \mmttcl{} writes a positive checklist on \texttt{passed=1} or an \texttt{"Avoid ..."} pitfall on \texttt{passed=0}; competitors append \texttt{"Environment verification: PASSED/FAILED"} to their identical curation/extraction/refine prompts. Under $\text{fb}{=}25\%$, unmonitored episodes ($75\%$) revert to $5/5$ self-consensus writes. A real distilled positive rule from \textsc{Qwen3-8B} \mmttcl{} (\texttt{fb=100\%}, \texttt{idx=117}, \texttt{route\_graph}) reads verbatim: \textit{``Condition: A directed graph with a single START node branching to four intermediate nodes (R1--R4), each connected to A--D with labeled edge weights; one path is highlighted in green. Rule: Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+\paragraph{1-bit feedback protocol, visual shortcuts, and distilled rule example (\texttt{scripts/run\_visconv\_eval.py}).}
+Under $\text{fb}{>}0$, the environment checker loads offline gold strictly post-decision to compute 1-bit $\text{passed} \in \{0,1\}$ (never exposing gold letters to the solver), while moving retrieval upfront into Round~1 across all memory arms and switching write gating; hence $\text{fb}{=}100\%$ vs.\ $\text{fb}{=}0\%$ measures the \emph{combined} setting rather than feedback alone. Archived \texttt{8B fb=0\% Random} injected $0/200$ times because \texttt{random\_rules} only wrote when $\text{fb\_observed}{=}\texttt{True}$, and archived prompts labeled self-consensus writes as ``VERIFIED'' (fixed for future runs; archived logs preserved). Under $\text{fb}{=}25\%$ ($51/200$ monitored), $133/137$ positive writes were unverified ($132$ wrong, $1$ correct) and $199/200$ queries were exposed to wrong-prior rules. Crucially, on \texttt{route\_graph}, the generator guarantees only the target route's second segment is green (\texttt{positive\_130}/\texttt{129}, injected $19$/$16$ times, follow the green highlight directly without $-15$ arithmetic), and \texttt{signal\_matrix} is solvable by fewest filled markers---evidencing visual-cue reuse rather than arithmetic rule induction. A real distilled positive rule from \textsc{Qwen3-8B} \mmttcl{} (\texttt{fb=100\%}, \texttt{idx=117}, \texttt{route\_graph}) reads verbatim: \textit{``Rule: Select the terminal node reachable via the path with the lowest numerical weight from START, where the lowest-weight path is visually highlighted in green.''}
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{Exploratory External-Feedback Study (\textsc{VisConv-200}, $N{=}200$, 4 workspaces).} Under $\text{fb}{>}0$, post-decision 1-bit pass/fail (no gold letters sent to solver) is combined with upfront Round-1 retrieval across memory arms; \textsc{Qwen3-8B} gains stem mainly from \texttt{route\_graph} visual cues.}
+\label{tab:visconv}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|lcccc}
+\toprule
+\textbf{No / Partial Feedback} & \textbf{FB} & \textbf{8B Acc} & \textbf{8B Calls} & \textbf{7B Acc (Calls)} & \textbf{Combined Upfront + 1-Bit (\texttt{fb=100\%})} & \textbf{8B Acc} & \textbf{8B Calls} & \textbf{vs.\ Full} & \textbf{7B Acc (Calls)} \\
+\midrule
+\textsc{Vanilla VLM} (1-call) & none & 13.0\% & 200 & 11.0\% (200) & \textsc{MM-ReMem} (\textsc{ACG+10}) & 8.0\% & 1,310 & $-25.5\pp$ & 18.0\% (1,415) \\
+\textsc{Adaptive SC@10} & none & 8.0\% & 1,215 & 25.0\% (1,550) & \mmttcl{} (\textsc{Shuffled}) & 15.0\% & 2,854 & $-18.5\pp$ & --- \\
+\textsc{Prompt Only} / \textsc{Static} & none & 7.5 / 9.5\% & 1,230 / 1,230 & --- & \textsc{MM-DC} (\textsc{ACG+10}) & 19.0\% & 1,529 & $-14.5\pp$ & 11.5\% (1,694) \\
+\mmttcl{} (\texttt{fb=0\%}) & 0\% & 11.5\% & 1,488 & 21.5\% (1,892) & \textsc{Random Rules} (active 1-bit pool) & 21.5\% & 1,390 & $-12.0\pp$ & 23.5\% (1,525) \\
+\textsc{Random} (\texttt{fb=0\%}, 0 inj.$^\star$) & 0\% & 7.5\% & 1,230 & --- & \textsc{MM-ExpeL} / \textsc{NoVerify} & 22.5 / 22.5\% & 1,430 / 1,310 & $-11.0\pp$ & 15.5\% (1,505) / --- \\
+\mmttcl{} (sparse FB) & 25\% & 4.0\%$^\dagger$ & 2,700 & \textbf{28.0\%} (2,817) & \textbf{\mmttcl{} (Recurrent, full)} & \textbf{33.5\%} & 2,652 & \textbf{ref} & 23.5\% (2,499) \\
+\bottomrule
+\end{tabular}
+}
+\vspace{2pt}
+\footnotesize{$^\star$\texttt{8B fb=0\% Random} injected $0/200$ times (not an active placebo). $^\dagger$\texttt{fb=25\%} ($51/200$ FB): $133/137$ unverified positives ($132$ wrong, $1$ right); $199/200$ items exposed.}
+\end{table}
 
 \begin{table}[!htbp]
 \centering
@@ -351,7 +375,7 @@ To illustrate the exact mechanisms behind Table~\ref{tab:causal_replay}A, we inc
 \label{app:audit}
 \label{app:transparency}
 
-Every run in this paper passes automated offline auditing (\texttt{scripts/audit\_rule\_memory.py} and \texttt{scripts/audit\_competitor\_run.py}, backed by 122 container unit tests) enforcing: (i)~\texttt{labels\_read: false} and recursive ID/image SHA-256 disjointness; (ii)~strict causal memory indexing ($r.\texttt{sample\_index} < t$); (iii)~deterministic scrubbing of question marks, source questions, and OCR literals; (iv)~per-call model identity verification in decoupled causal cells; and (v)~\texttt{finish\_reason=="stop"} with zero candidate truncations.
+Every label-free run in this paper passes automated offline auditing (\texttt{scripts/audit\_rule\_memory.py} and \texttt{scripts/audit\_competitor\_run.py}, backed by 122 container unit tests) enforcing: (i)~\texttt{labels\_read: false} and recursive ID/image SHA-256 disjointness (exploratory \textsc{VisConv-200} $\text{fb}{>}0$ runs separately load offline gold strictly post-decision in the 1-bit pass/fail checker without exposing gold letters to the solver); (ii)~strict causal memory indexing ($r.\texttt{sample\_index} < t$); (iii)~deterministic scrubbing of question marks, source questions, and OCR literals; (iv)~per-call model identity verification in decoupled causal cells; and (v)~\texttt{finish\_reason=="stop"} with zero candidate truncations.
 
 We transparently disclose five implementation and infrastructure details:
 \begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
@@ -361,3 +385,35 @@ We transparently disclose five implementation and infrastructure details:
   \item \textbf{\texttt{vllm} Continuous-Batching Variance:} On \textsc{Qwen2.5-VL-3B} \textsc{ScienceQA-NewSkills}, two logically identical \texttt{pool10\_sc} runs (\textsc{SC@10} and abstained \texttt{auto\_rec}) differed on $17/200$ greedy outputs ($87.5\%$ vs.\ $84.5\%$) due to FP16 continuous-batching kernel nondeterminism under concurrent serving; a duplicate \textsc{Qwen2.5-VL-7B ChartQA} \textsc{SC@10} run similarly scored $171/200$ ($85.5\%$) vs.\ archived $172/200$ ($86.0\%$, $10/200$ answer diffs).
   \item \textbf{Exploratory \textsc{TextVQA} \& \textsc{MathVista-MC} Provenance:} Exploratory \textsc{TextVQA} scores use standard local 10-annotator VQA soft accuracy; exploratory \textsc{MathVista-MC} splits sample from \texttt{testmini} with strict recursive disjointness and \texttt{labels\_read=false}. Neither exploratory split enters the preregistered confirmatory pool.
 \end{enumerate}
+
+\clearpage
+\section{Controlled 3-Arm Cross-Document \textsc{SP-DocVQA} Study (\texttt{v3} \mmttcldga{})}
+\label{app:dga_docvqa}
+
+\paragraph{Data construction and isolation (\texttt{scripts/prepare\_sp\_docvqa\_stream.py}).}
+Using ModelScope \texttt{lmms-lab/DocVQA} validation ($5{,}349$ rows / $938$ unique UCSF documents, disjoint from our previously inspected 80-item \textsc{DocVQA-2026} subset), selection inspected only unlabeled metadata (\texttt{questionId}, \texttt{question}, \texttt{question\_types}, \texttt{ucsf\_document\_id}, raw+PNG image SHA-256). We retain at most 1 question per unique UCSF document, exclude historical \textsc{DocVQA-2026} image hashes, keep natural easy and hard questions without difficulty filtering, and organize streams into 4 recurring unlabeled blocks (\texttt{form}, \texttt{table/list}, \texttt{layout}, \texttt{free\_text}): \texttt{smoke20} ($5$/block, SHA-256 \texttt{ddb8de13}, audited unlabeled without opening gold) and \texttt{dev100} ($25$/block, SHA-256 \texttt{4ef846f7}; \texttt{gold\_offline} SHA-256 \texttt{e3315ab6}), reserving $799$ untouched holdout documents. Unlike older DocVQA baselines that clustered raw response strings, all three arms share one frozen short-answer extractor (\texttt{extract\_docvqa\_short\_answer}), normalized plurality clustering, and official continuous ANLS (0--100, threshold $0.5$; \texttt{core/multimodal/dga\_runner.py}).
+
+\paragraph{Frozen execution, audit gate, and per-block breakdown.}
+Frozen \textsc{Qwen2.5-VL-7B-Instruct} (\texttt{vllm 0.21.0}, BF16, \texttt{VLLM\_USE\_FLASHINFER\_SAMPLER=0}, \texttt{max\_pixels=2007040}, \texttt{seed=0}, \texttt{max\_tokens=1024}) with \textsc{Qwen3-VL-Embedding-2B} (\texttt{min\_cosine=0.25}, \texttt{top\_k=3}) completed \texttt{dev100} in $677.5\text{s}$ wall time (peak VRAM: $47.04$\,GiB [74\%] VLM on HCU~0, $5.34$\,GiB [8\%] embedder on HCU~1; all HCUs verified $0\%$ on shutdown). Pre-scoring audit verified $855/855$ candidates with real finite non-positive logprobs, exact PPL match, $0$ truncations, \texttt{labels\_read=false}, $11/11$ injected rules strictly cross-document ($j{<}t$, $\text{doc}_j \neq \text{doc}_t$, $\text{hash}_j \neq \text{hash}_t$, \texttt{model\_self\_consensus}), and $19/19$ non-injected disagreements matching Arm~B exactly.
+
+\begin{table}[!htbp]
+\centering
+\caption{\textbf{\textsc{SP-DocVQA} \texttt{dev100} Per-Block ANLS (Left) and Complete List of $C \neq B$ Score Changes (Right).}}
+\label{tab:dga_docvqa_detail}
+\vskip 0.04in
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\begin{tabular}{lcccc|clll}
+\toprule
+\textbf{Block ($N{=}25$/blk)} & \textbf{A (SC@10)} & \textbf{B (MemFree)} & \textbf{C (DGA v3)} & \textbf{$C{-}B$} & \textbf{Idx / Doc} & \textbf{Gold / B $\to$ C} & \textbf{$\Delta$} & \textbf{Injected Rule \& Failure Mode} \\
+\midrule
+\texttt{form} (0--24) & 93.97 & 92.60 & 92.60 & 0.00 & 47 / \texttt{fgfl0228} & ``2''/``Figure 2'' & $-0.125$ & \texttt{dga\_3} (\texttt{kggn0020}, \texttt{cos=.346}, ``Item \#'') \\
+\texttt{table/list} (25--49) & 94.67 & 94.10 & 93.60 & $-0.50$ & (\texttt{table/list}) & B: ``2'' $\to$ C: ``Figure2'' & & Verifier quoted unspaced ``Figure2'', perturbing format. \\
+\texttt{layout} (50--74) & 99.64 & 99.39 & 99.39 & 0.00 & 98 / \texttt{mzfm0227} & ``three''/``three sections'' & $-1.000$ & \texttt{dga\_41} (\texttt{jpgn0226}, \texttt{cos=.327}, table columns) \\
+\texttt{free\_text} (75--99) & 95.67 & 99.67 & 95.67 & $-4.00$ & (\texttt{free\_text}) & B: ``three'' $\to$ C: ``3'' & & Unrelated table rule overrode B's verbatim ``three''. \\
+\midrule
+\textbf{All ($N{=}100$)} & \textbf{95.99} & \textbf{96.44} & \textbf{95.31} & \textbf{$-1.13$} & \multicolumn{4}{l}{\textit{Other 9 injections ($C{=}B$): 6 already ANLS $1.000$ (incl.\ \texttt{idx=61} citing ``Guatemala'' from Image~2); 3 OCR/span ties (\texttt{14,24,30}).}} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
